@@ -32,6 +32,8 @@ export function scoreCard(
       bar,
       element('span', rulesOut ? 'warning' : '', criterion.summarize(value, place)),
     );
+    const footnote = criterion.footnote?.(place);
+    if (footnote) rows.append(element('span', 'score-card-footnote', footnote));
   }
   card.append(rows);
   return card;

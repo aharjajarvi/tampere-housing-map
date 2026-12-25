@@ -597,6 +597,9 @@ function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion
     },
     summarize: (value) =>
       value === null || value === Infinity ? strings.noneNearby : strings.walkMetres(value),
+    ...(amenity === 'grocery'
+      ? { footnote: ({ groceryName }: Place) => groceryName ?? strings.unnamedShop }
+      : {}),
   };
 }
 
@@ -635,6 +638,12 @@ function priceCriterion(
       if (value === null || !found) return strings.unknown;
       const text = price.kind === 'sale' ? strings.salePriceValue(value) : strings.briefRent(value);
       return found.basis === 'area' ? text : strings.approximately(text);
+    },
+    footnote({ postalCode }) {
+      const count = priceAt(postalCode)?.count ?? null;
+      return price.kind === 'sale'
+        ? strings.recentSales(count, from, to)
+        : strings.recentTenancies(count);
     },
   };
 }

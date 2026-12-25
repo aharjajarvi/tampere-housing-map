@@ -14,7 +14,10 @@ export interface ScorePrice {
   /** Euros per square metre: an average over `priceYears`. */
   readonly price: number;
   readonly basis: PriceBasis;
-  /** Sales, or for rents tenancies counted once in every quarter. Known for 'area' only. */
+  /**
+   * Sales over `priceYears`, or tenancies in a typical quarter, in the postal area itself.
+   * Often known where the price is withheld. Null when none are on record.
+   */
   readonly count: number | null;
 }
 
@@ -59,6 +62,22 @@ export function averagePrice(
     count += weight;
   }
   return count === 0 ? null : { price: sum / count, count };
+}
+
+/** Counts of recent years: all of them, or for tenancies, which last, the average period. */
+function recentCount(
+  table: PriceTable,
+  series: PriceSeries | undefined,
+  kind: PriceKind,
+): number | null {
+  const { from } = priceYears(table);
+  const counts = table.periods.flatMap((period, index) => {
+    const count = series?.count[index] ?? null;
+    return count === null || yearOf(period) < from ? [] : [count];
+  });
+  if (counts.length === 0) return null;
+  const sum = counts.reduce((total, count) => total + count, 0);
+  return kind === 'sale' ? sum : Math.round(sum / counts.length);
 }
 
 /**
@@ -131,14 +150,15 @@ export function priceLookup(
   const found = new Map<string, ScorePrice | null>();
   function find(code: string): ScorePrice | null {
     const average = own(code);
+    const count = recentCount(table, table.areas[code]?.[type], kind);
     if (average) {
       const digits = kind === 'sale' ? 1 : 100;
       const price = Math.round(average.price * digits) / digits;
-      return { price, basis: 'area', count: average.count };
+      return { price, basis: 'area', count };
     }
     const estimate = (price: number | null, basis: PriceBasis): ScorePrice | null =>
       // Rounded, not to look more exact than it is.
-      price === null ? null : { price: Math.round(price / step) * step, basis, count: null };
+      price === null ? null : { price: Math.round(price / step) * step, basis, count };
     return (
       estimate(fromTypes(code), 'types') ??
       estimate(fromMunicipality(code), 'municipality') ??

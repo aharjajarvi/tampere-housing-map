@@ -128,6 +128,20 @@ describe('prices for the score', () => {
     expect(averagePrice(sale, undefined)).toBeNull();
   });
 
+  it('adds up sales, but averages tenancies over quarters', () => {
+    const series = { price: [10, 10, 10, 10], count: [500, 90, 100, 110] };
+    const periods = ['2020Q4', '2024Q4', '2025Q1', '2025Q2'];
+    const both = { updated: '', periods, areas: { a: { flat2: series } } };
+    const data = {
+      areas: { type: 'FeatureCollection', features: [] },
+      sale: both,
+      rent: { archived: both },
+      municipalSale: { updated: '', periods, areas: {} },
+    } as unknown as PriceData;
+    expect(priceLookup('sale', 'flat2', data)('a')?.count).toBe(300);
+    expect(priceLookup('rent', 'flat2', data)('a')?.count).toBe(100);
+  });
+
   it('estimates from other types first, then the municipality, then the region', () => {
     const area = (postalCode: string, municipality: string) => ({
       type: 'Feature' as const,
@@ -143,7 +157,12 @@ describe('prices for the score', () => {
       sale: {
         updated: '',
         periods: ['2025'],
-        areas: { a: { flat1: one(3000), flat2: one(2000) }, b: { flat1: one(1500) }, c: {} },
+        areas: {
+          a: { flat1: one(3000), flat2: one(2000) },
+          // Withheld, but the number of sales is given.
+          b: { flat1: one(1500), flat2: { price: [null], count: [4] } },
+          c: {},
+        },
       },
       municipalSale: {
         updated: '',
@@ -155,8 +174,8 @@ describe('prices for the score', () => {
     };
     const priceAt = priceLookup('sale', 'flat2', data);
     expect(priceAt('a')).toEqual({ price: 2000, basis: 'area', count: 10 });
-    expect(priceAt('b')).toEqual({ price: 1000, basis: 'types', count: null });
-    expect(priceAt('c')).toMatchObject({ price: 2000, basis: 'municipality' });
+    expect(priceAt('b')).toEqual({ price: 1000, basis: 'types', count: 4 });
+    expect(priceAt('c')).toMatchObject({ price: 2000, basis: 'municipality', count: null });
     expect(priceAt('d')).toMatchObject({ price: 500, basis: 'municipality' });
     expect(priceAt('e')).toMatchObject({ price: 2000, basis: 'region' });
   });
@@ -662,6 +681,17 @@ describe('scoreCard', () => {
     expect(card.textContent).toContain('Score 38');
     expect(card.textContent).toContain('Top 4 %');
     expect(card.textContent).toContain('brief lake25 m');
+  });
+
+  it('adds what a value rests on below it', () => {
+    const result = scorePlace([{ ...inUse('shop'), value: 40 }]);
+    if (!result) throw new Error('no score');
+    const card = scoreCard(
+      { place, result },
+      [{ ...inUse('shop'), footnote: ({ municipality }) => `in ${municipality}` }],
+      { color: undefined, topShare: null },
+    );
+    expect(card.querySelector('.score-card-footnote')?.textContent).toBe('in Tampere');
   });
 
   it('tells a missing value from a poor one, and marks what rules a place out', () => {

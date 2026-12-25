@@ -318,6 +318,16 @@ body {
   white-space: nowrap;
 }
 
+.score-card-footnote {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  margin-top: -4px;
+  color: #666;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .score-bar {
   height: 8px;
   overflow: hidden;

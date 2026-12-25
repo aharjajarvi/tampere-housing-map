@@ -597,11 +597,15 @@ fixed scores: the darkest marks the best 3 % of the ranked places, the next ones
 times load, or if they fail, no scores are drawn. Ruled-out places are grey and incomplete
 ones hatched. The palette must differ from those of prices and travel times.
 
-**Hover box.** A card with the area, its score and colour, and how it ranks ("Top 4 %"),
+**Hover box.** A card with the area, its score and colour, and how it ranks ("Top 4 %", or "Bottom 10 %" in the lower half),
 then one line per criterion in use: a short name, a bar for its points from 0 to 100, and
 the value. The order is always that of the panel, so that places can be compared by shape. All
 bars have one colour, since their length says it. A missing value has a dashed, empty bar;
-a value that rules the place out is in the warning colour. "≈" marks estimated prices.
+a value that rules the place out is in the warning colour.
+Below the shop's distance is its name. Below the price is the number of sales of the chosen
+dwelling type in the postal area over the three years, or for rents the tenancies in an
+average quarter. Statistics Finland often gives the number where it withholds the price, so
+it also shows how thin the market behind an estimate is. These are not listings. "≈" marks estimated prices.
 Where they come from, and other details, are in the panel after a click (`src/score/card.ts`).
 
 **Best places.** Take the highest score, skip everything within 1 km of it, and

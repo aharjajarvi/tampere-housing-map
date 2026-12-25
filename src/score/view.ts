@@ -33,6 +33,8 @@ export interface Criterion {
   describe(value: number | null, place: Place): string;
   /** The value with its unit only. */
   summarize(value: number | null, place: Place): string;
+  /** What the value rests on, on a line of its own in the hover box. */
+  footnote?(place: Place): string;
 }
 
 export interface ScoredPlace {

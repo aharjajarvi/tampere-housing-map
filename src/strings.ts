@@ -191,13 +191,24 @@ export const strings = {
   onlyPrice:
     'Only price counts now, and it is the same across a postal area. Add a destination to tell places apart.',
   scoreWaiting: 'Scores appear when all travel times are there.',
-  topShare: (percent: number) => `Top ${percent} % of places`,
+  topShare: (percent: number) =>
+    percent <= 50
+      ? `Top ${percent} % of places`
+      : `Bottom ${Math.max(1, 101 - percent)} % of places`,
   briefTransit: (name: string) => `Transit · ${name}`,
   briefCar: (name: string) => `Car · ${name}`,
   briefAmenities: { green: 'Green area', forest: 'Forest', lake: 'Lake', grocery: 'Grocery shop' },
   briefPrice: { sale: 'Price', rent: 'Rent' },
   briefWait: (minutes: number, wait: number) => `${minutes} min + ${wait} wait`,
   briefRent: (rent: number) => `${rent.toFixed(2)} €/m²`,
+  recentSales: (count: number | null, from: number, to: number) =>
+    count === null
+      ? `no sales on record ${from}–${to}`
+      : `${count.toLocaleString('en-GB')} ${count === 1 ? 'sale' : 'sales'} ${from}–${to}`,
+  recentTenancies: (count: number | null) =>
+    count === null
+      ? 'no tenancies on record'
+      : `about ${count.toLocaleString('en-GB')} ${count === 1 ? 'tenancy' : 'tenancies'}`,
   approximately: (value: string) => `≈ ${value}`,
   unknown: 'not known',
   scoreValue: (score: number) => `Score ${score}`,

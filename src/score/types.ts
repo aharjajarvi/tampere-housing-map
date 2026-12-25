@@ -7,6 +7,7 @@ export interface ScoreCell {
   readonly residentialShare: number;
   /** Walking distances in metres, estimated from straight lines. Null when there is none. */
   readonly greenM: number | null;
+  readonly forestM: number | null;
   readonly lakeM: number | null;
   readonly groceryM: number;
   /** Null when the source has no name for it. */

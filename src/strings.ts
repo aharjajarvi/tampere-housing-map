@@ -160,7 +160,8 @@ export const strings = {
   trafficPercent: 'Traffic, extra %',
   parkingMinutes: 'Parking, min',
   amenities: {
-    green: 'Walk to a green area',
+    green: 'Walk to a park or other green area',
+    forest: 'Walk to a forest (20 ha or more)',
     lake: 'Walk to a lake',
     grocery: 'Walk to a grocery shop',
   },
@@ -193,7 +194,7 @@ export const strings = {
   topShare: (percent: number) => `Top ${percent} % of places`,
   briefTransit: (name: string) => `Transit · ${name}`,
   briefCar: (name: string) => `Car · ${name}`,
-  briefAmenities: { green: 'Green area', lake: 'Lake', grocery: 'Grocery shop' },
+  briefAmenities: { green: 'Green area', forest: 'Forest', lake: 'Lake', grocery: 'Grocery shop' },
   briefPrice: { sale: 'Price', rent: 'Rent' },
   briefWait: (minutes: number, wait: number) => `${minutes} min + ${wait} wait`,
   briefRent: (rent: number) => `${rent.toFixed(2)} €/m²`,
@@ -237,7 +238,7 @@ export const strings = {
   sourceRent: 'Rents',
   sourcePriceDetail: (from: number, to: number, downloaded: string) =>
     `Statistics Finland, averages of ${from}–${to}${downloaded}`,
-  sourceNature: 'Homes, green areas, lakes',
+  sourceNature: 'Homes, green areas, forests, lakes',
   sourceNatureDetail: (downloaded: string) => `Syke, Corine land cover 2024${downloaded}`,
   sourceShops: 'Grocery shops',
   sourceShopsDetail: 'OpenStreetMap, saved by "npm run data"',

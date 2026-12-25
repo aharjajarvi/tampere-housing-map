@@ -200,6 +200,7 @@ After the acceptance check:
 - [x] P7-11 Added on request 2026-12-25: a timetable date for "Find places", starting on the next weekday that is not a public holiday.
 - [x] P7-12 Added on request 2026-12-25: score the best trip in the hour before arrival instead of the middle of five arrivals (P7-9), and show the wait after it (spec 6.7).
 - [x] P7-13 Added on request 2026-12-25: a hover card with a bar for each criterion.
+- [x] P7-14 Added on request 2026-12-25: a rule of its own for forests of at least 20 ha; green areas start with weight 1 instead of 2 (spec 6.7).
 
 Acceptance:
 

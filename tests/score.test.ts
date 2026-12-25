@@ -205,6 +205,16 @@ describe('score settings', () => {
     expect(loaded.nearby).toEqual({ ...defaultNearby(), lake });
   });
 
+  it('lower the starting weight of green areas when saved before the forest rule', () => {
+    const load = (weight: number, more = {}) => {
+      const nearby = { green: { ...defaultNearby().green, weight }, ...more };
+      return loadSettings({ getItem: () => JSON.stringify({ ...settings, nearby }) }).nearby;
+    };
+    expect(load(2)?.green.weight).toBe(1);
+    expect(load(5)?.green.weight).toBe(5);
+    expect(load(2, { forest: defaultNearby().forest })?.green.weight).toBe(2);
+  });
+
   it('gain car settings when saved before there were any', () => {
     const [work] = settings.destinations;
     const old = { ...settings, destinations: [{ ...work, car: undefined }] };
@@ -621,7 +631,7 @@ describe('scoreCard', () => {
     postalCode: '33720',
     municipality: 'Tampere',
     areaName: '33720 Hervanta, Tampere',
-    metres: { green: 100, lake: 900, grocery: 400 },
+    metres: { green: 100, forest: 300, lake: 900, grocery: 400 },
     groceryName: null,
   };
   const inUse = (id: string, more: Partial<CriterionSettings> = {}) => ({
@@ -737,12 +747,34 @@ describe('buildScoreCells', () => {
     expect(middle).toMatchObject({
       postalCode: '33720',
       greenM: null,
+      forestM: null,
       lakeM: null,
       groceryM: 1450,
       groceryName: 'Near',
     });
     expect(middle?.residentialShare).toBeGreaterThan(0.95);
     expect(cells.every(({ residentialShare }) => residentialShare >= 0.05)).toBe(true);
+  });
+
+  it('counts connected forest as a forest only when it is large enough', () => {
+    // Forest fills everything south of the homes, which is far more than 20 ha...
+    const near = (cells: ReturnType<typeof buildScoreCells>) =>
+      cells.find(({ cell }) => cell === latLngToCell(lat, lon, 9));
+    const large = near(buildScoreCells(raster(35, 1121), areas, shops));
+    expect(large?.forestM).toBeGreaterThan(0);
+    expect(large?.forestM).toBe(large?.greenM);
+    // ...or a strip of three rows, about 14 ha, which is only a green area.
+    const strip = { ...raster(35, 1121) };
+    const { valueAt } = strip;
+    const small = near(
+      buildScoreCells(
+        { ...strip, valueAt: (x, y) => (y < 38 ? valueAt(x, y) : 2111) },
+        areas,
+        shops,
+      ),
+    );
+    expect(small?.greenM).toBe(large?.greenM);
+    expect(small?.forestM).toBeNull();
   });
 
   it('leaves out other land, and places outside the study area', () => {

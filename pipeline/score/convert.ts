@@ -9,15 +9,14 @@ import { nearestShop, type Shop } from './shops';
 
 /** Corine 2024 level 4: blocks of flats, and small houses. */
 const RESIDENTIAL = new Set([1111, 1121]);
+/** Broad-leaved, coniferous and mixed. */
+const FOREST = [3111, 3112, 3121, 3122, 3123, 3131, 3132, 3133];
 /**
  * Parks; forest; sparse woodland; meadow, heath, rock and open bog. Without clear-cuts
  * (3241), power lines (3246), reed beds (411x) and peat works (4122), and without farmland,
  * golf courses and holiday homes.
  */
-const GREEN = new Set([
-  1411, 3111, 3112, 3121, 3122, 3123, 3131, 3132, 3133, 3242, 3243, 3244, 3211, 3221, 3321, 3331,
-  4121,
-]);
+const GREEN = new Set([1411, ...FOREST, 3242, 3243, 3244, 3211, 3221, 3321, 3331, 4121]);
 const LAKE = new Set([5121]);
 const METRES_PER_DEGREE = 111_195;
 
@@ -40,6 +39,8 @@ export function buildScoreCells(
     }
   }
   const toGreen = nearestPatch(raster, GREEN, score.minGreenM2);
+  // Roads split forests. Bridging even 20 m gaps would chain nearly all trees into one.
+  const toForest = nearestPatch(raster, new Set(FOREST), score.minForestM2);
   const toLake = nearestPatch(raster, LAKE, score.minLakeM2);
   return [...homesM2]
     .map(([cell, m2]) => {
@@ -59,6 +60,7 @@ export function buildScoreCells(
           postalCode: area.postalCode,
           residentialShare,
           greenM: walk(toGreen([...position])),
+          forestM: walk(toForest([...position])),
           lakeM: walk(toLake([...position])),
           groceryM: walk(shop.metres),
           groceryName: shop.name,

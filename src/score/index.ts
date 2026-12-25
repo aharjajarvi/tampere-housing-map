@@ -58,7 +58,7 @@ const HIDDEN_WHILE_OPEN = ['prices', 'coverage'];
 export async function loadScoreCells(): Promise<ScoreCell[]> {
   const cells = await loadProcessed<ScoreCell[]>('score/cells.json');
   // Data built by an earlier version would make every place look far from everything.
-  if (cells.some(({ groceryM }) => typeof groceryM !== 'number'))
+  if (cells.some((cell) => !('forestM' in cell)))
     throw new Error('score/cells.json is from an earlier version');
   return cells;
 }
@@ -514,11 +514,11 @@ function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
   const known = new Map(
     areas.features.map(({ properties }) => [properties.postalCode, properties]),
   );
-  return cells.map(({ cell, postalCode, greenM, lakeM, groceryM, groceryName }) => {
+  return cells.map(({ cell, postalCode, greenM, forestM, lakeM, groceryM, groceryName }) => {
     const [lat, lon] = cellToLatLng(cell);
     const { name = '', municipality = '' } = known.get(postalCode) ?? {};
     const areaName = strings.postalArea(postalCode, name, municipality);
-    const metres = { green: greenM, lake: lakeM, grocery: groceryM };
+    const metres = { green: greenM, forest: forestM, lake: lakeM, grocery: groceryM };
     const position: LonLat = [lon, lat];
     return { cell, position, postalCode, municipality, areaName, metres, groceryName };
   });

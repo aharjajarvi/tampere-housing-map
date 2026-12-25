@@ -92,7 +92,7 @@ export const attributions = {
   corine:
     'Land cover: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured)',
   corineHomes:
-    'Homes, green areas and lakes: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
+    'Homes, green areas, forests and lakes: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   openStreetMapShops:
     'Grocery shops: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   statFin:
@@ -195,6 +195,7 @@ export const score = {
   maxDestinations: 4,
   /** Smaller patches do not count, in square metres. */
   minGreenM2: 20_000,
+  minForestM2: 200_000,
   minLakeM2: 50_000,
   weights: { min: 1, max: 5 },
   /** Minutes. A MOTIS server accepts no more than `maxMinutes` by default. */
@@ -215,7 +216,8 @@ export const score = {
   maxTrafficPercent: 200,
   maxParkingMinutes: 30,
   /** Metres of walking. Green is near almost everywhere, so its limits are the tightest. */
-  green: { ideal: 100, unacceptable: 500, weight: 2 },
+  green: { ideal: 100, unacceptable: 500, weight: 1 },
+  forest: { ideal: 300, unacceptable: 1500, weight: 2 },
   lake: { ideal: 300, unacceptable: 2000, weight: 1 },
   grocery: { ideal: 400, unacceptable: 1500, weight: 2 },
   initialArrivalTime: '08:00',

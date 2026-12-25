@@ -24,7 +24,7 @@ export interface Destination {
 }
 
 /** Things that are good to have near home. */
-export const amenities = ['green', 'lake', 'grocery'] as const;
+export const amenities = ['green', 'forest', 'lake', 'grocery'] as const;
 export type Amenity = (typeof amenities)[number];
 
 /** Limits are in metres of walking. */
@@ -65,7 +65,12 @@ export function defaultCar(): CarSettings {
 
 export function defaultNearby(): NearbySettings {
   const start = (amenity: Amenity) => ({ enabled: true, ruleOut: false, ...score[amenity] });
-  return { green: start('green'), lake: start('lake'), grocery: start('grocery') };
+  return {
+    green: start('green'),
+    forest: start('forest'),
+    lake: start('lake'),
+    grocery: start('grocery'),
+  };
 }
 
 export function defaultPrice(limits: PriceLimits): PriceSettings {
@@ -120,6 +125,9 @@ function loadNearby(saved: unknown): NearbySettings {
     const criterion = saved[amenity];
     if (isCriterion(criterion)) nearby[amenity] = criterion;
   }
+  // Saved before forests had a rule of their own, when green areas started at weight 2.
+  if (!('forest' in saved) && nearby.green.weight === 2)
+    nearby.green = { ...nearby.green, weight: score.green.weight };
   return nearby;
 }
 

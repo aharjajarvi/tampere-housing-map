@@ -127,7 +127,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.2 | M | Up to four destinations, set on the map and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
 | FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
 | FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
-| FR-7.5 | S | Closeness criteria: nearest green area, nearest lake, nearest grocery shop. |
+| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop. |
 | FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, a switch to ignore it, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
 | FR-7.7 | M | Changing weights, values or switches updates the map without a new routing request. |
 | FR-7.8 | M | Hovering shows the score and, for each criterion, its real value and points. |
@@ -425,6 +425,7 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 | Public transport to a destination | Minutes of the best trip that arrives in the hour before the set time on the chosen day, without the wait after it | `computeTravelTimes` with `arriveBy`, 21 routing requests per destination, 7 on the hosted service | Never: over 90 minutes gives no points |
 | Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
 | Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, sparse woodland, meadow, heath, rock, open bog; not fields, golf courses, holiday homes, clear-cuts, power lines, reed beds or peat works | Never |
+| Forest | Metres to the nearest connected forest of at least 20 ha | Corine classes 311x, 312x and 313x | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
 | Grocery | Metres to the nearest grocery shop, shown with its name | OpenStreetMap, `shop=supermarket` or `convenience`, without duty-free shops and kiosks | Never |
 | Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area, else an estimate | Only with estimates switched off, where none was published in the last three years of the table, 2023 to 2025 now |
@@ -484,10 +485,19 @@ The score is (210 + 150 + 60) / 7 = 60.
 |---|---|---|---|
 | Public transport | 15 min | 45 min | 3 |
 | Car | 10 min | 30 min | 3 |
-| Green | 100 m | 500 m | 2 |
+| Green | 100 m | 500 m | 1 |
+| Forest | 300 m | 1,500 m | 2 |
 | Lake | 300 m | 2,000 m | 1 |
 | Grocery | 400 m | 1,500 m | 2 |
 | Price | 10th percentile of areas | 90th percentile | 3 |
+
+**Green areas and forests are rules of their own.** Half of the hexagons have some 2 ha patch
+of trees within 60 m, so the green rule says little about real forests. A forest of 20 ha
+gives room for walks: half of the hexagons have one within 130 m, but a tenth has more than
+about 850 m to it. A large forest nearby counts under both rules, so green areas start with a
+low weight. Roads and clearings split forests: the middle of Hervanta is 900 m from one that
+counts. Bridging the gaps does not help: with 20 m gaps bridged, nearly all trees of the
+region join into one forest of 380,000 ha, and every strip of trees would count.
 
 Green areas are within 260 m of 90 % of the hexagons, so their limits are tight; wider ones
 would give nearly every place full points.
@@ -565,7 +575,7 @@ the panel covers the left one instead. From top to bottom it holds:
    car, both, or not counted. Only the weight, limits and allowances of that choice show,
    and the arrival time only for public transport;
    "Add destination", after which the next click on the map sets the place. Below the cards, the day of the timetable;
-3. **Criteria**: green areas, lakes, shops and price: one row each, with a switch and a weight slider. Opening a row shows
+3. **Criteria**: green areas, forests, lakes, shops and price: one row each, with a switch and a weight slider. Opening a row shows
    its ideal and unacceptable values and "rule out beyond this". A closed row sums them
    up, for example "Ideal 15, unacceptable 45 min". The price row also has sale or rent, and dwelling type;
    changing either sets that choice's own starting limits. A new destination starts with public transport on and the car off.
@@ -621,7 +631,7 @@ the car is on: those go to the local engine.
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
 | `prices/municipal-sale.json` | The same by municipality name, for flats and terraced houses, to estimate missing prices |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
-| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `lakeM` (null when none) and `groceryM`, and `groceryName` (or null) |
+| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none) and `groceryM`, and `groceryName` (or null) |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 
 ## 8. Decisions
@@ -639,7 +649,7 @@ the car is on: those go to the local engine.
 | D9 | Corine Land Cover 2024 for region-wide green space | One method and year for every municipality, open licence, and raw data for a green share per cell; compared with OpenStreetMap in `DATA_SOURCES.md` |
 | D10 | MIT licence for the code and documentation | Short and permissive; with the public repository it meets the open-source condition of Transitous |
 | D11 | Weighted score with limits, not a ratio | Handles any number of criteria, no single extreme wins, and each place's points explain its rank (6.7) |
-| D12 | Homes, green areas and lakes for the score come from Corine 2024 | One source already in use covers all three for every municipality, with separate classes for each |
+| D12 | Homes, green areas, forests and lakes for the score come from Corine 2024 | One source already in use covers them all for every municipality, with separate classes for each |
 | D13 | Car times only from a self-hosted engine, set apart from public transport | A default limit of 128 places per request makes a whole region a bulk job on the hosted service; the rest of the app keeps working without the engine |
 
 ## 9. Known limitations and risks

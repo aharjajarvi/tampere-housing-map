@@ -1,11 +1,14 @@
-/** How one criterion counts. Lower values are better for every criterion. */
+/**
+ * How one criterion counts. Lower values are better, unless the ideal value is above the
+ * unacceptable one.
+ */
 export interface CriterionSettings {
   /** Off means the criterion is ignored altogether. */
   readonly enabled: boolean;
   readonly weight: number;
-  /** Values at or below this get full points. */
+  /** Values this good or better get full points. */
   readonly ideal: number;
-  /** Values at or above this get none. */
+  /** Values this bad or worse get none. */
   readonly unacceptable: number;
   /** Leave out places beyond `unacceptable`, however good they are otherwise. */
   readonly ruleOut: boolean;
@@ -35,6 +38,13 @@ export type Score = { readonly parts: readonly Part[] } & (
   | { readonly status: 'ruled-out' }
 );
 
+function isBeyond(
+  value: number,
+  { ideal, unacceptable }: Pick<CriterionSettings, 'ideal' | 'unacceptable'>,
+): boolean {
+  return ideal < unacceptable ? value > unacceptable : value < unacceptable;
+}
+
 /** Points from 0 to 100, falling evenly from the ideal value to the unacceptable one. */
 export function pointsFor(
   value: number,
@@ -55,7 +65,7 @@ export function scorePlace(criteria: readonly Assessed[]): Score | null {
     id,
     value,
     points: value === null ? null : pointsFor(value, settings),
-    rulesOut: settings.ruleOut && value !== null && value > settings.unacceptable,
+    rulesOut: settings.ruleOut && value !== null && isBeyond(value, settings),
   }));
   if (parts.some(({ rulesOut }) => rulesOut)) return { status: 'ruled-out', parts };
   let sum = 0;

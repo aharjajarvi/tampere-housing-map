@@ -23,6 +23,7 @@ import { averagePrice, priceLookup, startingLimits, typesFor } from '../src/scor
 import { listSources } from '../src/score/sources';
 import { pointsFor, scorePlace, type CriterionSettings } from '../src/score/scoring';
 import {
+  defaultAvailability,
   defaultCar,
   defaultNearby,
   defaultPrice,
@@ -47,6 +48,26 @@ describe('pointsFor', () => {
     expect([0, 15, 24, 30, 45, 60, Infinity].map((v) => Math.round(pointsFor(v, limits)))).toEqual([
       100, 100, 70, 50, 0, 0, 0,
     ]);
+  });
+});
+
+describe('criteria where more is better', () => {
+  const sales = (value: number, ruleOut = false) => ({
+    id: 'sales',
+    settings: criterion(20, 4, 1, { ruleOut }),
+    value,
+  });
+
+  it('give points that rise with the value', () => {
+    expect([0, 4, 12, 20, 50].map((v) => pointsFor(v, { ideal: 20, unacceptable: 4 }))).toEqual([
+      0, 0, 50, 100, 100,
+    ]);
+  });
+
+  it('rule out only what is below the limit', () => {
+    expect(scorePlace([sales(3.9, true)])?.status).toBe('ruled-out');
+    expect(scorePlace([sales(4, true)])?.status).toBe('scored');
+    expect(scorePlace([sales(99, true)])?.status).toBe('scored');
   });
 });
 
@@ -200,6 +221,7 @@ describe('score settings', () => {
       },
     ],
     nearby: defaultNearby(),
+    availability: defaultAvailability('sale'),
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
   };
   const storage = () => {
@@ -258,6 +280,17 @@ describe('score settings', () => {
     expect(withLimit(91)).toEqual([]);
   });
 
+  it('keep availability, or start it for the saved kind of home', () => {
+    const load = (change: object) =>
+      loadSettings({ getItem: () => JSON.stringify({ ...settings, ...change }) }).availability;
+    const own = criterion(50, 10, 4);
+    expect(load({ availability: own })).toEqual(own);
+    // The wrong way round.
+    expect(load({ availability: criterion(10, 50, 4) })).toEqual(defaultAvailability('sale'));
+    const rent = { ...settings.price, kind: 'rent' };
+    expect(load({ price: rent, availability: undefined })).toEqual(defaultAvailability('rent'));
+  });
+
   it('keep a chosen date, but not a damaged one', () => {
     const load = (date: unknown) =>
       loadSettings({ getItem: () => JSON.stringify({ ...settings, date }) }).date;
@@ -281,6 +314,7 @@ describe('score settings', () => {
       date: null,
       destinations: [work],
       nearby: defaultNearby(),
+      availability: defaultAvailability('sale'),
     });
     expect(loadSettings({ getItem: () => '{oops' })).toEqual({});
   });
@@ -515,6 +549,7 @@ describe('createScorePanel', () => {
       onTransit: vi.fn(),
       onCar: vi.fn(),
       onNearby: vi.fn(),
+      onAvailability: vi.fn(),
       onPrice: vi.fn(),
       onPriceChoice: vi.fn(),
       onRetry: vi.fn(),
@@ -529,6 +564,7 @@ describe('createScorePanel', () => {
     date: null,
     destinations: [],
     nearby: defaultNearby(),
+    availability: defaultAvailability('sale'),
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
   };
 
@@ -539,7 +575,7 @@ describe('createScorePanel', () => {
 
   it('passes on valid limits only, and says what is wrong with others', () => {
     const { container, handlers } = open(settings);
-    const row = container.querySelector('.criterion:last-of-type');
+    const [row, availability] = [...container.querySelectorAll('.criterion')].slice(-2);
     const [ideal] = row?.querySelectorAll('.limits input') ?? [];
     const problem = row?.querySelector('.warning') as HTMLElement;
     type(ideal, '5000');
@@ -549,6 +585,12 @@ describe('createScorePanel', () => {
     expect(handlers.onPrice).toHaveBeenCalledWith({ ideal: 2500, unacceptable: 4000 });
     expect(problem.hidden).toBe(true);
     expect(row?.querySelector('summary')?.textContent).toBe('Ideal 2,500, unacceptable 4,000 €/m²');
+    // For availability, more is better.
+    const [most, least] = availability?.querySelectorAll('.limits input') ?? [];
+    type(least, '30');
+    expect(handlers.onAvailability).not.toHaveBeenCalled();
+    type(most, '40');
+    expect(handlers.onAvailability).toHaveBeenCalledWith({ ideal: 40, unacceptable: 30 });
   });
 
   it('passes on dates within the timetable only, and names the weekday', () => {

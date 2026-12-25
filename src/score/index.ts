@@ -27,6 +27,7 @@ import { listSources, type Fetched } from './sources';
 import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
 import {
   amenities,
+  defaultAvailability,
   defaultCar,
   defaultNearby,
   defaultPrice,
@@ -108,6 +109,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     destinations: [],
     nearby: defaultNearby(),
     price: initialPrice(),
+    availability: defaultAvailability('sale'),
     ...loadSettings(localStorage),
   };
   let criteria: readonly Criterion[] = [];
@@ -148,6 +150,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
         })),
         nearby: defaultNearby(),
         price: initialPrice(),
+        availability: defaultAvailability('sale'),
       });
       showSettings();
     },
@@ -173,6 +176,8 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       const { nearby } = settings;
       change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
     },
+    onAvailability: (next) =>
+      change({ ...settings, availability: { ...settings.availability, ...next } }),
     onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
     onTravel: (id, { transit, car }) => {
       const destination = settings.destinations.find((candidate) => candidate.id === id);
@@ -185,7 +190,12 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     onPriceChoice(kind, type) {
       // Limits for one kind of price make no sense for another.
       const limits = startingLimits(kind, type, prices);
-      change({ ...settings, price: { ...settings.price, kind, type, ...limits } });
+      const availability =
+        kind === settings.price.kind
+          ? settings.availability
+          : { ...settings.availability, ...config.availability[kind] };
+      const price = { ...settings.price, kind, type, ...limits };
+      change({ ...settings, price, availability });
       showSettings();
     },
     onRetry: (id, by) => {
@@ -328,6 +338,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       ]),
       ...amenities.map((amenity) => nearbyCriterion(amenity, settings)),
       priceCriterion(
+        settings,
+        priceAt(settings.price),
+        priceYears(tableFor(settings.price.kind, prices)),
+      ),
+      availabilityCriterion(
         settings,
         priceAt(settings.price),
         priceYears(tableFor(settings.price.kind, prices)),
@@ -639,12 +654,35 @@ function priceCriterion(
       const text = price.kind === 'sale' ? strings.salePriceValue(value) : strings.briefRent(value);
       return found.basis === 'area' ? text : strings.approximately(text);
     },
-    footnote({ postalCode }) {
-      const count = priceAt(postalCode)?.count ?? null;
-      return price.kind === 'sale'
-        ? strings.recentSales(count, from, to)
-        : strings.recentTenancies(count);
+  };
+}
+
+/** How many homes like this change hands, or are rented, in the postal area. */
+function availabilityCriterion(
+  { price: { kind }, availability }: ScoreSettings,
+  priceAt: ReturnType<typeof priceLookup>,
+  { from, to }: ReturnType<typeof priceYears>,
+): Criterion {
+  const countIn = ({ postalCode }: Place) => priceAt(postalCode)?.count ?? null;
+  const years = to - from + 1;
+  const sales = (place: Place) => strings.recentSales(countIn(place), from, to);
+  return {
+    id: 'availability',
+    label: strings.availability,
+    brief: strings.briefAvailability,
+    settings: availability,
+    // To one decimal, as shown. What is not on record is none, or too few to publish.
+    valueAt(place) {
+      const count = countIn(place) ?? 0;
+      return kind === 'sale' ? Math.round((10 * count) / years) / 10 : count;
     },
+    describe: (value, place) =>
+      kind === 'sale'
+        ? strings.salesAYearOf(value ?? 0, sales(place))
+        : strings.recentTenancies(countIn(place)),
+    summarize: (value, place) =>
+      kind === 'sale' ? strings.salesAYear(value ?? 0) : strings.briefTenancies(countIn(place)),
+    ...(kind === 'sale' ? { footnote: sales } : {}),
   };
 }
 

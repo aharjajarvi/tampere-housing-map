@@ -202,6 +202,7 @@ After the acceptance check:
 - [x] P7-13 Added on request 2026-12-25: a hover card with a bar for each criterion.
 - [x] P7-14 Added on request 2026-12-25: a rule of its own for forests of at least 20 ha; green areas start with weight 1 instead of 2 (spec 6.7).
 - [x] P7-15 Added on request 2026-12-25: the shop's name and the number of sales or tenancies on the hover card.
+- [x] P7-16 Added on request 2026-12-25: availability from sales or tenancies, with points and ruling out (FR-7.14).
 
 Acceptance:
 

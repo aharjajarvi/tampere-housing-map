@@ -55,6 +55,7 @@ interface Handlers {
   onCar(id: string, change: Partial<CarSettings>): void;
   onNearby(amenity: Amenity, change: Partial<CriterionSettings>): void;
   onPrice(change: Partial<Omit<PriceSettings, 'kind' | 'type'>>): void;
+  onAvailability(change: Partial<CriterionSettings>): void;
   onPriceChoice(kind: PriceKind, type: DwellingType): void;
   onRetry(id: string, by: TravelMode): void;
   onBest(cell: string): void;
@@ -184,17 +185,25 @@ export function createScorePanel(
             onChange: (change) => handlers.onNearby(amenity, change),
           }),
         ),
+        choiceCard(priceChoice(settings.price, typesFor, handlers.onPriceChoice)),
         criterionRow({
           id: 'price',
           label: strings.scorePrice,
           settings: settings.price,
           unit: strings.priceUnit(settings.price.kind),
           step: settings.price.kind === 'sale' ? 50 : 0.5,
-          extra: [
-            priceChoice(settings.price, typesFor, handlers.onPriceChoice),
-            estimateSwitch(settings.price.estimate, handlers.onPrice),
-          ],
+          extra: [estimateSwitch(settings.price.estimate, handlers.onPrice)],
           onChange: handlers.onPrice,
+        }),
+        criterionRow({
+          id: 'availability',
+          label: strings.availability,
+          settings: settings.availability,
+          isHigherBetter: true,
+          unit: strings.availabilityUnit[settings.price.kind],
+          step: 1,
+          extra: [note(strings.availabilityNote[settings.price.kind])],
+          onChange: handlers.onAvailability,
         }),
         note(strings.walkNote),
       );
@@ -368,6 +377,7 @@ interface Row {
   /** Shown in place of the switch, for a criterion that is switched elsewhere. */
   readonly heading?: string;
   readonly settings: CriterionSettings;
+  readonly isHigherBetter?: boolean;
   readonly unit: string;
   readonly step: number;
   readonly max?: number;
@@ -381,6 +391,7 @@ function criterionRow({
   label,
   heading,
   settings,
+  isHigherBetter = false,
   unit,
   step,
   max,
@@ -404,8 +415,10 @@ function criterionRow({
   const problem = element('p', 'warning');
   problem.id = `score-problem-${id}`;
   problem.textContent =
-    max === undefined ? strings.invalidLimits : strings.invalidLimitsUpTo(`${max} ${unit}`);
-  const ruleOut = checkbox(settings.ruleOut, strings.ruleOut);
+    max === undefined
+      ? strings.invalidLimits(isHigherBetter)
+      : strings.invalidLimitsUpTo(`${max} ${unit}`);
+  const ruleOut = checkbox(settings.ruleOut, strings.ruleOut(isHigherBetter));
   const limits = document.createElement('details');
   const fields = element('div', 'limits');
   fields.append(labelled(strings.ideal, ideal), labelled(strings.unacceptable, unacceptable));
@@ -429,7 +442,7 @@ function criterionRow({
       used.ideal.toLocaleString('en-GB'),
       used.unacceptable.toLocaleString('en-GB'),
       unit,
-      ruleOut.input.checked,
+      ruleOut.input.checked ? strings.ruledOut(isHigherBetter) : '',
     );
   }
   enabled.input.addEventListener('input', () => {
@@ -447,7 +460,8 @@ function criterionRow({
   for (const input of [ideal, unacceptable]) {
     input.addEventListener('input', () => {
       const next = { ideal: ideal.valueAsNumber, unacceptable: unacceptable.valueAsNumber };
-      const isValid = areValidLimits(next) && next.unacceptable <= (max ?? Infinity);
+      const isValid =
+        areValidLimits(next, isHigherBetter) && next.unacceptable <= (max ?? Infinity);
       problem.hidden = isValid;
       for (const field of [ideal, unacceptable]) {
         field.setAttribute('aria-invalid', String(!isValid));
@@ -540,14 +554,23 @@ function allowances(
   return fields;
 }
 
+/** What price and availability are about. */
+function choiceCard(choice: HTMLElement): HTMLElement {
+  const card = element('div', 'criterion');
+  const title = element('p', 'mode');
+  title.textContent = strings.lookingFor;
+  card.append(title, choice);
+  return card;
+}
+
 function priceChoice(
   { kind, type }: ScoreSettings['price'],
   typesFor: (kind: PriceKind) => readonly DwellingType[],
   onChoice: Handlers['onPriceChoice'],
 ): HTMLElement {
   const kinds = select(strings.priceMeasure, [
-    ['sale', strings.scorePriceKinds.sale],
-    ['rent', strings.scorePriceKinds.rent],
+    ['sale', strings.toGet.sale],
+    ['rent', strings.toGet.rent],
   ]);
   kinds.value = kind;
   const types = select(

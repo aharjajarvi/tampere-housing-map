@@ -128,6 +128,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
 | FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
 | FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop. |
+| FR-7.14 | S | Availability criterion: how many homes of the chosen type are sold or rented in the area. It can rule out areas with few. |
 | FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, a switch to ignore it, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
 | FR-7.7 | M | Changing weights, values or switches updates the map without a new routing request. |
 | FR-7.8 | M | Hovering shows the score and, for each criterion, its real value and points. |
@@ -429,6 +430,7 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
 | Grocery | Metres to the nearest grocery shop, shown with its name | OpenStreetMap, `shop=supermarket` or `convenience`, without duty-free shops and kiosks | Never |
 | Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area, else an estimate | Only with estimates switched off, where none was published in the last three years of the table, 2023 to 2025 now |
+| Availability | Sales a year, averaged over the same three years, or tenancies in a typical quarter | The same tables | Never: no number counts as none |
 
 Distances are straight lines from the hexagon's centre times the walking detour factor
 (6.3), rounded to 10 m; the pipeline computes them. Green areas and lakes are connected
@@ -461,7 +463,16 @@ probably is too high; for Teisko it is the city's 2,700 €/m². Estimates are r
 50 € or 0.5 €, and marked in the details, the hover box and the list of best places. The
 housing price layer shows published prices only.
 
-**From value to points.** Lower is better for every criterion:
+**Availability.** It counts homes of the kind and type chosen for the price, in the whole
+postal area, and stands in for listings until Phase 6. Sales show how many homes like that
+come up; tenancies only how many are rented, not how many come free. Statistics Finland
+withholds numbers of tenancies under 20, so those count as none; numbers of sales are
+published however small. Detached houses are not known. With "rule out" on, areas below the
+unacceptable value are greyed out. For two-room flats a minimum of 1 sale a year leaves 4,414
+of the 8,582 hexagons, 5 leaves 3,295, and 20 leaves 2,629.
+
+**From value to points.** Lower is better for every criterion except availability, where the
+ideal value is above the unacceptable one and the same formula works in reverse:
 
 ```
 points = 100 × clamp((unacceptable − value) / (unacceptable − ideal), 0, 1)
@@ -490,6 +501,8 @@ The score is (210 + 150 + 60) / 7 = 60.
 | Lake | 300 m | 2,000 m | 1 |
 | Grocery | 400 m | 1,500 m | 2 |
 | Price | 10th percentile of areas | 90th percentile | 3 |
+| Availability, sales a year | 20 | 3 | 1 |
+| Availability, tenancies | 100 | 20 | 1 |
 
 **Green areas and forests are rules of their own.** Half of the hexagons have some 2 ha patch
 of trees within 60 m, so the green rule says little about real forests. A forest of 20 ha
@@ -575,10 +588,11 @@ the panel covers the left one instead. From top to bottom it holds:
    car, both, or not counted. Only the weight, limits and allowances of that choice show,
    and the arrival time only for public transport;
    "Add destination", after which the next click on the map sets the place. Below the cards, the day of the timetable;
-3. **Criteria**: green areas, forests, lakes, shops and price: one row each, with a switch and a weight slider. Opening a row shows
+3. **Criteria**: green areas, forests, lakes, shops, price and availability: one row each, with a switch and a weight slider. Opening a row shows
    its ideal and unacceptable values and "rule out beyond this". A closed row sums them
-   up, for example "Ideal 15, unacceptable 45 min". The price row also has sale or rent, and dwelling type;
-   changing either sets that choice's own starting limits. A new destination starts with public transport on and the car off.
+   up, for example "Ideal 15, unacceptable 45 min". "Looking for a home", above price
+   and availability, sets for both whether to buy or rent, and the dwelling type; a change
+   sets that choice's own starting limits. A new destination starts with public transport on and the car off.
 4. **Best places**: the ten best with their scores.
 5. **Legend**, and "Reset to starting values", which keeps the destinations.
 
@@ -602,10 +616,8 @@ then one line per criterion in use: a short name, a bar for its points from 0 to
 the value. The order is always that of the panel, so that places can be compared by shape. All
 bars have one colour, since their length says it. A missing value has a dashed, empty bar;
 a value that rules the place out is in the warning colour.
-Below the shop's distance is its name. Below the price is the number of sales of the chosen
-dwelling type in the postal area over the three years, or for rents the tenancies in an
-average quarter. Statistics Finland often gives the number where it withholds the price, so
-it also shows how thin the market behind an estimate is. These are not listings. "≈" marks estimated prices.
+Below the shop's distance is its name. Below the availability of homes to buy is
+the number of sales over the three years. "≈" marks estimated prices.
 Where they come from, and other details, are in the panel after a click (`src/score/card.ts`).
 
 **Best places.** Take the highest score, skip everything within 1 km of it, and

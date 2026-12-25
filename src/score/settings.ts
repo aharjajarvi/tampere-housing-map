@@ -45,6 +45,8 @@ export interface ScoreSettings {
   readonly date: string | null;
   readonly destinations: readonly Destination[];
   readonly nearby: NearbySettings;
+  /** Of the kind and dwelling type chosen in `price`. The ideal value is the higher one. */
+  readonly availability: CriterionSettings;
   readonly price: PriceSettings;
 }
 
@@ -77,6 +79,11 @@ export function defaultPrice(limits: PriceLimits): PriceSettings {
   const { weight } = score.price;
   const choice = { kind: 'sale', type: 'flat2', estimate: true } as const;
   return { enabled: true, ruleOut: false, weight, ...choice, ...limits };
+}
+
+export function defaultAvailability(kind: PriceKind): CriterionSettings {
+  const { weight } = score.availability;
+  return { enabled: true, ruleOut: false, weight, ...score.availability[kind] };
 }
 
 /** Kept in this browser only, since destinations can reveal a home or workplace. */
@@ -113,6 +120,10 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSe
     date: isDate(saved.date) ? saved.date : null,
     destinations,
     nearby: loadNearby(saved.nearby),
+    availability:
+      isPrice(price) && isCriterion(saved.availability, true)
+        ? saved.availability
+        : defaultAvailability(isPrice(price) ? price.kind : 'sale'),
     ...(isPrice(price) ? { price } : {}),
   };
 }
@@ -131,11 +142,13 @@ function loadNearby(saved: unknown): NearbySettings {
   return nearby;
 }
 
-/** Whether limits can be used: both are given, and the ideal is the lower one. */
-export function areValidLimits({ ideal, unacceptable }: PriceLimits): boolean {
-  return (
-    Number.isFinite(ideal) && Number.isFinite(unacceptable) && 0 <= ideal && ideal < unacceptable
-  );
+/** Whether limits can be used: both are given, and the ideal is the better one. */
+export function areValidLimits(
+  { ideal, unacceptable }: PriceLimits,
+  isHigherBetter = false,
+): boolean {
+  const [low, high] = isHigherBetter ? [unacceptable, ideal] : [ideal, unacceptable];
+  return Number.isFinite(low) && Number.isFinite(high) && 0 <= low && low < high;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -148,7 +161,7 @@ function isDate(value: unknown): value is string {
   );
 }
 
-function isCriterion(value: unknown): value is CriterionSettings {
+function isCriterion(value: unknown, isHigherBetter = false): value is CriterionSettings {
   if (!isRecord(value)) return false;
   const { enabled, ruleOut, weight, ideal, unacceptable } = value;
   return (
@@ -159,7 +172,7 @@ function isCriterion(value: unknown): value is CriterionSettings {
     weight <= score.weights.max &&
     typeof ideal === 'number' &&
     typeof unacceptable === 'number' &&
-    areValidLimits({ ideal, unacceptable })
+    areValidLimits({ ideal, unacceptable }, isHigherBetter)
   );
 }
 

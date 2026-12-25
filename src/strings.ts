@@ -134,7 +134,7 @@ export const strings = {
   destinationName: 'Name of the destination',
   arrivalTime: (name: string) => `Arrive at ${name} by`,
   removeDestination: (name: string) => `Remove ${name}`,
-  criteria: 'What matters nearby, and price',
+  criteria: 'What matters',
   transitTo: (name: string) => `Public transport to ${name}`,
   tripAndWait: (minutes: number, wait: number, arrival: string) =>
     `${minutes} min, then about ${wait} min wait until ${arrival}`,
@@ -172,6 +172,17 @@ export const strings = {
   noneNearby: 'none in the region',
   unnamedShop: 'shop without a name in the data',
   scorePrice: 'Price',
+  lookingFor: 'Looking for a home',
+  toGet: { sale: 'To buy', rent: 'To rent' },
+  availability: 'Availability',
+  availabilityUnit: { sale: 'sales a year', rent: 'tenancies' },
+  availabilityNote: {
+    sale: 'Homes of this type sold in the postal area in recent years, not those for sale now. Detached houses are not known.',
+    rent: 'Rented homes of this type in the postal area, not those free now. Under 20 are not published and count as none.',
+  },
+  salesAYear: (perYear: number) => `${perYear.toLocaleString('en-GB')} sold a year`,
+  salesAYearOf: (perYear: number, sales: string) =>
+    `${perYear.toLocaleString('en-GB')} sold a year (${sales})`,
   scorePriceKinds: { sale: 'Sale price', rent: 'Rent (archived)' },
   priceUnit: (kind: 'sale' | 'rent') => (kind === 'sale' ? '€/m²' : '€/m² a month'),
   minutesUnit: 'min',
@@ -179,17 +190,20 @@ export const strings = {
   weightOf: (criterion: string) => `Weight of: ${criterion}`,
   ideal: 'Ideal',
   unacceptable: 'Unacceptable',
-  limits: (ideal: string, unacceptable: string, unit: string, ruleOut: boolean) =>
-    `Ideal ${ideal}, unacceptable ${unacceptable} ${unit}${ruleOut ? ', rule out beyond' : ''}`,
-  ruleOut: 'Rule out places beyond this',
-  invalidLimits: 'The unacceptable value must be higher than the ideal one.',
+  limits: (ideal: string, unacceptable: string, unit: string, ruledOut: string) =>
+    `Ideal ${ideal}, unacceptable ${unacceptable} ${unit}${ruledOut}`,
+  ruledOut: (isHigherBetter: boolean) => `, rule out ${isHigherBetter ? 'below' : 'beyond'}`,
+  ruleOut: (isHigherBetter: boolean) =>
+    `Rule out places ${isHigherBetter ? 'below' : 'beyond'} the unacceptable value`,
+  invalidLimits: (isHigherBetter: boolean) =>
+    `The unacceptable value must be ${isHigherBetter ? 'lower' : 'higher'} than the ideal one.`,
   invalidLimitsUpTo: (max: string) =>
     `The unacceptable value must be higher than the ideal one, and at most ${max}.`,
   resetScore: 'Reset to starting values',
   bestPlaces: 'Best places',
   noCriteria: 'Switch on something that matters to see scores.',
   onlyPrice:
-    'Only price counts now, and it is the same across a postal area. Add a destination to tell places apart.',
+    'Price and availability are the same across a postal area, and nothing else counts now. Add a destination to tell places apart.',
   scoreWaiting: 'Scores appear when all travel times are there.',
   topShare: (percent: number) =>
     percent <= 50
@@ -198,6 +212,7 @@ export const strings = {
   briefTransit: (name: string) => `Transit · ${name}`,
   briefCar: (name: string) => `Car · ${name}`,
   briefAmenities: { green: 'Green area', forest: 'Forest', lake: 'Lake', grocery: 'Grocery shop' },
+  briefAvailability: 'Availability',
   briefPrice: { sale: 'Price', rent: 'Rent' },
   briefWait: (minutes: number, wait: number) => `${minutes} min + ${wait} wait`,
   briefRent: (rent: number) => `${rent.toFixed(2)} €/m²`,
@@ -205,9 +220,11 @@ export const strings = {
     count === null
       ? `no sales on record ${from}–${to}`
       : `${count.toLocaleString('en-GB')} ${count === 1 ? 'sale' : 'sales'} ${from}–${to}`,
+  briefTenancies: (count: number | null) =>
+    count === null ? 'under 20 rented' : `${count.toLocaleString('en-GB')} rented`,
   recentTenancies: (count: number | null) =>
     count === null
-      ? 'no tenancies on record'
+      ? 'fewer than 20 tenancies'
       : `about ${count.toLocaleString('en-GB')} ${count === 1 ? 'tenancy' : 'tenancies'}`,
   approximately: (value: string) => `≈ ${value}`,
   unknown: 'not known',

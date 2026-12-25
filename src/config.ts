@@ -220,6 +220,14 @@ export const score = {
   forest: { ideal: 300, unacceptable: 1500, weight: 2 },
   lake: { ideal: 300, unacceptable: 2000, weight: 1 },
   grocery: { ideal: 400, unacceptable: 1500, weight: 2 },
+  /**
+   * More is better: sales a year, or tenancies. Counts of tenancies under 20 are withheld.
+   */
+  availability: {
+    sale: { ideal: 20, unacceptable: 3 },
+    rent: { ideal: 100, unacceptable: 20 },
+    weight: 1,
+  },
   initialArrivalTime: '08:00',
   /**
    * The best trip that arrives within this many minutes before the chosen time counts. It is

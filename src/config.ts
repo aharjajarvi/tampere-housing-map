@@ -1,0 +1,155 @@
+/**
+ * Project-wide configuration. Kept free of browser and Vite APIs so that the
+ * data pipeline can import it too; environment overrides live in `env.ts`.
+ */
+import type { LonLat } from './geo';
+
+/** Municipalities that have Nysse stops, with their official three-digit codes. */
+export const studyArea = {
+  municipalities: [
+    { code: '837', name: 'Tampere' },
+    { code: '211', name: 'Kangasala' },
+    { code: '418', name: 'Lempäälä' },
+    { code: '536', name: 'Nokia' },
+    { code: '562', name: 'Orivesi' },
+    { code: '604', name: 'Pirkkala' },
+    { code: '922', name: 'Vesilahti' },
+    { code: '980', name: 'Ylöjärvi' },
+    { code: '108', name: 'Hämeenkyrö' },
+    { code: '291', name: 'Kuhmoinen' },
+    { code: '908', name: 'Valkeakoski' },
+  ],
+} as const;
+
+/** Initial map view: Tampere Keskustori. */
+export const defaultView: { center: LonLat; zoom: number } = {
+  center: [23.761, 61.4981],
+  zoom: 12,
+};
+
+/** Walking model used by the coverage computation (spec section 6.3). */
+export const walking = {
+  speedMetresPerSec: 1.4,
+  /** Multiplier from straight-line distance to an approximate street distance. */
+  detourFactor: 1.3,
+  /** Longest walk allowed after the last stop. */
+  maxEgressSec: 15 * 60,
+} as const;
+
+/** Coverage grid and travel-time limits (spec section 6.3, FR-3.2). */
+export const coverage = {
+  h3Resolution: 9,
+  minTravelTimeSec: 5 * 60,
+  maxTravelTimeSec: 60 * 60,
+  travelTimeStepSec: 5 * 60,
+  initialTravelTimeSec: 30 * 60,
+  /** Finnish time, on the next weekday. */
+  initialDepartureTime: '08:00',
+  /** Used when bands are off. */
+  color: '#f4a952',
+  opacity: 0.75,
+  bandMinutes: 15,
+  /**
+   * One hue, darkest nearest. Light enough at the opacity above for place names
+   * to stay readable; the legend and hover read-out back up the faint last band.
+   */
+  bandColors: ['#aa5500', '#d67f12', '#f4a952', '#ffd09d'],
+} as const;
+
+/** The base map, and the layers in its style that overlays are placed around. */
+export const baseMap = {
+  styleUrl: 'https://tiles.openfreemap.org/styles/positron',
+  waterLayerId: 'water',
+  /** The lowest layer above all land cover. Roads and labels come after it. */
+  firstBuiltLayerId: 'building',
+} as const;
+
+/** External services. Each one is documented in docs/DATA_SOURCES.md. */
+export const services = {
+  /** Default only; the app reads the effective value from `env.ts`. */
+  defaultRoutingBaseUrl: 'https://api.transitous.org',
+  nysseGtfsUrl: 'https://data.itsfactory.fi/journeys/files/gtfs/latest/gtfs_tampere.zip',
+  tampereGeoserverUrl: 'https://geodata.tampere.fi/geoserver',
+  sykeLandCoverWmsUrl: 'https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms',
+  statFinApiUrl: 'https://pxdata.stat.fi/PxWeb/api/v1/fi/StatFin',
+  paavoWfsUrl: 'https://geo.stat.fi/geoserver/postialue/wfs',
+} as const;
+
+/** Credits shown on the map and stored in the pipeline's manifest, as HTML. */
+export const attributions = {
+  nysse:
+    'Transit data: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs">Nysse</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
+  tampereParks:
+    'Parks: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat">City of Tampere</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified)',
+  corine:
+    'Land cover: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured)',
+  tampereLandCover: 'Green cover: City of Tampere, land cover 2025',
+  /** Transitous asks for its link, and a way to contact the app's maker, in a visible place. */
+  transitous:
+    'Routing: <a href="https://transitous.org/sources/">Transitous</a> | <a href="https://github.com/aharjajarvi/tampere-housing-map">Source code and contact</a>',
+} as const;
+
+export const transitStyle = {
+  modeColors: { tram: '#da2128', bus: '#1a4a8f', train: '#7b2d8b' },
+  /** Used while another line is selected. */
+  dimmedModeColors: { tram: '#f0c9cb', bus: '#ccd5e3', train: '#dfcbe3' },
+  /** Stops appear from this zoom level (FR-2.2). */
+  stopMinZoom: 13,
+} as const;
+
+/** The city's land-cover layer, vegetation only. */
+export const greenCover = {
+  layer: 'maanpeite:maanpeite_2025_viherpinta',
+  /** West, south, east, north: the layer's extent, so nothing is requested outside. */
+  bounds: [23.5416, 61.4228, 24.0249, 61.5789],
+  /** The server needs half a minute or more per tile below this level. */
+  minTileZoom: 13,
+  maxTileZoom: 18,
+  /** Colours are the server's own style. */
+  classes: [
+    { color: '#acef6e', label: 'low' },
+    { color: '#78d27e', label: 'trees2' },
+    { color: '#44b64c', label: 'trees4' },
+    { color: '#2f8732', label: 'trees10' },
+    { color: '#31642e', label: 'trees15' },
+    { color: '#31462a', label: 'trees20' },
+  ],
+} as const;
+
+/** Corine Land Cover 2024 for the whole study area. */
+export const landCover = {
+  layer: 'LC.LandCoverRaster.2024',
+  /** West, south, east, north: every Nysse stop with a margin. */
+  bounds: [23.17, 61.1, 25.23, 61.91],
+  /** Finer tiles would only repeat the data's 20 m squares. */
+  maxTileZoom: 14,
+  /** Source colours come from the server's legend; other classes are not shown. */
+  categories: [
+    {
+      label: 'forest',
+      color: '#2f8f3e',
+      // Broad-leaved, coniferous, mixed, sparsely wooded.
+      sourceColors: ['#7ffe00', '#00a500', '#00be00', '#a5e500'],
+    },
+    {
+      label: 'recreation',
+      color: '#19b3a0',
+      // Parks; then sports, golf and holiday homes, which share one colour.
+      sourceColors: ['#fea5fe', '#fee5fe'],
+    },
+    {
+      label: 'open',
+      color: '#a3c96b',
+      // Meadow, heath, sparse vegetation, inland marsh, open bog.
+      sourceColors: ['#cbe54c', '#cdcd66', '#cbfecb', '#a5a5fe', '#f0f0f0'],
+    },
+    {
+      label: 'farmland',
+      color: '#e6d98a',
+      // Fields, orchards, pasture, unsupported farmland, wooded pasture.
+      sourceColors: ['#f5fea7', '#f1a500', '#f1f143', '#e6cc4d', '#f2cca6'],
+    },
+  ],
+} as const;
+
+export const parks = { color: '#2e8b57' } as const;

@@ -1,0 +1,8 @@
+dist/
+coverage/
+data/
+package-lock.json
+# Markdown tables and prose are laid out by hand.
+*.md
+# Recorded responses.
+src/routing/fixtures/

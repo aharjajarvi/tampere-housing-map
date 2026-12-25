@@ -1,0 +1,78 @@
+# Repository index
+
+Where things live. Update this file when you add a top-level file or directory.
+
+## Root
+
+| Path | What it is |
+|---|---|
+| [README.md](README.md) | Project overview and status |
+| [AGENTS.md](AGENTS.md) | Rules and conventions for AI agents and contributors |
+| [CLAUDE.md](CLAUDE.md) | Imports `AGENTS.md` for Claude Code |
+| [INDEX.md](INDEX.md) | This file |
+| [LICENSE](LICENSE) | MIT licence for the code and documentation |
+| `.gitignore`, `.gitattributes`, `.editorconfig` | Repository hygiene |
+| `.env.example` | Names of the environment variables the app reads |
+| `package.json`, `package-lock.json` | Dependencies and npm scripts |
+| `index.html` | Page the app is mounted in |
+| `vite.config.ts`, `tsconfig.json` | Build, test and TypeScript settings |
+| `eslint.config.js`, `.prettierrc.json`, `.prettierignore` | Linting and formatting |
+| `.claude/launch.json` | Dev server definition for Claude Code's browser preview |
+
+## Application (`src/`)
+
+| Path | What it holds |
+|---|---|
+| `src/main.ts` | Entry point; overlays are registered here |
+| `src/config.ts` | Study area, default view, walking and coverage parameters, service URLs |
+| `src/env.ts` | Settings that `.env.local` can override |
+| `src/strings.ts` | All user-facing text |
+| `src/geo.ts` | Shared coordinate type |
+| `src/map/` | Base map creation |
+| `src/layers/` | Overlay type, layer registry, layer panel |
+| `src/coverage/` | Reachable area: grid computation, request handling, bands, hover read-out, controls |
+| `src/green/` | Region-wide land cover, Tampere's green cover, parks |
+| `src/data.ts` | Loading of pipeline output |
+| `src/urlState.ts` | Reading and writing the bookmarkable address |
+| `src/time.ts` | Finnish dates and times |
+| `src/origin.ts` | Starting point: picking, marker, panel |
+| `src/routing/` | `RoutingProvider` interface, `MotisProvider`, `FixtureProvider` with its recorded response |
+| `src/transit/` | Lines and stops: loading, filtering, overlays, popups, controls |
+
+## Pipeline and tests
+
+| Path | What it holds |
+|---|---|
+| `pipeline/index.ts` | `npm run data`: runs every dataset's fetch and build steps |
+| `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV reader, output writer |
+| `pipeline/simplify.ts` | Outline simplification |
+| `pipeline/green/` | Parks: joining, naming and simplification |
+| `pipeline/transit/` | Nysse timetable feed: inspection and conversion to GeoJSON |
+| `tests/` | Unit tests |
+
+## Documentation (`docs/`)
+
+| Path | What it is |
+|---|---|
+| [docs/SPEC.md](docs/SPEC.md) | Requirements, architecture, data model, extension points |
+| [docs/PLAN.md](docs/PLAN.md) | Phases, tasks, acceptance criteria, open decisions |
+| [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | External endpoints, what they return, when last verified |
+| `docs/images/` | Pictures used in the documents |
+
+## Data (`data/`)
+
+Contents are git-ignored; only the `.gitkeep` placeholders are tracked.
+
+| Path | What it holds |
+|---|---|
+| `data/raw/` | Files downloaded as-is: GTFS zips, WFS responses, statistics tables |
+| `data/processed/` | Pipeline output the app loads: GeoJSON and JSON |
+| `data/listings/` | The user's own saved listings (Phase 6) |
+
+## Planned, not created yet
+
+These arrive with later phases of the plan.
+
+| Path | What it will hold |
+|---|---|
+| `src/listings/` | `ListingSource` interface and its implementations |

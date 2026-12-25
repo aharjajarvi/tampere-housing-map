@@ -1,0 +1,103 @@
+# AGENTS.md
+
+Instructions for AI coding agents (and humans) working in this repository.
+
+## What this project is
+
+A personal, local-first web tool for finding housing in the Tampere region. It
+shows an interactive map with public transport lines and stops, travel-time
+coverage from a chosen spot at a chosen departure time, green space, and
+area-level housing prices. Listing data (Etuovi/Vuokraovi ads) is a later
+extension that the design must keep possible.
+
+Read these before changing anything:
+
+- [INDEX.md](INDEX.md): where everything lives.
+- [docs/SPEC.md](docs/SPEC.md): what the tool must do, and the architecture.
+- [docs/PLAN.md](docs/PLAN.md): phased work plan with acceptance criteria.
+- [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md): every external endpoint, with the date it was last verified.
+
+## Current state
+
+Phases 0 to 3 are done, except for the optional P3-5. The map shows every Nysse line
+and stop with popups, highlighting and filters, the area reachable to or from a
+chosen place, Tampere's green cover and parks, and region-wide land cover. Run
+`npm run data` once before `npm run dev`; without it the map has no transit or park data.
+
+| Command | What it does |
+|---|---|
+| `npm install` | Install dependencies (Node.js 22.12 or newer) |
+| `npm run dev` | Dev server at http://localhost:5173 |
+| `npm test` | Unit tests, once (`npm run test:watch` to keep running) |
+| `npm run lint` | ESLint, Prettier check and type check |
+| `npm run format` | Apply Prettier (Markdown is excluded) |
+| `npm run build` | Type check and production build to `dist/` |
+| `npm run data` | Data pipeline: downloads changed sources and rebuilds `data/processed/` |
+
+Run `npm test` and `npm run lint` before calling a change done.
+
+To add an overlay, write one module that exports an `Overlay`
+(`src/layers/types.ts`) and register it in `src/main.ts`.
+
+TypeScript is held at 6.0 because `typescript-eslint` does not support newer
+versions yet.
+
+## Stack (decided in the spec)
+
+- Frontend: Vite, TypeScript, MapLibre GL JS.
+- Data pipeline: TypeScript scripts under `pipeline/`, run with `tsx`.
+- Tests: Vitest.
+- No backend server in the first phases. The browser reads static files from
+  `data/processed/` and calls the routing API directly.
+
+Do not introduce a second language or a backend without updating the spec first.
+
+## Working rules
+
+1. **Spec first.** If a change alters behaviour or architecture, update
+   `docs/SPEC.md` in the same change. If it completes or reshapes a plan item,
+   update `docs/PLAN.md`.
+2. **Keep the index current.** Add new top-level files and directories to
+   `INDEX.md`.
+3. **Verify endpoints before relying on them.** When you add or change an
+   external data source, test it and record the URL, date and result in
+   `docs/DATA_SOURCES.md`. Do not write an endpoint into code from memory.
+4. **Routing stays behind the `RoutingProvider` interface** (spec section 6.2).
+   UI code never calls a routing service directly.
+5. **Listings stay behind the `ListingSource` interface** (spec section 6.4).
+   Nothing outside that module may assume where a listing came from.
+6. **Downloaded and generated data is not committed.** `data/raw/`,
+   `data/processed/` and `data/listings/` are git-ignored. The pipeline must be
+   able to rebuild `data/processed/` from scratch.
+7. **Treat downloaded archives as untrusted input.** Parse them; never execute
+   anything from them.
+
+## Data and legal rules
+
+- Do not scrape Etuovi, Vuokraovi, Oikotie or any other listing site, and do not
+  add code that fetches their pages automatically. Their terms have not been
+  reviewed and their `robots.txt` blocks named AI crawlers. Listing data
+  enters only through the routes listed in spec section 6.4.
+- Licences and usage terms are recorded in `docs/DATA_SOURCES.md`. The licence of
+  the Tampere land-cover layer is unconfirmed: do not publish anything derived
+  from it.
+- Transitous allows only light, non-commercial use, at most 720 routing requests
+  per 24 hours, and expects published open-source code beyond prototyping.
+- Show attribution for every data source in the map UI.
+- No API keys, tokens or personal data in the repository. Keys go in `.env.local`.
+  Refer to the owner only as `aharjajarvi`; full names stay out of code, docs and
+  commits.
+- Be a polite API client: cache responses, debounce UI-triggered requests, and
+  never loop over a public API in bulk.
+
+## Conventions
+
+- TypeScript strict mode. No `any` without a comment explaining why.
+- Coordinates are WGS84 (EPSG:4326), ordered `[lon, lat]` in GeoJSON and in code.
+  Request `srsName=EPSG:4326` from WFS services so no reprojection is needed.
+- Times: store and send UTC ISO 8601; show `Europe/Helsinki` in the UI.
+- Durations in seconds, distances in metres, prices in euros.
+- User-facing text in English for now; keep strings in one module so Finnish can
+  be added.
+- Commit messages: imperative mood, one logical change per commit. Commit only
+  when the user asks.

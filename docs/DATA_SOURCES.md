@@ -1,0 +1,195 @@
+# Data sources
+
+Every external endpoint the project uses or has evaluated. "Verified" means the
+endpoint was called on that date and returned what is described. Re-verify and
+update the date when you touch a source.
+
+## Licences and terms of use
+
+Read on 2026-12-25 (plan item P0-6). Check again before publishing anything.
+
+| Source | Licence or terms | Attribution and conditions | Where stated |
+|---|---|---|---|
+| Nysse GTFS | CC BY 4.0 | Credit Tampere public transport (Nysse) and link the licence. The ITS Factory wiki names the older "Tampere City Open Data License" instead; the city's portal is taken as authoritative. | [data.tampere.fi](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) |
+| Nysse Journeys API | CC BY 4.0 | As above. | [data.tampere.fi](https://data.tampere.fi/data/en_GB/dataset/journeys-api) |
+| Tampere parks and green areas (`locus:Asemakaavoitettu_vihera_...`) | CC BY 4.0 | Credit the City of Tampere. | [data.tampere.fi](https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat) |
+| Tampere land cover (`maanpeite:...`) | **Not confirmed** | No entry found in the city's open data catalogue. The layer carries the keyword "julkinen" (public), and the service declares fees and access constraints "NONE", which is not a licence. Fine to display locally; do not publish derivatives before asking the city (avoindata@tampere.fi). | GeoServer capabilities |
+| Other Tampere GeoServer layers | Per dataset | Look each one up in the catalogue before use. | [data.tampere.fi](https://data.tampere.fi/) |
+| Statistics Finland tables (13mu, 15fa, 13eb) | CC BY 4.0 | "Source: Statistics Finland", preferably with table and date. | [Terms of use](https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use) |
+| Statistics Finland Paavo and postal areas | CC BY 4.0 | For example "Postal code area boundaries, Statistics Finland", with download date and licence. | Same page |
+| OpenFreeMap | Free, no key, no request limit; no warranty. No automated collection of tiles beyond its offline-download limits. | OpenMapTiles and OpenStreetMap credits are required; MapLibre adds them automatically. | [Terms](https://openfreemap.org/tos/), [FAQ](https://openfreemap.org/) |
+| Transitous | Non-commercial, light use, best effort. Source code must be published under an open-source licence; "light prototype testing before that is fine". Contact them first above 720 `/plan`, `/one-to-many` or `/one-to-all` requests per 24 h. | Visible link to https://transitous.org/sources/ plus OpenStreetMap credit. Browser apps are identified by `Referer` and should show contact information on the page. | [API usage policy](https://transitous.org/api/) |
+| Digitraffic rail GTFS (Phase 5) | CC BY 4.0 | "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY". | [Terms](https://www.digitraffic.fi/en/terms-of-service/) |
+
+Consequence for Phase 2: the hosted Transitous service suits prototyping, but
+regular use needs either a published open-source repository or the self-hosted
+engine from Phase 5. The repository is published for this reason.
+
+## Transit
+
+| Source | Endpoint | Key | Verified | Result |
+|---|---|---|---|---|
+| Nysse GTFS timetable feed | `https://data.itsfactory.fi/journeys/files/gtfs/latest/gtfs_tampere.zip` | No | 2026-12-25 | 200, 17.3 MB zip, last modified 2026-12-17. Sends `ETag` and `Last-Modified`, and answers 304 to a conditional request. Contents: see below. |
+| Nysse Journeys API | `https://data.itsfactory.fi/journeys/api/1/` | No | 2026-12-25 | `lines`: 102 lines. `stop-points`: 3,435 stops with name, code, location, fare zone, municipality. `routes?lineId=3`: 8 routes with encoded geometry. `municipalities`: 11. |
+| Nysse GTFS-RT vehicle positions | `https://data.itsfactory.fi/journeys/api/1/gtfs-rt/vehicle-positions/pb` | No | 2026-12-25 | 404. Not needed; correct URL unknown. |
+| Digitraffic rail GTFS | `https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger.zip` | No | 2026-12-25 (headers only) | 200, 5.0 MB. For self-hosted routing. |
+| Digitransit Waltti routing (GraphQL) | `https://api.digitransit.fi/routing/v2/waltti/gtfs/v1` | Yes, header `digitransit-subscription-key` | 2026-12-25 | 401 without key, as documented. Not used: no isochrone support found in its docs. |
+
+### Contents of the Nysse GTFS feed
+
+Inspected 2026-12-25, feed published 2026-12-17. `npm run data` prints the file
+list again for the current feed.
+
+| File | Rows | Notes |
+|---|---|---|
+| `agency.txt` | 1 | Nysse |
+| `routes.txt` | 102 | 2 trams (`route_type` 0: lines 1 and 3) and 100 buses (type 3). **No trains.** Trams are all `da2128`, buses all `1a4a8f`. |
+| `trips.txt` | 67,749 | Every trip has a `shape_id` and `direction_id` |
+| `shapes.txt` | 97,181 | 346 shapes, so the Journeys API geometry is not needed. 346 distinct line, direction and shape combinations; 200 line and direction pairs |
+| `stops.txt` | 3,435 | All have a code, zone (A, B or C) and `municipality_id`. 3,429 are used by some trip |
+| `stop_times.txt` | 2,178,056 | 152 MB unpacked. Hours run up to 28, meaning past midnight |
+| `calendar.txt` | 163 | Services start 2026-12-13 at the earliest and end 2027-04-11 at the latest |
+| `calendar_dates.txt` | 122 | Exceptions from 2026-12-24 to 2027-04-02 |
+| `transfers.txt` | 2,659 | |
+| `fare_attributes.txt`, `fare_rules.txt` | 3, 7 | |
+| `municipalities.txt` | 11 | Not a standard GTFS file; same codes as `src/config.ts` |
+
+- There is no `feed_info.txt`, so the validity period has to come from
+  `calendar.txt` and `calendar_dates.txt`.
+- Data values are quoted, header names are not.
+- Every date from 2026-12-13 to 2027-04-11 has departures, at normal volume apart
+  from the holidays.
+- Tram line 1 also has trips that start in Hervanta, so it is drawn there too.
+- Cross-check on 2026-12-25: the lines built for eight stops were compared with
+  `journeys?stopPointId=` in the Journeys API. Five match. Stops 5299, 5351 and
+  7016 have extra lines (39, 91, 92 and 93) that run on school days only; the API
+  returned just the holiday timetable then in force.
+- The folder also holds `extended_gtfs_tampere.zip` of about the same size; not
+  inspected.
+
+## Routing and reachability
+
+| Source | Endpoint | Key | Verified | Result |
+|---|---|---|---|---|
+| Transitous (hosted MOTIS) | `https://api.transitous.org/api/v6/one-to-all` | No | 2026-12-25 | 200 with `Access-Control-Allow-Origin: *`; server reports MOTIS v2.11.4. Usage policy: see above. Details below. |
+| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | Not run | Inputs: one OSM `.osm.pbf` plus GTFS feeds. Phase 5. |
+| OpenTripPlanner Travel Time API | `/otp/traveltime/isochrone` | n/a | Not run | Documented as an unsupported sandbox feature; the docs page under `/en/latest/` returned 404 on 2026-12-25. Rejected. |
+
+### MOTIS `one-to-all`
+
+Read on 2026-12-25 from the project's
+[openapi.yaml](https://github.com/motis-project/motis/blob/master/openapi.yaml)
+(API version v6) and tried against Transitous. `/api/v1/one-to-all` still answers
+and gave the same durations; v6 needs MOTIS 2.9 or newer.
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `one` | `latitude,longitude`, or a stop id | required |
+| `time` | Departure, or arrival with `arriveBy=true`; ISO 8601 | now |
+| `maxTravelTime` | Minutes | 90 |
+| `arriveBy` | `true` gives the places from which `one` can be reached. **Works** (3,483 stops) | `false` |
+| `maxPreTransitTime` | Longest walk from `one`, in seconds. For `arriveBy=true` it is `maxPostTransitTime` | 900 |
+| `pedestrianSpeed` | Metres per second | not stated |
+| `pedestrianProfile` | `FOOT` or wheelchair | `FOOT` |
+| `useRoutedTransfers` | Walk transfers along streets | `false` |
+| `transitModes` | For example `RAIL` or `TRAM`; empty means walking only | all |
+| `maxTransfers`, `minTransferTime`, `additionalTransferTime`, `transferTimeFactor` | Transfer limits | 14, 0, 0, 1 |
+| `realtimeMode` | `OFF` uses the timetable only | `REALTIME` |
+
+Response: `{ one, all: [{ place, duration, k }] }`.
+
+- `duration` is in whole minutes. The documentation does not state the unit.
+- `k` is the number of connections: 0 is walking only, 1 is a direct trip.
+- Only stops are returned, not arbitrary places. The walk at `one` follows
+  streets. The walk after the last stop is not included, so the app adds it.
+- **No travel-time limit on the hosted server.** The documentation mentions a
+  server-side maximum, but `maxTravelTime=1000` was accepted and returned 102 MB.
+  Never send large values.
+- **Dates outside the timetable are not an error.** A 2028 date returned 200 with
+  only the 165 stops within walking distance. A place with no stops nearby gives an
+  empty list.
+- 60 minutes from Keskustori on a weekday at 08:00 returns about 3,500 stops,
+  1 MB, in 0.7 s.
+- The same stop can appear more than once, because Nysse stops also come from the
+  national Fintraffic feed, and stations are listed next to their platforms.
+- Local trains are included. With `transitModes=RAIL`, Nokia is 28 minutes from
+  Keskustori, Tesoma 21, Lempäälä 48, Viiala 55 and Toijala 60 (Monday
+  2026-12-28 at 08:00).
+
+### Nysse journey planner (for checking by hand)
+
+`https://reittiopas.tampere.fi/reitti/NAME::LAT,LON/NAME::LAT,LON?time=UNIX_SECONDS`
+opens a search between two positions (encode `::` and `,`). Used in a browser on
+2026-12-25 for the Phase 2 acceptance check; the app does not call it.
+
+## Base map
+
+| Source | Endpoint | Key | Verified | Result |
+|---|---|---|---|---|
+| OpenFreeMap | `https://tiles.openfreemap.org/styles/positron` | No | 2026-12-25 | 200, style JSON, `Access-Control-Allow-Origin: *`. Renders in the app; MapLibre logs three harmless filter warnings about road shields. |
+
+## Green space
+
+| Source | Endpoint | Key | Verified | Result |
+|---|---|---|---|---|
+| Tampere GeoServer capabilities | `https://geodata.tampere.fi/geoserver/ows?service=WFS&version=2.0.0&request=GetCapabilities` | No | 2026-12-25 | 200, 202 feature types. |
+| Tampere land cover, green surface 2025 | Layer `maanpeite:maanpeite_2025_viherpinta` (WFS and WMS under `/geoserver/maanpeite/`) | No | 2026-12-25 | WFS: 3,686,966 polygons with `maanpeiteluokka_selite` (for example "Puusto yli 20m") and `maanpeiteluokka_koodi`. WMS GetMap in EPSG:3857 returns PNG with `Access-Control-Allow-Origin: *`. Use WMS; too large for vector loading. Time per 256-pixel tile: 0.4 s at tile zoom 15, 1 to 5 s at 13, 33 s at 11; a 512-pixel tile at 10 took 45 s. No cached tile service offers it, and responses carry no cache headers. Six classes: low vegetation, and trees by height (2–4, 4–10, 10–15, 15–20, over 20 m). |
+| Tampere parks and green areas | Layer `locus:Asemakaavoitettu_vihera_RpaParkPart_Polygon_gsview` (WFS under `/geoserver/locus/`) | No | 2026-12-25 | 14,545 polygons with park name, type, use class, maintenance class, area. `srsName=EPSG:4326` works. Whole layer as GeoJSON: 20 MB in 3 s, without `ETag` or `Last-Modified`. Parts belong to 1,640 parks, identified by `viheralueen_nimi_ja_tunnus` (municipality code 837, name in capitals, plan code in varying styles). Footpaths are left out of the polygons. Covers zoned areas only, 28 km² in all. |
+| Other Tampere layers seen | `maankaytto:PIRVIR_ALUE` (regional recreation areas), `locus:locus_t_RpaVegetation_gsview` (street and park trees), `metsavaratieto:metsikko_ja_puustotiedot` (forest stands), `julkinen:kkp_hakemusrajaus_20250324` (national urban park) | No | 2026-12-25 (listed only) | Present in capabilities; not sampled. |
+| OpenStreetMap via Overpass | `https://overpass-api.de/api/interpreter` | No | 2026-12-25 | 406 for two test queries. Cause not investigated. Alternative: a Finland extract file. |
+| Syke Corine Land Cover 2024, 20 m raster | WMS `https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms`, layer `LC.LandCoverRaster.2024`; WCS under `/inspire_lc/wcs`, coverage `inspire_lc__LC.LandCoverRaster.2024` | No | 2026-12-25 | WMS: EPSG:3857 PNG with `Access-Control-Allow-Origin: *`, 0.1 to 0.3 s per tile at zoom 9 to 14. Pixels hold four-digit class codes, each class drawn in a fixed colour; a custom style (`sld_body`) was ignored, so the app recolours the tiles itself. Sports areas, golf courses and holiday homes share one colour. WCS: `GetCoverage` with `subset=E(...)` and `subset=N(...)` in EPSG:3067 metres returned a 10 × 10 km GeoTIFF of class codes (16-bit, 2 MB) in 0.3 s. |
+| Copernicus Urban Atlas 2018 | `https://copernicus.discomap.eea.europa.eu/arcgis/rest/services/UrbanAtlas/UA_UrbanAtlas_2018/MapServer` | No | 2026-12-25 | 403, both from a script and from a browser. Not usable. |
+| MML topographic database and maps | `https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections`, `https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/WMTSCapabilities.xml` | Yes | 2026-12-25 | 401 without a key. Not compared. |
+| OpenStreetMap land cover in the OpenFreeMap tiles | Layers `landcover`, `landuse` and `park` of the base map's own vector source | No | 2026-12-25 | Already loaded with the base map; needs no further requests. |
+
+### Region-wide green: comparison (plan item P3-3)
+
+Compared on 2026-12-25 for Pirkkala, Nokia and Kangasala, with both sources drawn
+in the same four categories: [images/green-comparison.jpg](images/green-comparison.jpg).
+"Green" here is forest, parks and sports areas, open nature and farmland.
+
+| Area (about 7 × 7 km, land only) | Green: Corine | Green: OSM | Corine forest also in OSM | OSM wood also in Corine |
+|---|---|---|---|---|
+| Pirkkala | 55 % | 51 % | 87 % | 88 % |
+| Nokia | 59 % | 59 % | 91 % | 87 % |
+| Kangasala | 72 % | 65 % | 84 % | 92 % |
+
+Neither shows gardens and street trees.
+
+| | Corine 2024 | OpenStreetMap |
+|---|---|---|
+| Consistency | One method and year everywhere | Depends on local mappers; some woods missing, for example south of Nokia centre |
+| Small woods among houses | Many shown | Few shown |
+| Edges | 20 m squares, visible when zoomed in | Sharp, with paths |
+| Work needed | Recolour or filter classes, in the browser or the pipeline | Style layers only |
+| Requests | A second map server | None |
+| Green share per cell (FR-4.4) | Simple to compute from the raster | Needs polygon processing |
+| Licence | CC BY 4.0 ([avoindata.fi](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms)) | ODbL, credited already |
+
+Chosen on 2026-12-25: Corine, for its even coverage across municipalities, which is what
+comparing places to live needs, and because it makes FR-4.4 easy. The difference is
+small, so OpenStreetMap remains a sound fallback.
+
+## Prices and areas
+
+| Source | Endpoint | Key | Verified | Result |
+|---|---|---|---|---|
+| Statistics Finland, sale prices by postal code | `https://pxdata.stat.fi/PxWeb/api/v1/fi/StatFin/ashi/13mu.px` | No | 2026-12-25 | Annual 2009 to 2025, 1,724 postal areas, 4 dwelling types, price per m² and sale count. POST query works. Variable codes: `timeperiod_y`, `postinumeroalue_4_20220101`, `talotyyppi_6_20131021`, `contentscode`. Example: 33100, one-room flats, 2025: 4,256 €/m², 97 sales. Suppressed values come as `"."`. |
+| Statistics Finland, rents (current) | `https://pxdata.stat.fi/PxWeb/api/v1/fi/StatFin/asvu/15fa.px` | No | 2026-12-25 | Quarterly from 2025Q1. 85 areas; for Tampere: "Tampere", "Tampere 1", "Tampere 2", "Tampere 3". Rent per m² by financing type and room count. The definition of the three sub-areas has not been looked up. |
+| Statistics Finland, rents by postal code (archived) | `StatFin_Passiivi/asvu/statfinpas_asvu_pxt_13eb_2025q4.px` | No | 2026-12-25 (listed only) | Market rents per m² by postal code, 2015Q1 to 2025Q4. No longer updated. |
+| Statistics Finland Paavo postal areas | `https://geo.stat.fi/geoserver/postialue/wfs`, layer `postialue:pno_tilasto_2026` | No | 2026-12-25 (capabilities only) | Layer present for each year 2019 to 2026. |
+
+## Listings
+
+| Source | Status |
+|---|---|
+| Etuovi, Vuokraovi | No public API found. `robots.txt` on both blocks a list of named AI crawlers (checked 2026-12-25). Terms of use not located. Do not fetch automatically. |
+| asuntojen.hintatiedot.fi (realised sale prices) | 2026-12-25: `/haku/` redirects to `/haku/vuokratiedot`. Yle has reported the sale price data was removed. Treat as unavailable until checked by hand. |
+| Maanmittauslaitos property transactions | Requires an agreement; not open. Covers real estate, not housing-company flats. |
+
+## Reference pages
+
+- Digitransit APIs: https://digitransit.fi/en/developers/apis/1-routing-api/
+- Tampere open data portal: https://data.tampere.fi/
+- Transitous documentation: https://transitous.org/doc/
+- Statistics Finland table 13mu: https://pxdata.stat.fi/PxWeb/pxweb/fi/StatFin/StatFin__ashi/statfin_ashi_pxt_13mu.px

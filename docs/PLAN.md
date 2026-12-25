@@ -1,0 +1,150 @@
+# Plan
+
+Status: draft 1, 25 December 2026. Phases 0 to 3 are done, except for
+the optional P3-5.
+
+Phases are ordered so that each one ends with something usable on the map.
+Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
+done and keep this file current.
+
+| Phase | Outcome | Depends on |
+|---|---|---|
+| 0 | Project skeleton with a base map | none |
+| 1 | Lines and stops on the map | 0 |
+| 2 | Travel-time coverage with time and departure selection | 1 |
+| 3 | Green space overlay | 0 |
+| 4 | Price overlay | 0 |
+| 5 | Self-hosted routing, better walking, departure windows | 2 |
+| 6 | Listings | 2, 4 |
+
+Phases 3 and 4 are independent of 1 and 2 and of each other.
+
+## Phase 0: Skeleton
+
+Outcome: `npm run dev` opens a map of Tampere with an empty layer panel.
+
+- [x] P0-1 Scaffold Vite + TypeScript (strict) + MapLibre GL JS.
+- [x] P0-2 Add Vitest, ESLint, Prettier and npm scripts: `dev`, `build`, `test`, `lint`, `data`.
+- [x] P0-3 Base map from OpenFreeMap, centred on Keskustori, with attribution (FR-1.1, FR-1.3).
+- [x] P0-4 Layer registry and generated layer panel with toggle and opacity (FR-1.2, spec 6.6).
+- [x] P0-5 Configuration module: study area, default view, walking parameters, service URLs.
+- [x] P0-6 Read and record the licence or usage terms of: Nysse GTFS and Journeys API, City of Tampere GeoServer data, Statistics Finland tables and Paavo, OpenFreeMap, Transitous. Write the result into `DATA_SOURCES.md`.
+- [x] P0-7 Replace the "Current state" section of `AGENTS.md` with the real commands.
+
+Acceptance: map loads, pans and zooms; `npm test` and `npm run lint` pass; P0-6 has a recorded answer for every source.
+
+## Phase 1: Transit network
+
+Outcome: every Nysse line and stop is visible and inspectable.
+
+- [x] P1-1 Pipeline `transit`: download the GTFS zip to `data/raw/` (skip when unchanged), inspect which files it contains, and record that in `DATA_SOURCES.md`.
+- [x] P1-2 Build `transit/lines.geojson`: one feature per line and direction pattern, with mode and colour. Fall back to the Journeys API geometry if the feed has no shapes.
+- [x] P1-3 Build `transit/stops.geojson` with the lines serving each stop, and `transit/meta.json` with feed validity.
+- [x] P1-4 Line layer coloured by mode; stop layer from a suitable zoom (FR-2.1, FR-2.2).
+- [x] P1-5 Stop popup and line highlight (FR-2.3, FR-2.4).
+- [x] P1-6 Mode and line-number filters; feed validity display (FR-2.5, FR-2.6).
+- [x] P1-7 Check whether local trains are in the feed; answer spec open question 4. (Not in the feed, but in the routing results.)
+- [x] P1-8 Unit tests for the GTFS-to-GeoJSON conversion using a small fixture feed.
+
+Acceptance: line count and stop count on the map match the feed; tram lines 1 and 3 are visibly distinct from buses; selecting a stop lists its lines correctly for three hand-checked stops.
+
+## Phase 2: Travel-time coverage
+
+Outcome: click a spot, pick a time and departure, see the reachable area.
+
+- [x] P2-1 Read the MOTIS OpenAPI description for `one-to-all`; confirm parameter names, the maximum allowed travel time, arrive-by, and walking-related parameters. Record in `DATA_SOURCES.md`.
+- [x] P2-2 `RoutingProvider` interface, `MotisProvider`, and `FixtureProvider` with a recorded response (spec 6.2).
+- [x] P2-3 Origin picking by map click, with a marker (FR-3.1).
+- [x] P2-4 Controls: travel-time slider, departure date and time, limited to feed validity (FR-3.2, FR-3.3).
+- [x] P2-5 Coverage computation on an H3 grid, including walk-only reach (FR-3.4, spec 6.3).
+- [x] P2-6 Slider re-shades from the cached result without a request (FR-3.5).
+- [x] P2-7 Request handling: debounce, cancel superseded requests, cache per origin and departure, clear error message when the service fails.
+- [x] P2-8 Exclude cells in water from shading. (Done by drawing the base map's water over the shading; see spec 6.3.)
+- [x] P2-9 Graduated bands and hover read-out (FR-3.6, FR-3.9).
+- [x] P2-10 Arrive-by mode, if P2-1 confirms support (FR-3.7).
+- [x] P2-11 Expose `travelTimeAt(position)` for later use by listings.
+- [x] P2-12 URL state for view, layers, origin, time and departure (FR-1.4).
+- [x] P2-13 Unit tests for coverage computation with the fixture provider.
+
+Acceptance: from Keskustori on a weekday at 08:00 with 30 minutes, the shaded area follows the tram and trunk bus corridors and looks plausible against Nysse's own journey planner for five hand-checked destinations; a 03:00 departure gives a visibly smaller area; moving the slider does not trigger network requests.
+
+Checked on 25 December 2026 for Tuesday 12 January 2027, leaving Keskustori
+(61.4981, 23.7610) at 08:00. Minutes from 08:00 to arrival, against the first
+arrival offered by reittiopas.tampere.fi:
+
+| Destination | Position | Nysse | This tool |
+|---|---|---|---|
+| Hervanta | 61.4505, 23.8505 | 30 (tram 3) | 32.5 |
+| Lentävänniemi | 61.5290, 23.6935 | 31 (tram 1) | 30.4 |
+| TAYS | 61.5063, 23.8150 | 21 (tram 1) | 20.9 |
+| Pirkkala | 61.4594, 23.6446 | 43 (bus 30) | 39.9 |
+| Nokia | 61.4770, 23.5090 | 46 (bus 72) | 36.4 |
+
+Nokia differs for two reasons. The tool uses a VR train that Nysse's planner did
+not offer; with it, the routing service itself finds 43 minutes. The rest is the
+last walk: 13 minutes along streets, but 8 by the straight-line estimate. P5-4
+addresses that. The 03:00 area is visibly smaller, and the slider sends no
+requests.
+
+## Phase 3: Green space
+
+Outcome: green space is visible across the study area.
+
+- [x] P3-1 City green cover as a WMS raster layer with opacity control (FR-4.1).
+- [x] P3-2 Pipeline `green`: fetch the parks layer as WGS84 GeoJSON, simplify, build `green/parks.geojson`; park popup (FR-4.3).
+- [x] P3-3 Compare region-wide candidates (OpenStreetMap extract, SYKE Corine, Urban Atlas, MML) on the map for three neighbouring municipalities; choose one and record why (spec open question 2). (Corine 2024, chosen by the user on 25 December 2026; reasons in `DATA_SOURCES.md`.)
+- [x] P3-4 Add the chosen region-wide layer (FR-4.2).
+- [ ] P3-5 Optional: green share per hex cell (FR-4.4).
+
+Acceptance: Pyynikki, Kauppi and Hervanta's forests show as green in the city layer; the region-wide layer covers Pirkkala, Nokia and Kangasala.
+
+## Phase 4: Prices
+
+Outcome: postal-code price map with type and year selection.
+
+- [ ] P4-1 Pipeline `prices`: fetch Paavo postal polygons for the study area; build `prices/postal-areas.geojson`.
+- [ ] P4-2 Fetch table 13mu for those postal codes; build `prices/sale.json`, keeping suppressed values as null and keeping sale counts.
+- [ ] P4-3 Choropleth with legend, dwelling-type and year selectors, "no data" styling (FR-5.1 to FR-5.3).
+- [ ] P4-4 Rents: fetch table 15fa; find the definition of the Tampere sub-areas; decide with the user whether to add the archived postal-code table (spec open question 3); build `prices/rent.json` (FR-5.4).
+- [ ] P4-5 Expose `priceAt(position)` for later use by listings.
+- [ ] P4-6 Optional: price trend chart for a selected area (FR-5.5).
+- [ ] P4-7 Unit tests for the statistics parsing.
+
+Acceptance: values for 33100, 33500 and 33720 on the map equal the figures in Statistics Finland's web interface for the same year and type.
+
+## Phase 5: Self-hosted routing
+
+Outcome: coverage no longer depends on a community service, walking follows the street network, and departure windows work.
+
+- [ ] P5-1 Run MOTIS locally in Docker with the Nysse GTFS, the Digitraffic rail GTFS and a Finland OpenStreetMap extract; pin the version; document the commands in `README.md`.
+- [ ] P5-2 Point `VITE_ROUTING_BASE_URL` at the local server; confirm results match the hosted service for the Phase 2 acceptance cases.
+- [ ] P5-3 Script to refresh the engine's data when the timetable feed changes.
+- [ ] P5-4 Replace straight-line walking with street-network walking, using what P2-1 found the engine offers.
+- [ ] P5-5 Departure-window mode: sample several departures, show the median per cell (FR-3.8).
+- [ ] P5-6 Optional: two origins with an intersection view (FR-3.10).
+
+Acceptance: with the routing URL set to the local server, coverage works for a fresh origin and the browser makes no request to the hosted routing service; lakeshore cells no longer show unrealistic walking reach.
+
+## Phase 6: Listings
+
+Outcome: housing ads appear on the map with travel time, green and price context.
+
+- [ ] P6-1 `Listing` type, `ListingSource` interface, IndexedDB store with JSON export and import (spec 6.4).
+- [ ] P6-2 Choose and integrate a geocoding service (spec open question 5).
+- [ ] P6-3 Manual entry form (FR-6.1, FR-6.2).
+- [ ] P6-4 File import source (FR-6.3).
+- [ ] P6-5 Marker layer with popup showing travel time and area price (FR-6.4).
+- [ ] P6-6 Filters by price, size and coverage (FR-6.5).
+- [ ] P6-7 Decide with the user which further sources to pursue: alert-email parsing, or asking a listing site for data access (FR-6.6).
+
+Acceptance: a listing added by hand appears at the right address with a travel time that matches the coverage layer.
+
+## Decisions needed from the user
+
+| When | Decision |
+|---|---|
+| Before regular use of Phase 2 | Decided: the code is public under MIT at https://github.com/aharjajarvi/tampere-housing-map, as Transitous expects beyond light prototyping. The routing credit on the map links to it as contact information |
+| Phase 3 | Ask the City of Tampere to confirm the land-cover layer's licence |
+| Any time | Whether to draw local train lines, using the Digitraffic rail feed (spec open question 4) |
+| Phase 4 | Whether to show archived postal-code rents |
+| Phase 6 | Which listing sources to pursue beyond manual entry |

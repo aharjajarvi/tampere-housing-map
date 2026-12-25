@@ -1,8 +1,8 @@
 # Specification
 
 Status: draft 1, 25 December 2026. Phases 0 to 4 are implemented, except for the optional FR-4.4.
-Of the area score (FR-7, section 6.7), the panel, the public transport and price criteria and
-the best places are built; nature, shops and car travel are not.
+Of the area score (FR-7, section 6.7), the panel, the public transport, car and price criteria
+and the best places are built; nature and shops are not.
 
 ## 1. Purpose
 
@@ -395,7 +395,7 @@ root and copied into production builds.
 
 ### 6.7 Area score
 
-Status: step A of Phase 7 is built (25 December 2026). Green, lake, grocery and car
+Status: steps A and C of Phase 7 are built (25 December 2026). Green, lake and grocery
 below are plans.
 
 **Why a weighted score and not a ratio.** A ratio such as euros per minute saved
@@ -455,10 +455,12 @@ The score is (210 + 150 + 60) / 7 = 60.
 | Grocery | 400 m | 1,500 m | 2 |
 | Price | 10th percentile of areas | 90th percentile | 3 |
 
-Traffic allowance: 20 % extra; parking: 3 minutes. Both are guesses to be adjusted by
-the user, not measurements. All "rule out" switches start off.
+Traffic allowance: 20 % extra; parking: 3 minutes, both to be adjusted by the user. The
+20 % matches light traffic in three trips compared with Google Maps (see
+`PLAN.md`); rush hour needs more. Parking is a guess. All "rule out" switches start off.
 
-**Car times.** `RoutingProvider` gets an optional method:
+**Car times.** They have an interface of their own, apart from `RoutingProvider`, so that
+public transport can stay on the hosted service and works when no local engine runs:
 
 ```ts
 interface CarQuery {
@@ -467,16 +469,31 @@ interface CarQuery {
   maxMinutes: number;
 }
 
-/** Seconds per origin, in order; null when no route was found. */
-carTimes?(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+interface CarRoutingProvider {
+  readonly attribution: string;
+  /** Seconds per origin, in order; null when no route was found within the limit. */
+  carTimes(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+}
 ```
 
-The hosted service answers car queries, but MOTIS accepts 128 places per request by
-default. Thousands of hexagons per destination would take dozens of requests or more,
-which goes against the rule on bulk use. Car times are therefore offered only when
-`VITE_ROUTING_BASE_URL` points to a server of one's own, with `onetomany_max_many`
-raised. Otherwise the car option is shown as unavailable, with the reason. Car times
-do not depend on the time of day.
+`MotisCarProvider` implements it with `one-to-many` on the engine in `routing-engine/`.
+The hosted service answers car queries too, but MOTIS accepts 128 places per request by
+default, so thousands of hexagons would take dozens of requests, which goes against the
+rule on bulk use. Car times are therefore offered only when `VITE_CAR_ROUTING_BASE_URL`
+is set. Otherwise the car option is shown as unavailable, with the reason. When the
+engine does not answer, the panel says so and offers to try again; scores return when
+the car is switched off.
+
+Minutes = drive × (1 + traffic allowance), rounded up, plus parking. Each destination has
+its own allowances. They change scores without a request, because the drive itself is
+kept. Drives do not depend on the time of day. One request per destination covers every
+residential hexagon, up to a drive of 60 minutes; longer ones get no points.
+
+The engine does not say why a time is missing. If a hexagon within two steps is reached
+in under 55 minutes, the drive is not too long: the hexagon's centre is by a private or
+cut-off road. A second request then tries seven points spread over each such hexagon and
+takes the middle time. Those still without one are incomplete. To Keskustori that leaves
+6 of 8,582.
 
 **Its own panel.** The existing panel on the left gains only one button, "Find places".
 It opens a second panel on the right, about 360 px wide, that scrolls by itself. It is
@@ -484,12 +501,13 @@ not a dialog over the map: the map between the panels stays visible and usable, 
 the point of moving a slider is to see the map change. In windows narrower than 900 px
 the panel covers the left one instead. From top to bottom it holds:
 
-1. **Destinations**: name, public transport and car switches, arrival time, remove;
+1. **Destinations**: name, arrival time, remove;
    "Add destination", after which the next click on the map sets the place.
-2. **Criteria**: one row each, with a switch and a weight slider. Opening a row shows
+2. **Criteria**: public transport and car for each destination, and the others: one row each, with a switch and a weight slider. Opening a row shows
    its ideal and unacceptable values and "rule out beyond this". A closed row sums them
    up, for example "15 to 45 min". The price row also has sale or rent, and dwelling type;
-   changing either sets that choice's own starting limits.
+   changing either sets that choice's own starting limits. Car rows also have the traffic and
+   parking allowances. A new destination starts with public transport on and the car off.
 3. **Best places**: the ten best with their scores.
 4. **Legend**, and "Reset to starting values", which keeps the destinations.
 
@@ -518,7 +536,8 @@ their own price in place of the area's.
 
 **Storage and privacy.** Destinations may be a home or workplace, so they are kept in
 the browser's local storage and not in the bookmarkable address (FR-1.4). Their
-positions are sent to the routing service, as the chosen place already is.
+positions are sent to the routing service, as the chosen place already is, unless only
+the car is on: those go to the local engine.
 
 ## 7. Processed data files
 
@@ -552,7 +571,7 @@ positions are sent to the routing service, as the chosen place already is.
 | D10 | MIT licence for the code and documentation | Short and permissive; with the public repository it meets the open-source condition of Transitous |
 | D11 | Weighted score with limits, not a ratio | Handles any number of criteria, no single extreme wins, and each place's points explain its rank (6.7) |
 | D12 | Homes, green areas and lakes for the score come from Corine 2024 | One source already in use covers all three for every municipality, with separate classes for each |
-| D13 | Car times only from a self-hosted engine | A default limit of 128 places per request makes a whole region a bulk job on the hosted service |
+| D13 | Car times only from a self-hosted engine, set apart from public transport | A default limit of 128 places per request makes a whole region a bulk job on the hosted service; the rest of the app keeps working without the engine |
 
 ## 9. Known limitations and risks
 

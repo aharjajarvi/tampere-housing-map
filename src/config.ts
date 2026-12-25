@@ -98,6 +98,8 @@ export const attributions = {
   /** Transitous asks for its link, and a way to contact the app's maker, in a visible place. */
   transitous:
     'Routing: <a href="https://transitous.org/sources/">Transitous</a> | <a href="https://github.com/aharjajarvi/tampere-housing-map">Source code and contact</a>',
+  openStreetMapRoads:
+    'Car times: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 } as const;
 
 export const transitStyle = {
@@ -189,6 +191,21 @@ export const score = {
   weights: { min: 1, max: 5 },
   /** Minutes. */
   transit: { ideal: 15, unacceptable: 45, weight: 3 },
+  /**
+   * Minutes, but for the traffic allowance. Allowances are guesses for the user to
+   * adjust: the engine knows neither rush hours nor parking.
+   */
+  car: {
+    ideal: 10,
+    unacceptable: 30,
+    weight: 3,
+    trafficPercent: 20,
+    parkingMinutes: 3,
+    /** Longest drive asked for, before allowances. */
+    maxMinutes: 60,
+  },
+  maxTrafficPercent: 200,
+  maxParkingMinutes: 30,
   initialArrivalTime: '08:00',
   /** Price limits start at these shares of the postal areas, cheapest first. */
   price: { idealQuantile: 0.1, unacceptableQuantile: 0.9, weight: 3 },

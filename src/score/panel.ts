@@ -3,8 +3,16 @@ import { colorLegend } from '../layers/legend';
 import { hatchingCss } from '../map/hatching';
 import type { ColorScale } from '../quantiles';
 import { strings } from '../strings';
+import type { CarStatus } from './carTimes';
 import type { CriterionSettings } from './scoring';
-import { areValidLimits, type Destination, type PriceKind, type ScoreSettings } from './settings';
+import {
+  areValidLimits,
+  isWholeUpTo,
+  type CarSettings,
+  type Destination,
+  type PriceKind,
+  type ScoreSettings,
+} from './settings';
 import type { DwellingType } from '../prices/types';
 
 /** A ranked place in the list of the best ones. */
@@ -20,7 +28,9 @@ export interface SelectedPlace {
   readonly lines: readonly string[];
 }
 
-export type RequestStatus = 'loading' | 'failed' | 'other';
+export type RequestStatus = CarStatus;
+/** Ways to reach a destination. */
+export type TravelMode = 'transit' | 'car';
 
 interface Handlers {
   onClose(): void;
@@ -30,9 +40,10 @@ interface Handlers {
   onRemove(id: string): void;
   onDestination(id: string, change: Partial<Pick<Destination, 'name' | 'time'>>): void;
   onTransit(id: string, change: Partial<CriterionSettings>): void;
+  onCar(id: string, change: Partial<CarSettings>): void;
   onPrice(change: Partial<CriterionSettings>): void;
   onPriceChoice(kind: PriceKind, type: DwellingType): void;
-  onRetry(id: string): void;
+  onRetry(id: string, by: TravelMode): void;
   onBest(cell: string): void;
   onDeselect(): void;
 }
@@ -44,7 +55,7 @@ export interface ScorePanel {
     typesFor: (kind: PriceKind) => readonly DwellingType[],
   ): void;
   showAdding(adding: boolean): void;
-  showStatus(id: string, status: RequestStatus): void;
+  showStatus(id: string, by: TravelMode, status: RequestStatus): void;
   /** `message` stands in for the results when there are none; `hint` goes with them. */
   showResults(
     best: readonly BestEntry[],
@@ -59,6 +70,7 @@ export interface ScorePanel {
 export function createScorePanel(
   container: HTMLElement,
   arrivalDay: string,
+  hasCarTimes: boolean,
   handlers: Handlers,
 ): ScorePanel {
   const destinations = element('div', 'score-list');
@@ -106,10 +118,12 @@ export function createScorePanel(
       );
       statuses.clear();
       criteria.replaceChildren(
-        ...settings.destinations.map(({ id, name, transit }) => {
+        ...settings.destinations.flatMap(({ id, name, transit, car }) => {
           const status = element('div', 'score-status');
-          statuses.set(id, status);
-          return criterionRow({
+          statuses.set(`transit ${id}`, status);
+          const carStatus = element('div', 'score-status');
+          statuses.set(`car ${id}`, carStatus);
+          const transitRow = criterionRow({
             id,
             label: strings.transitTo(name),
             settings: transit,
@@ -119,6 +133,18 @@ export function createScorePanel(
             extra: [status],
             onChange: (change) => handlers.onTransit(id, change),
           });
+          const carRow = criterionRow({
+            id: `${id}-car`,
+            label: strings.carTo(name),
+            settings: car,
+            isAvailable: hasCarTimes,
+            unit: strings.minutesUnit,
+            step: 1,
+            max: config.car.maxMinutes,
+            extra: [carStatus, allowances(car, (change) => handlers.onCar(id, change))],
+            onChange: (change) => handlers.onCar(id, change),
+          });
+          return [transitRow, carRow];
         }),
         criterionRow({
           id: 'price',
@@ -129,20 +155,22 @@ export function createScorePanel(
           extra: [priceChoice(settings.price, typesFor, handlers.onPriceChoice)],
           onChange: handlers.onPrice,
         }),
+        ...(hasCarTimes || settings.destinations.length === 0 ? [] : [carNote()]),
       );
     },
     showAdding(adding) {
       isAdding = adding;
       showAdd();
     },
-    showStatus(id, status) {
-      const place = statuses.get(id);
+    showStatus(id, by, status) {
+      const place = statuses.get(`${by} ${id}`);
       if (!place) return;
-      const text = element('p', status === 'failed' ? 'warning' : 'note');
-      text.textContent = status === 'failed' ? strings.coverageFailed : strings.coverageLoading;
+      const message = statusText(by, status);
+      const text = element('p', status === 'loading' ? 'note' : 'warning');
+      text.textContent = message;
       place.replaceChildren(
-        ...(status === 'other' ? [] : [text]),
-        ...(status === 'failed' ? [button(strings.retry, () => handlers.onRetry(id))] : []),
+        ...(message === null ? [] : [text]),
+        ...(status === 'failed' ? [button(strings.retry, () => handlers.onRetry(id, by))] : []),
       );
     },
     showResults(best, scale, message, hint) {
@@ -227,6 +255,8 @@ interface Row {
   readonly id: string;
   readonly label: string;
   readonly settings: CriterionSettings;
+  /** When false, the criterion can only be seen to exist. */
+  readonly isAvailable?: boolean;
   readonly unit: string;
   readonly step: number;
   readonly max?: number;
@@ -235,8 +265,19 @@ interface Row {
 }
 
 /** A switch and weight, with the limits folded under a summary of them. */
-function criterionRow({ id, label, settings, unit, step, max, extra, onChange }: Row): HTMLElement {
-  const enabled = checkbox(settings.enabled, label);
+function criterionRow({
+  id,
+  label,
+  settings,
+  isAvailable = true,
+  unit,
+  step,
+  max,
+  extra,
+  onChange,
+}: Row): HTMLElement {
+  const enabled = checkbox(settings.enabled && isAvailable, label);
+  enabled.input.disabled = !isAvailable;
   const weight = document.createElement('input');
   weight.type = 'range';
   weight.min = String(config.weights.min);
@@ -307,6 +348,48 @@ function criterionRow({ id, label, settings, unit, step, max, extra, onChange }:
   problem.hidden = true;
   show();
   return row;
+}
+
+function carNote(): HTMLElement {
+  const note = element('p', 'note');
+  note.textContent = strings.carUnavailable;
+  return note;
+}
+
+function statusText(by: TravelMode, status: RequestStatus): string | null {
+  switch (status) {
+    case 'loading':
+      return by === 'car' ? strings.carLoading : strings.coverageLoading;
+    case 'failed':
+      return by === 'car' ? strings.carFailed : strings.coverageFailed;
+    case 'unreachable':
+      return strings.carUnreachable;
+    default:
+      return null;
+  }
+}
+
+/** Numbers out of range are marked and not used. */
+function allowances(
+  { trafficPercent, parkingMinutes }: CarSettings,
+  onChange: (change: Partial<CarSettings>) => void,
+): HTMLElement {
+  const traffic = numberInput(trafficPercent, 5, config.maxTrafficPercent);
+  const parking = numberInput(parkingMinutes, 1, config.maxParkingMinutes);
+  const listen = (input: HTMLInputElement, max: number, use: (value: number) => void) =>
+    input.addEventListener('input', () => {
+      const isValid = isWholeUpTo(input.valueAsNumber, max);
+      input.setAttribute('aria-invalid', String(!isValid));
+      if (isValid) use(input.valueAsNumber);
+    });
+  listen(traffic, config.maxTrafficPercent, (value) => onChange({ trafficPercent: value }));
+  listen(parking, config.maxParkingMinutes, (value) => onChange({ parkingMinutes: value }));
+  const fields = element('div', 'limits');
+  fields.append(
+    labelled(strings.trafficPercent, traffic),
+    labelled(strings.parkingMinutes, parking),
+  );
+  return fields;
 }
 
 function priceChoice(

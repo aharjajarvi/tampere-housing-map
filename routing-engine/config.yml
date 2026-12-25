@@ -1,0 +1,26 @@
+# MOTIS settings. All options: docs/setup.md in the MOTIS repository.
+# After a change here, or with newer data, run the import again.
+server:
+  port: 8080
+osm: /input/osm/finland.osm.pbf
+street_routing: true
+# Walks between stops follow streets, not only the timetable's own transfers.
+osr_footpath: true
+# The app never searches by name in the engine.
+geocoding: false
+reverse_geocoding: false
+timetable:
+  first_day: TODAY
+  num_days: 180
+  with_shapes: false
+  railviz: false
+  datasets:
+    nysse:
+      path: /input/gtfs/gtfs_tampere.zip
+    rail:
+      path: /input/gtfs/gtfs_rail.zip
+limits:
+  # Every residential hexagon (about 8,600) fits in one car-time request.
+  onetomany_max_many: 20000
+  # Longer than any car trip the app asks about.
+  street_routing_max_direct_seconds: 3600

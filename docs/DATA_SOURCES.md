@@ -72,7 +72,8 @@ list again for the current feed.
 | Source | Endpoint | Key | Verified | Result |
 |---|---|---|---|---|
 | Transitous (hosted MOTIS) | `https://api.transitous.org/api/v6/one-to-all` | No | 2026-12-25 | 200 with `Access-Control-Allow-Origin: *`; server reports MOTIS v2.11.4. Usage policy: see above. Details below. |
-| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | Not run | Inputs: one OSM `.osm.pbf` plus GTFS feeds. Phase 5. |
+| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | 2026-12-25 | Image `ghcr.io/motis-project/motis:2.11.4` runs in Docker with the settings in `routing-engine/`. Import 24 s, 0.9 GB on disk, 0.5 GB of memory. Used for car times. |
+| Geofabrik, OpenStreetMap extract of Finland | `https://download.geofabrik.de/europe/finland-latest.osm.pbf` | No | 2026-12-25 | 782 MB, matches the published `.md5`. © OpenStreetMap contributors, ODbL. Downloaded by hand. |
 | OpenTripPlanner Travel Time API | `/otp/traveltime/isochrone` | n/a | Not run | Documented as an unsupported sandbox feature; the docs page under `/en/latest/` returned 404 on 2026-12-25. Rejected. |
 
 ### MOTIS `one-to-all`
@@ -116,13 +117,22 @@ Response: `{ one, all: [{ place, duration, k }] }`.
   Keskustori, Tesoma 21, Lempäälä 48, Viiala 55 and Toijala 60 (Monday
   2026-12-28 at 08:00).
 
-### MOTIS `one-to-many` (car times, planned for Phase 7)
+### Local engine compared with Transitous (public transport)
+
+Tried on 2026-12-25 for departures from Keskustori and arrivals in Hervanta on a
+Monday at 08:00, over the residential hexagons. With default options the local engine
+is slower for about a fifth of them, by up to 28 minutes, because it misses walks
+between nearby stops when changing. With `useRoutedTransfers=true` sent to both, 95 %
+differ by about a minute or less, at most 3.5. Turn it on when moving public
+transport to the local engine (P5-2).
+
+### MOTIS `one-to-many` (car times)
 
 `https://api.transitous.org/api/v1/one-to-many`, read from the same documentation on
 2026-12-25 and tried with one request. Street routing between one place and many, with
 `mode` `WALK`, `BIKE` or `CAR`. Required: `one`, `many`, `mode`, `max` (seconds),
 `maxMatchingDistance` (metres), `arriveBy` (`true` is many to one). Coordinates are
-`latitude;longitude`. `POST` takes the same as JSON (not tried).
+`latitude;longitude`. `POST` takes the same as JSON, and is what the app uses.
 
 - Result: 200 with `Access-Control-Allow-Origin: *`. By car to Keskustori: 13 minutes
   from Hervanta, 17 from Nokia, 21 from Lempäälä. Durations are in seconds, and there
@@ -130,6 +140,9 @@ Response: `{ one, all: [{ place, duration, k }] }`.
 - The number of places is limited by the server setting `onetomany_max_many`, 128 by
   default ([setup.md](https://github.com/motis-project/motis/blob/master/docs/setup.md)).
   The hosted server's own value was not tested. Do not use it for whole-region grids.
+  `routing-engine/config.yml` sets 20,000 for the local one.
+- Local engine: 8,582 hexagons to one place in about 0.4 s. An empty object can mean over
+  the limit, no road nearby, or a road cut off from the rest; they look the same.
 
 ### Nysse journey planner (for checking by hand)
 

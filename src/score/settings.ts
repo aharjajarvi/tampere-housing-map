@@ -3,6 +3,14 @@ import type { LonLat } from '../geo';
 import { dwellingTypes, type DwellingType } from '../prices/types';
 import type { CriterionSettings } from './scoring';
 
+/** Limits are in minutes, allowances included. */
+export interface CarSettings extends CriterionSettings {
+  /** Extra driving time, in whole per cent. */
+  readonly trafficPercent: number;
+  /** Parking and walking from the car. */
+  readonly parkingMinutes: number;
+}
+
 /** A place to reach regularly, such as a workplace. */
 export interface Destination {
   readonly id: string;
@@ -12,6 +20,7 @@ export interface Destination {
   readonly time: string;
   /** Limits are in minutes. */
   readonly transit: CriterionSettings;
+  readonly car: CarSettings;
 }
 
 export type PriceKind = 'sale' | 'rent';
@@ -33,6 +42,12 @@ const KEY = 'score-settings';
 
 export function defaultTransit(): CriterionSettings {
   return { enabled: true, ruleOut: false, ...score.transit };
+}
+
+export function defaultCar(): CarSettings {
+  const { ideal, unacceptable, weight, trafficPercent, parkingMinutes } = score.car;
+  const limits = { ideal, unacceptable, weight, trafficPercent, parkingMinutes };
+  return { enabled: false, ruleOut: false, ...limits };
 }
 
 export function defaultPrice(limits: PriceLimits): PriceSettings {
@@ -60,7 +75,13 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSe
   }
   if (!isRecord(saved)) return {};
   const destinations = Array.isArray(saved.destinations)
-    ? saved.destinations.filter(isDestination).slice(0, score.maxDestinations)
+    ? saved.destinations
+        // Saved before there were car times.
+        .map((place) =>
+          isRecord(place) && !('car' in place) ? { ...place, car: defaultCar() } : place,
+        )
+        .filter(isDestination)
+        .slice(0, score.maxDestinations)
     : [];
   return { destinations, ...(isPrice(saved.price) ? { price: saved.price } : {}) };
 }
@@ -93,7 +114,7 @@ function isCriterion(value: unknown): value is CriterionSettings {
 
 function isDestination(value: unknown): value is Destination {
   if (!isRecord(value)) return false;
-  const { id, name, position, time, transit } = value;
+  const { id, name, position, time, transit, car } = value;
   return (
     typeof id === 'string' &&
     typeof name === 'string' &&
@@ -103,8 +124,23 @@ function isDestination(value: unknown): value is Destination {
     typeof time === 'string' &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
     isCriterion(transit) &&
-    transit.unacceptable <= 60
+    transit.unacceptable <= 60 &&
+    isCar(car)
   );
+}
+
+function isCar(value: unknown): value is CarSettings {
+  if (!isRecord(value) || !isCriterion(value)) return false;
+  const { trafficPercent, parkingMinutes } = value as Partial<CarSettings>;
+  return (
+    value.unacceptable <= score.car.maxMinutes &&
+    isWholeUpTo(trafficPercent, score.maxTrafficPercent) &&
+    isWholeUpTo(parkingMinutes, score.maxParkingMinutes)
+  );
+}
+
+export function isWholeUpTo(value: unknown, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
 }
 
 function isPrice(value: unknown): value is PriceSettings {

@@ -1,17 +1,24 @@
-import { cellToLatLng, latLngToCell } from 'h3-js';
+import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildScoreCells } from '../pipeline/score/convert';
 import { readTiff, type Raster } from '../pipeline/tiff';
 import { score as config } from '../src/config';
 import type { PriceData } from '../src/prices';
 import type { PostalAreaCollection, PriceTable } from '../src/prices/types';
-import type { ReachedStop, RoutingProvider } from '../src/routing/types';
+import type {
+  CarQuery,
+  CarRoutingProvider,
+  ReachedStop,
+  RoutingProvider,
+} from '../src/routing/types';
 import { bestPlaces } from '../src/score/best';
+import { carMinutes, DestinationCarTimes, requestCarTimes } from '../src/score/carTimes';
 import { DestinationTimes } from '../src/score/destinations';
 import { createScorePanel } from '../src/score/panel';
 import { recentPrice, startingLimits, typesFor } from '../src/score/price';
 import { pointsFor, scorePlace, type CriterionSettings } from '../src/score/scoring';
 import {
+  defaultCar,
   defaultPrice,
   defaultTransit,
   loadSettings,
@@ -122,7 +129,14 @@ describe('prices for the score', () => {
 describe('score settings', () => {
   const settings: ScoreSettings = {
     destinations: [
-      { id: '1', name: 'Work', position: [23.7, 61.5], time: '08:00', transit: defaultTransit() },
+      {
+        id: '1',
+        name: 'Work',
+        position: [23.7, 61.5],
+        time: '08:00',
+        transit: defaultTransit(),
+        car: { ...defaultCar(), enabled: true },
+      },
     ],
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
   };
@@ -139,6 +153,13 @@ describe('score settings', () => {
     expect(loadSettings(store)).toEqual({});
     saveSettings(store, settings);
     expect(loadSettings(store)).toEqual(settings);
+  });
+
+  it('gain car settings when saved before there were any', () => {
+    const [work] = settings.destinations;
+    const old = { ...settings, destinations: [{ ...work, car: undefined }] };
+    const loaded = loadSettings({ getItem: () => JSON.stringify(old) });
+    expect(loaded.destinations).toEqual([{ ...work, car: defaultCar() }]);
   });
 
   it('leave out damaged parts', () => {
@@ -171,6 +192,7 @@ describe('DestinationTimes', () => {
         position: [23.7, 61.5] as [number, number],
         time: '08:00',
         transit: defaultTransit(),
+        car: defaultCar(),
       };
       times.update([work]);
       expect(times.status('1')).toBe('loading');
@@ -197,8 +219,101 @@ describe('DestinationTimes', () => {
   });
 });
 
+describe('car times', () => {
+  const middle = latLngToCell(61.5, 23.7, 9);
+  const cells = gridDisk(middle, 4);
+  const asCell = ([lon, lat]: readonly [number, number]) => latLngToCell(lat, lon, 9);
+  const engine = (time: (query: CarQuery, index: number) => number | null) => {
+    const carTimes = vi.fn<CarRoutingProvider['carTimes']>((query) =>
+      Promise.resolve(query.origins.map((_, index) => time(query, index))),
+    );
+    return { attribution: '', carTimes };
+  };
+  const request = (provider: CarRoutingProvider) =>
+    requestCarTimes(provider, cells, [23.7, 61.5], new AbortController().signal);
+
+  it('adds traffic to the drive and parking to the end, in whole minutes', () => {
+    const allowances = { trafficPercent: 20, parkingMinutes: 3 };
+    // 20 minutes and 20 % are exactly 24, which must not round up to 25.
+    expect(carMinutes(1200, allowances)).toBe(27);
+    expect(carMinutes(1201, allowances)).toBe(28);
+    expect(carMinutes(1200, { trafficPercent: 0, parkingMinutes: 0 })).toBe(20);
+  });
+
+  it('looks for a road elsewhere in a hexagon whose neighbours have one', async () => {
+    const provider = engine(({ origins }, index) => {
+      const isRetry = origins.length < cells.length;
+      if (isRetry) return index < 4 ? null : 100 * index;
+      const cell = origins[index] && asCell(origins[index]);
+      return cell === middle ? null : 600;
+    });
+    const times = await request(provider);
+    expect(provider.carTimes).toHaveBeenCalledTimes(2);
+    expect(provider.carTimes.mock.calls[1]?.[0].origins).toHaveLength(7);
+    // The middle one of 400, 500 and 600.
+    expect(times?.get(middle)).toBe(500);
+  });
+
+  it('tells a missing road from a drive that is too long', async () => {
+    const noRoad = engine(({ origins }, index) =>
+      origins.length < cells.length || (origins[index] && asCell(origins[index])) === middle
+        ? null
+        : 600,
+    );
+    expect((await request(noRoad))?.get(middle)).toBeNull();
+    // Everything around it takes nearly the whole hour.
+    const far = engine(({ origins }, index) =>
+      (origins[index] && asCell(origins[index])) === middle ? null : 3550,
+    );
+    expect((await request(far))?.get(middle)).toBe(Infinity);
+    expect(far.carTimes).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no times when the destination is off the roads', async () => {
+    expect(await request(engine(() => null))).toBeNull();
+  });
+
+  it('sends requests only for new places, and again after a failure', async () => {
+    const provider = engine(() => 600);
+    const update = () => times.update([work]);
+    const times = new DestinationCarTimes(provider, cells, () => update());
+    let work = {
+      id: '1',
+      name: 'Work',
+      position: [23.7, 61.5] as [number, number],
+      time: '08:00',
+      transit: defaultTransit(),
+      car: defaultCar(),
+    };
+    update();
+    expect(provider.carTimes).not.toHaveBeenCalled();
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    provider.carTimes.mockRejectedValueOnce(new Error('off'));
+    work = { ...work, car: { ...work.car, enabled: true } };
+    update();
+    expect(times.status('1')).toBe('loading');
+    await vi.waitFor(() => expect(times.status('1')).toBe('failed'));
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+    expect(provider.carTimes).toHaveBeenCalledTimes(1);
+
+    times.retry('1');
+    await vi.waitFor(() => expect(times.status('1')).toBe('ready'));
+    work = { ...work, time: '09:00', car: { ...work.car, trafficPercent: 50 } };
+    update();
+    expect(provider.carTimes).toHaveBeenCalledTimes(2);
+
+    work = { ...work, position: [23.71, 61.5] };
+    update();
+    expect(times.times('1')).toBeNull();
+    await vi.waitFor(() => expect(times.status('1')).toBe('ready'));
+    expect(provider.carTimes).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('createScorePanel', () => {
-  function open(settings: ScoreSettings) {
+  function open(settings: ScoreSettings, hasCarTimes = true) {
     const container = document.createElement('div');
     const handlers = {
       onClose: vi.fn(),
@@ -207,13 +322,14 @@ describe('createScorePanel', () => {
       onRemove: vi.fn(),
       onDestination: vi.fn(),
       onTransit: vi.fn(),
+      onCar: vi.fn(),
       onPrice: vi.fn(),
       onPriceChoice: vi.fn(),
       onRetry: vi.fn(),
       onBest: vi.fn(),
       onDeselect: vi.fn(),
     };
-    const panel = createScorePanel(container, '28 Dec 2026', handlers);
+    const panel = createScorePanel(container, '28 Dec 2026', hasCarTimes, handlers);
     panel.showSettings(settings, typesFor);
     return { container, handlers, panel };
   }
@@ -247,14 +363,43 @@ describe('createScorePanel', () => {
       position: [23.7, 61.5] as [number, number],
       time: '08:00',
       transit: defaultTransit(),
+      car: defaultCar(),
     }));
     const { container } = open({ ...settings, destinations });
     const add = [...container.querySelectorAll('button')].find(
       ({ textContent }) => textContent === 'Add destination',
     );
     expect(add?.disabled).toBe(true);
-    // One row per destination, and the price.
-    expect(container.querySelectorAll('.criterion')).toHaveLength(config.maxDestinations + 1);
+    // Public transport and car for each destination, and the price.
+    expect(container.querySelectorAll('.criterion')).toHaveLength(2 * config.maxDestinations + 1);
+  });
+
+  const work = {
+    id: '1',
+    name: 'Work',
+    position: [23.7, 61.5] as [number, number],
+    time: '08:00',
+    transit: defaultTransit(),
+    car: { ...defaultCar(), enabled: true },
+  };
+
+  it('passes on whole allowances within range only', () => {
+    const { container, handlers } = open({ ...settings, destinations: [work] });
+    const [traffic, parking] = container.querySelectorAll('.criterion:nth-child(2) .limits input');
+    type(traffic, '-5');
+    type(parking, '2.5');
+    expect(handlers.onCar).not.toHaveBeenCalled();
+    expect(traffic?.getAttribute('aria-invalid')).toBe('true');
+    type(traffic, '35');
+    expect(handlers.onCar).toHaveBeenCalledWith('1', { trafficPercent: 35 });
+  });
+
+  it('shows cars as unavailable without an engine, also when they were in use', () => {
+    const { container } = open({ ...settings, destinations: [work] }, false);
+    const input = container.querySelector<HTMLInputElement>('.criterion:nth-child(2) input');
+    expect(input?.disabled).toBe(true);
+    expect(input?.checked).toBe(false);
+    expect(container.textContent).toContain('Car times need a routing engine of your own');
   });
 });
 

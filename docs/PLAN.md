@@ -123,8 +123,8 @@ the app shows, including which ones are withheld or missing. Rents were not comp
 
 Outcome: coverage no longer depends on a community service, walking follows the street network, and departure windows work.
 
-- [ ] P5-1 Run MOTIS locally in Docker with the Nysse GTFS, the Digitraffic rail GTFS and a Finland OpenStreetMap extract; pin the version; document the commands in `README.md`.
-- [ ] P5-2 Point `VITE_ROUTING_BASE_URL` at the local server; confirm results match the hosted service for the Phase 2 acceptance cases.
+- [x] P5-1 (done 2026-12-25; settings in `routing-engine/`, import 24 s) Run MOTIS locally in Docker with the Nysse GTFS, the Digitraffic rail GTFS and a Finland OpenStreetMap extract; pin the version; document the commands in `README.md`.
+- [ ] P5-2 Point `VITE_ROUTING_BASE_URL` at the local server; confirm results match the hosted service for the Phase 2 acceptance cases. Found 2026-12-25: send `useRoutedTransfers=true`, or changes between nearby stops are missed; see `DATA_SOURCES.md`.
 - [ ] P5-3 Script to refresh the engine's data when the timetable feed changes.
 - [ ] P5-4 Replace straight-line walking with street-network walking, using what P2-1 found the engine offers.
 - [ ] P5-5 Departure-window mode: sample several departures, show the median per cell (FR-3.8).
@@ -148,7 +148,7 @@ Acceptance: a listing added by hand appears at the right address with a travel t
 
 ## Phase 7: Area score
 
-Status: step A built 2026-12-25. Design in spec section 6.7.
+Status: steps A and C built 2026-12-25. Design in spec section 6.7.
 
 Outcome: the map shows which residential areas best fit the user's own weighting of
 travel time, nature, shops and price, and why.
@@ -167,13 +167,18 @@ Step B, nature and shops:
 
 Step C, car:
 
-- [ ] P7-7 On the local server from P5-1, raise `onetomany_max_many` and measure how long car times for all residential hexagons take. Report to the user before building on it.
-- [ ] P7-8 `carTimes` in `MotisProvider`; car criterion with traffic and parking allowance; "unavailable" state on the hosted service (FR-7.3).
+- [x] P7-7 On the local server from P5-1, raise `onetomany_max_many` and measure how long car times for all residential hexagons take. Report to the user before building on it. All 8,582 in about 0.4 s; the user asked for P7-8 in the same go.
+- [x] P7-8 `carTimes` in `MotisCarProvider`, with a base URL of its own; car criterion with traffic and parking allowance; "unavailable" state without a local engine (FR-7.3).
 
 Acceptance:
 
 - For three places, points worked out by hand from the shown values equal the score on the map.
 - For those places, public transport times differ from Nysse's journey planner, and car times without allowance from a public route planner, by at most 5 minutes.
+  Car, checked 2026-12-25 against Google Maps in light holiday traffic, to Keskustori:
+  Hervanta 13 min against 16, Nokia 16.5 against 21 to 22, Lempäälä 20.5 against 26.
+  **Not met for Lempäälä, borderline for Nokia:** the engine drives about a fifth
+  faster. With the starting allowance of 20 %, all three are within about 2 minutes.
+  Public transport is still to be compared.
 - With the score panel closed, the page differs from today only by one button; closing the panel restores the layers that were visible.
 - Moving a weight sends no routing request and updates the map within 200 ms.
 - A place without a price is shown as incomplete, not as cheap or poor.

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FixtureProvider } from '../src/routing/FixtureProvider';
+import { MotisCarProvider } from '../src/routing/MotisCarProvider';
 import { MotisProvider } from '../src/routing/MotisProvider';
 import type { ReachQuery } from '../src/routing/types';
 
@@ -83,5 +84,46 @@ describe('FixtureProvider', () => {
     await expect(
       new FixtureProvider().reachableStops(query, AbortSignal.abort()),
     ).rejects.toThrow();
+  });
+});
+
+describe('MotisCarProvider', () => {
+  const provider = new MotisCarProvider({ baseUrl: 'http://motis.test:8080/', attribution: 'x' });
+  const fetchMock = vi.fn<typeof fetch>();
+  const query = {
+    destination: [23.761, 61.4981] as [number, number],
+    origins: [
+      [23.851, 61.451],
+      [23.508, 61.478],
+    ] as [number, number][],
+    maxMinutes: 60,
+  };
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks for drives to the destination, latitude first', async () => {
+    fetchMock.mockResolvedValue(Response.json([{ duration: 781 }, {}]));
+    expect(await provider.carTimes(query)).toEqual([781, null]);
+    const [address, init] = fetchMock.mock.calls[0] ?? [];
+    expect(address).toBe('http://motis.test:8080/api/v1/one-to-many');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      one: '61.49810;23.76100',
+      many: ['61.45100;23.85100', '61.47800;23.50800'],
+      mode: 'CAR',
+      max: 3600,
+      maxMatchingDistance: 250,
+      arriveBy: true,
+    });
+  });
+
+  it('fails on error statuses and answers of the wrong length', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 422 }));
+    await expect(provider.carTimes(query)).rejects.toThrow('422');
+    fetchMock.mockResolvedValueOnce(Response.json([{ duration: 781 }]));
+    await expect(provider.carTimes(query)).rejects.toThrow(/Unexpected response/);
   });
 });

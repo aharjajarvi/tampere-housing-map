@@ -12,15 +12,17 @@ import type { LayerRegistry } from '../layers/registry';
 import { hatching } from '../map/hatching';
 import type { PriceData } from '../prices';
 import type { Readout } from '../readout';
-import type { RoutingProvider } from '../routing/types';
+import type { CarRoutingProvider, RoutingProvider } from '../routing/types';
 import { strings } from '../strings';
 import { finnishDate, formatDate, nextWeekday, selectableDates } from '../time';
 import type { TransitMeta } from '../transit/types';
 import { bestPlaces } from './best';
+import { carMinutes, DestinationCarTimes } from './carTimes';
 import { DestinationTimes } from './destinations';
 import { createScorePanel } from './panel';
 import { recentPrice, startingLimits, tableFor, typesFor } from './price';
 import {
+  defaultCar,
   defaultPrice,
   defaultTransit,
   loadSettings,
@@ -61,6 +63,8 @@ interface Options {
   readonly toggle: HTMLButtonElement;
   readonly readout: Readout;
   readonly provider: RoutingProvider;
+  /** Null when there is no engine for car times. */
+  readonly carProvider: CarRoutingProvider | null;
   readonly feed: TransitMeta;
   readonly prices: PriceData;
   readonly cells: readonly ScoreCell[];
@@ -72,7 +76,7 @@ interface Options {
 export function addScore(
   map: MapLibreMap,
   registry: LayerRegistry,
-  { container, toggle, readout, provider, feed, prices, cells, onToggle }: Options,
+  { container, toggle, readout, provider, carProvider, feed, prices, cells, onToggle }: Options,
 ): AreaScore {
   const today = finnishDate();
   const arrivalDay = nextWeekday(selectableDates(feed, today), today);
@@ -95,13 +99,24 @@ export function addScore(
     if (isOpen) refresh();
   });
 
-  const panel = createScorePanel(container, formatDate(arrivalDay), {
+  const carTimes =
+    carProvider &&
+    new DestinationCarTimes(
+      carProvider,
+      places.map(({ cell }) => cell),
+      () => {
+        if (isOpen) refresh();
+      },
+    );
+
+  const panel = createScorePanel(container, formatDate(arrivalDay), carTimes !== null, {
     onClose: () => setOpen(false),
     onReset() {
       change({
         destinations: settings.destinations.map((place) => ({
           ...place,
           transit: defaultTransit(),
+          car: defaultCar(),
         })),
         price: initialPrice(),
       });
@@ -120,6 +135,10 @@ export function addScore(
       const destination = settings.destinations.find((candidate) => candidate.id === id);
       if (destination) changeDestination(id, { transit: { ...destination.transit, ...next } });
     },
+    onCar(id, next) {
+      const destination = settings.destinations.find((candidate) => candidate.id === id);
+      if (destination) changeDestination(id, { car: { ...destination.car, ...next } });
+    },
     onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
     onPriceChoice(kind, type) {
       // Limits for one kind of price make no sense for another.
@@ -127,7 +146,10 @@ export function addScore(
       change({ ...settings, price: { ...settings.price, kind, type, ...limits } });
       showSettings();
     },
-    onRetry: (id) => times.retry(id),
+    onRetry: (id, by) => {
+      if (by === 'car') carTimes?.retry(id);
+      else times.retry(id);
+    },
     onBest(cell) {
       const place = scored?.get(cell)?.place;
       if (!place) return;
@@ -141,7 +163,9 @@ export function addScore(
   registry.register({
     id: SCORE,
     label: strings.scoreTitle,
-    attribution: [attributions.corineHomes, attributions.statFin, provider.attribution].join(' | '),
+    attribution: [attributions.corineHomes, attributions.statFin, provider.attribution]
+      .concat(carProvider?.attribution ?? [])
+      .join(' | '),
     beforeId: baseMap.waterLayerId,
     initiallyVisible: false,
     isListed: false,
@@ -211,21 +235,27 @@ export function addScore(
   function showStatuses(): void {
     for (const { id } of settings.destinations) {
       const status = times.status(id);
-      panel.showStatus(id, status === 'loading' || status === 'failed' ? status : 'other');
+      panel.showStatus(id, 'transit', status);
+      if (carTimes) panel.showStatus(id, 'car', carTimes.status(id));
     }
   }
 
   /** Recalculates everything that depends on the settings and travel times. */
   function refresh(): void {
     times.update(settings.destinations);
+    carTimes?.update(settings.destinations);
     showMarkers();
     showStatuses();
     criteria = [
-      ...settings.destinations.map((destination) => transitCriterion(destination, times)),
+      ...settings.destinations.flatMap((destination) => [
+        transitCriterion(destination, times),
+        ...(carTimes ? [carCriterion(destination, carTimes)] : []),
+      ]),
       priceCriterion(settings, prices),
     ];
     const waiting = settings.destinations.some(
-      ({ id, transit }) => transit.enabled && !times.times(id),
+      ({ id, transit, car }) =>
+        (transit.enabled && !times.times(id)) || (carTimes && car.enabled && !carTimes.times(id)),
     );
     // Without travel times every place would wrongly look incomplete.
     scored = waiting ? null : scorePlaces(places, criteria);
@@ -242,7 +272,9 @@ export function addScore(
       })),
       scale,
       waiting ? strings.scoreWaiting : scored ? null : strings.noCriteria,
-      settings.destinations.some(({ transit }) => transit.enabled) ? null : strings.onlyPrice,
+      settings.destinations.some(({ transit, car }) => transit.enabled || (carTimes && car.enabled))
+        ? null
+        : strings.onlyPrice,
     );
     showSelected();
     readout.hide();
@@ -338,6 +370,7 @@ export function addScore(
         position,
         time: config.initialArrivalTime,
         transit: defaultTransit(),
+        car: defaultCar(),
       };
       // Other handlers of this same click must still see that clicks are paused.
       setTimeout(() => setAdding(false));
@@ -417,6 +450,25 @@ function transitCriterion(
       if (value === null) return strings.noTravelTime;
       if (value === Infinity) return strings.overMinutes(coverage.maxTravelTimeSec / 60);
       return strings.minutes(value);
+    },
+  };
+}
+
+function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTimes): Criterion {
+  const times = carTimes.times(id);
+  return {
+    id: `${id}-car`,
+    label: strings.carTo(name),
+    settings: car,
+    valueAt({ cell }) {
+      const seconds = times?.get(cell) ?? null;
+      return seconds === null || seconds === Infinity ? seconds : carMinutes(seconds, car);
+    },
+    describe(value, { cell }) {
+      if (value === null) return strings.noCarRoute;
+      if (value === Infinity) return strings.overMinutes(config.car.maxMinutes);
+      const drive = Math.ceil((times?.get(cell) ?? 0) / 60);
+      return value === drive ? strings.minutes(value) : strings.carMinutes(value, drive);
     },
   };
 }

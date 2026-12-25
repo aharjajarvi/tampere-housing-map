@@ -17,6 +17,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `index.html` | Page the app is mounted in |
 | `vite.config.ts`, `tsconfig.json` | Build, test and TypeScript settings |
 | `eslint.config.js`, `.prettierrc.json`, `.prettierignore` | Linting and formatting |
+| `routing-engine/` | The local routing engine for car times: Docker Compose file and MOTIS settings. Commands in the README |
 | `.claude/launch.json` | Dev server definition for Claude Code's browser preview |
 
 ## Application (`src/`)
@@ -40,7 +41,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
 | `src/origin.ts` | Starting point: picking, marker, panel |
-| `src/routing/` | `RoutingProvider` interface, `MotisProvider`, `FixtureProvider` with its recorded response |
+| `src/routing/` | `RoutingProvider` and `CarRoutingProvider` interfaces, `MotisProvider`, `MotisCarProvider`, `FixtureProvider` with its recorded response |
 | `src/transit/` | Lines and stops: loading, filtering, overlays, popups, controls |
 
 ## Pipeline and tests
@@ -75,6 +76,11 @@ Contents are git-ignored; only the `.gitkeep` placeholders are tracked.
 | `data/raw/` | Files downloaded as-is: GTFS zips, WFS responses, statistics tables |
 | `data/processed/` | Pipeline output the app loads: GeoJSON and JSON |
 | `data/listings/` | The user's own saved listings (Phase 6) |
+
+## Routing engine data (`motis-data/`)
+
+Git-ignored. Holds the downloaded street map in `input/`; the imported data is in the
+Docker volume `tampere-routing_data`.
 
 ## Planned, not created yet
 

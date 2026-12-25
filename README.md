@@ -16,7 +16,7 @@ Housing ads from listing sites are planned as a later extension.
 The map shows every Nysse line and stop and the local trains M and R, with filters, and the area reachable from
 a chosen spot within a chosen time and departure, Tampere's green cover and
 parks, forests and farmland across the region, and sale prices and rents by area. "Find places" scores
-residential areas by travel time to your own destinations and by price, weighted as you choose. See the [plan](docs/PLAN.md) for
+residential areas by travel time to your own destinations, by public transport or car, and by price, weighted as you choose. See the [plan](docs/PLAN.md) for
 what comes next.
 
 ## Getting started
@@ -30,6 +30,34 @@ npm run dev
 Then open http://localhost:5173. Other commands are listed in
 [AGENTS.md](AGENTS.md).
 
+## Your own routing engine
+
+Only car times in "Find places" need this; everything else works without it. The
+engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
+`routing-engine/`. It needs the timetables from `npm run data`, about 2 GB of disk
+and, when running, about 0.5 GB of memory.
+
+1. Download the street map of Finland (about 780 MB) from
+   https://download.geofabrik.de/europe/finland-latest.osm.pbf and save it as
+   `motis-data/input/finland.osm.pbf`.
+2. Import the street map and timetables (under a minute):
+
+   ```
+   docker compose -f routing-engine/compose.yaml run --rm import
+   ```
+
+3. Start the engine. It answers on this computer only, at http://localhost:8080:
+
+   ```
+   docker compose -f routing-engine/compose.yaml up -d
+   ```
+
+4. Add `VITE_CAR_ROUTING_BASE_URL=http://localhost:8080` to `.env.local`, and restart
+   `npm run dev`.
+
+Stop it with `docker compose -f routing-engine/compose.yaml stop`. For newer roads or
+timetables, repeat steps 1 to 3 with `up -d --force-recreate` in the last one.
+
 ## Documentation
 
 | Document | Purpose |
@@ -42,8 +70,7 @@ Then open http://localhost:5173. Other commands are listed in
 
 ## Requirements
 
-Node.js 22.12 or newer and git. Docker is needed only from Phase 5 (self-hosted
-routing).
+Node.js 22.12 or newer and git. Docker is needed only for car times.
 
 ## Licence
 

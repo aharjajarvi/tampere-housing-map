@@ -2,7 +2,7 @@ import './style.css';
 import { attributions } from './config';
 import { addCoverage } from './coverage';
 import { loadProcessed } from './data';
-import { routingBaseUrl } from './env';
+import { carRoutingBaseUrl, routingBaseUrl } from './env';
 import { greenCoverOverlay } from './green/cover';
 import { landCoverOverlay } from './green/landCover';
 import { parksOverlay } from './green/parks';
@@ -13,6 +13,7 @@ import { createMap, raiseWater } from './map/createMap';
 import { addOriginPicking, Origin, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
+import { MotisCarProvider } from './routing/MotisCarProvider';
 import { MotisProvider } from './routing/MotisProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import { strings } from './strings';
@@ -107,6 +108,13 @@ if (transit && prices && cells) {
     toggle: scoreToggle,
     readout,
     provider,
+    carProvider:
+      carRoutingBaseUrl === null
+        ? null
+        : new MotisCarProvider({
+            baseUrl: carRoutingBaseUrl,
+            attribution: attributions.openStreetMapRoads,
+          }),
     feed: transit.meta,
     prices,
     cells,

@@ -1,0 +1,26 @@
+# The app's own routing engine. Commands: README.md, "Your own routing engine".
+name: tampere-routing
+
+x-motis: &motis
+  image: ghcr.io/motis-project/motis:2.11.4@sha256:594eff881d4319549387563a28dffb2ac48650df5422325a44a6c2f69f79e9b9
+  volumes:
+    # Memory-mapped files are slow or fail on folders shared from Windows.
+    - data:/data
+    - ./config.yml:/input/config.yml:ro
+    - ../motis-data/input:/input/osm:ro
+    - ../data/raw:/input/gtfs:ro
+
+services:
+  motis:
+    <<: *motis
+    ports:
+      # Reachable from this computer only.
+      - 127.0.0.1:8080:8080
+
+  import:
+    <<: *motis
+    profiles: [import]
+    command: [/motis, import, -c, /input/config.yml, -d, /data]
+
+volumes:
+  data:

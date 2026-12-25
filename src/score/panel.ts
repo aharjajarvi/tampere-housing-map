@@ -34,6 +34,10 @@ export interface SelectedPlace {
   readonly title: string;
   readonly result: string;
   readonly parts: readonly PartText[];
+  /** Goes below the title. */
+  readonly facts?: string;
+  /** Goes last. */
+  readonly actions?: readonly HTMLElement[];
 }
 
 export type RequestStatus = CarStatus;
@@ -89,6 +93,8 @@ export function createScorePanel(
   dates: DateRange,
   hasCarTimes: boolean,
   handlers: Handlers,
+  /** Filled by whoever adds homes. */
+  homes: HTMLElement = element('div'),
 ): ScorePanel {
   const destinations = element('div', 'score-list');
   const destinationNote = element('p', 'note');
@@ -139,6 +145,7 @@ export function createScorePanel(
   const body = element('div', 'score-body');
   body.append(
     sources,
+    homes,
     section(strings.destinations, destinations, dateLabel, dateProblem, destinationNote, add),
     section(strings.criteria, criteria, button(strings.resetScore, handlers.onReset)),
     section(strings.bestPlaces, results),
@@ -280,7 +287,15 @@ export function createScorePanel(
       const strong = document.createElement('strong');
       strong.textContent = place.result;
       result.append(strong);
-      selected.replaceChildren(top, result, partTable(place.parts));
+      const actions = element('div', 'actions');
+      actions.append(...(place.actions ?? []));
+      selected.replaceChildren(
+        top,
+        ...(place.facts === undefined ? [] : [note(place.facts)]),
+        result,
+        partTable(place.parts),
+        ...(place.actions ? [actions] : []),
+      );
     },
   };
 }

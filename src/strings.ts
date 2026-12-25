@@ -277,6 +277,58 @@ export const strings = {
   sourceBaseMapDetail: (host: string) => `OpenFreeMap at ${host}, loaded as you move the map`,
   deselectPlace: 'Close details',
 
+  homes: 'Homes to compare',
+  importHomes: 'Add homes from copied ads',
+  importHint:
+    'On a page of rental ads, select everything, copy it and paste it here. Add more pages the same way. Homes are saved only in this browser.',
+  importLabel: 'Copied ads',
+  importButton: 'Add homes',
+  importNone:
+    'No rental ads were found in the text. So far only one kind of results page can be read.',
+  importResult: (added: number, known: number) =>
+    `${added} ${added === 1 ? 'home' : 'homes'} added${known > 0 ? `, ${known} there already` : ''}.`,
+  homesNotSaved: 'The browser did not save the homes. They are lost when the page is reloaded.',
+  switchedToRent: 'Scores now use prices for renting.',
+  homesNeedKind: 'These homes are for rent, but scores are set for buying.',
+  scoreForRent: 'Score for renting',
+  findingAddresses: (left: number) =>
+    `Looking for ${left} ${left === 1 ? 'address' : 'addresses'}…`,
+  addressSearchFailed:
+    'The address search does not answer. Start your routing engine, and import again after updating it (see README.md).',
+  noAddressSearch:
+    'Without a routing engine of your own, addresses are not searched for. Set each home on the map yourself.',
+  homesNote:
+    'Each home is scored by its own price, and by the travel times and walks of its surroundings, about 200 m across.',
+  homesRanked: (ranked: number, all: number) =>
+    ranked === all ? `${all} ranked, best first` : `${ranked} of ${all} ranked, best first`,
+  homeRank: (rank: number, all: number) => `#${rank} of ${all} homes`,
+  homeLine: (rank: string, facts: string) => `Also here: ${rank}${facts}`,
+  rankPrefix: (rank: number) => `#${rank} · `,
+  euros: (price: number) => `${price.toLocaleString('en-GB')} €`,
+  eurosAMonth: (price: number) =>
+    `${price.toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(price) ? 0 : 2 })} €/month`,
+  squareMetres: (area: number) => `${area.toLocaleString('en-GB')} m²`,
+  builtIn: (year: number) => `built ${year}`,
+  freeNow: 'free now',
+  freeFrom: (date: string) => `free ${date}`,
+  streetOnly: 'street only',
+  streetOnlyNote: 'The building was not found, so the home is at the middle of its street.',
+  notOnMap: 'not on the map',
+  notOnMapNote: 'This address was not found. Set it on the map to have it scored.',
+  outsideHomes: 'no residential area here',
+  setOnMap: 'Set on the map',
+  moveOnMap: 'Move on the map',
+  clickHome: (address: string) => `Click the map where ${address} is.`,
+  cancel: 'Cancel',
+  openAd: 'Open the ad',
+  removeHome: 'Remove',
+  removeAllHomes: 'Remove all homes',
+  confirmRemoveAll: (count: number) => `Remove all ${count} homes?`,
+  homePrice: { sale: 'Price of this home', rent: 'Rent of this home' },
+  homePriceDetail: (price: string, area: string) => `${price} (${area})`,
+  areaAverage: (price: string) => `area average ${price}`,
+  noAreaAverage: 'area average not known',
+
   transitTitle: 'Public transport',
   transitLines: 'Lines',
   transitStops: 'Stops (zoom in to see)',

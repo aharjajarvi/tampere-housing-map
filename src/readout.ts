@@ -8,6 +8,7 @@ type Describe = (event: MapMouseEvent) => string | HTMLElement | null;
 export class Readout {
   readonly #box = document.createElement('div');
   readonly #sources: Describe[] = [];
+  readonly #exclusive: Describe[] = [];
   /** Something on the right of the map that the box must not go under. */
   panel: HTMLElement | null = null;
 
@@ -19,9 +20,12 @@ export class Readout {
 
     map.on('mousemove', (event) => {
       const { point } = event;
-      const parts = this.#sources.map((source) => source(event)).filter((part) => part !== null);
+      const describe = (sources: Describe[]) =>
+        sources.map((source) => source(event)).filter((part) => part !== null);
+      const only = describe(this.#exclusive);
+      const parts = only.length > 0 ? only : describe(this.#sources);
       // Lakes have travel times and postal codes too, but nobody can live there.
-      box.hidden = parts.length === 0 || isWater(map, event);
+      box.hidden = parts.length === 0 || (only.length === 0 && isWater(map, event));
       if (box.hidden) return;
       box.replaceChildren(
         ...parts.map((part) => {
@@ -45,6 +49,11 @@ export class Readout {
 
   add(source: Describe): void {
     this.#sources.push(source);
+  }
+
+  /** While such a source has something to say, the others are not shown. */
+  addExclusive(source: Describe): void {
+    this.#exclusive.push(source);
   }
 
   /** Hides the box until the pointer moves again. */

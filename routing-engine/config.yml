@@ -6,8 +6,8 @@ osm: /input/osm/finland.osm.pbf
 street_routing: true
 # Walks between stops follow streets, not only the timetable's own transfers.
 osr_footpath: true
-# The app never searches by name in the engine.
-geocoding: false
+# Finds the addresses of imported homes, so that they need not be sent to anyone else.
+geocoding: true
 reverse_geocoding: false
 timetable:
   first_day: TODAY

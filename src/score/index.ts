@@ -1,5 +1,6 @@
 import { cellToLatLng, latLngToCell } from 'h3-js';
 import {
+  LngLatBounds,
   Marker,
   type FilterSpecification,
   type GeoJSONSource,
@@ -22,7 +23,8 @@ import { bestPlaces } from './best';
 import { carMinutes, DestinationCarTimes } from './carTimes';
 import { DestinationTimes } from './destinations';
 import { scoreCard } from './card';
-import { createScorePanel } from './panel';
+import { homeCriteria, nearestPlace, type HomePrice } from './homes';
+import { createScorePanel, type SelectedPlace } from './panel';
 import { listSources, type Fetched } from './sources';
 import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
 import {
@@ -36,10 +38,13 @@ import {
   saveSettings,
   type Amenity,
   type Destination,
+  type PriceKind,
   type ScoreSettings,
 } from './settings';
 import type { ScoreCell } from './types';
+import type { DwellingType } from '../prices/types';
 import {
+  assess,
   describeParts,
   describeResult,
   scorePlaces,
@@ -70,6 +75,34 @@ export interface AreaScore {
   readonly suspended: ReadonlySet<string>;
   /** Null outside residential areas, while loading, or with no criterion in use. */
   scoreAt(position: LonLat): ScoredPlace | null;
+  /** Where the panel shows homes. */
+  readonly homes: HTMLElement;
+  /** Whether scores have to wait for travel times. */
+  readonly isWaiting: boolean;
+  /** Whether prices are for buying or renting. */
+  readonly priceKind: PriceKind;
+  setPriceKind(kind: PriceKind): void;
+  /**
+   * Scores a home by its own price. Null outside the study area's residential parts, while
+   * waiting, or with no criterion in use.
+   */
+  scoreHome(position: LonLat, price: HomePrice): ScoredHome | null;
+  colorOf(home: ScoredHome): string | undefined;
+  /** Shows a home's details in place of a hexagon's; `onReplaced` when they go away. */
+  showHome(home: SelectedPlace | null, onReplaced?: () => void): void;
+  flyTo(position: LonLat): void;
+  /** Moves the map to show all of the positions. */
+  fitTo(positions: readonly LonLat[]): void;
+  /** Hands the next click on the map to `onPick`; null stops waiting for it. */
+  pick(onPick: ((position: LonLat) => void) | null): void;
+  /** Scores may have changed, or the panel has opened or closed. */
+  onChange(listener: () => void): void;
+}
+
+export interface ScoredHome {
+  readonly scored: ScoredPlace;
+  /** What it was scored by. */
+  readonly criteria: readonly Criterion[];
 }
 
 interface Options {
@@ -117,6 +150,12 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   let selectedCell: string | null = null;
   let isOpen = false;
   let isAdding = false;
+  let isWaiting = true;
+  let onPick: ((position: LonLat) => void) | null = null;
+  let home: { readonly details: SelectedPlace; readonly onReplaced: () => void } | null = null;
+  const homes = document.createElement('section');
+  const listeners: (() => void)[] = [];
+  const placesByCell = new Map(places.map((place) => [place.cell, place]));
   /** Of the places on the map, for the hover box. */
   let scale: ColorScale | null = null;
   let ascendingScores: readonly number[] = [];
@@ -138,78 +177,74 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       },
     );
 
-  const panel = createScorePanel(container, dates, carTimes !== null, {
-    onClose: () => setOpen(false),
-    onReset() {
-      change({
-        date: null,
-        destinations: settings.destinations.map((place) => ({
-          ...place,
-          transit: defaultTransit(),
-          car: defaultCar(),
-        })),
-        nearby: defaultNearby(),
-        price: initialPrice(),
-        availability: defaultAvailability('sale'),
-      });
-      showSettings();
+  const panel = createScorePanel(
+    container,
+    dates,
+    carTimes !== null,
+    {
+      onClose: () => setOpen(false),
+      onReset() {
+        change({
+          date: null,
+          destinations: settings.destinations.map((place) => ({
+            ...place,
+            transit: defaultTransit(),
+            car: defaultCar(),
+          })),
+          nearby: defaultNearby(),
+          price: initialPrice(),
+          availability: defaultAvailability('sale'),
+        });
+        showSettings();
+      },
+      onAdding: setAdding,
+      onDate: (date) => change({ ...settings, date }),
+      onRemove(id) {
+        change({ ...settings, destinations: settings.destinations.filter((d) => d.id !== id) });
+        showSettings();
+      },
+      onDestination(id, next) {
+        changeDestination(id, next);
+        if (next.name !== undefined) showSettings();
+      },
+      onTransit(id, next) {
+        const destination = settings.destinations.find((candidate) => candidate.id === id);
+        if (destination) changeDestination(id, { transit: { ...destination.transit, ...next } });
+      },
+      onCar(id, next) {
+        const destination = settings.destinations.find((candidate) => candidate.id === id);
+        if (destination) changeDestination(id, { car: { ...destination.car, ...next } });
+      },
+      onNearby(amenity, next) {
+        const { nearby } = settings;
+        change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
+      },
+      onAvailability: (next) =>
+        change({ ...settings, availability: { ...settings.availability, ...next } }),
+      onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
+      onTravel: (id, { transit, car }) => {
+        const destination = settings.destinations.find((candidate) => candidate.id === id);
+        if (!destination) return;
+        changeDestination(id, {
+          transit: { ...destination.transit, enabled: transit },
+          car: { ...destination.car, enabled: car },
+        });
+      },
+      onPriceChoice: choosePrice,
+      onRetry: (id, by) => {
+        if (by === 'car') carTimes?.retry(id);
+        else times.retry(id);
+      },
+      onBest(cell) {
+        const place = scored?.get(cell)?.place;
+        if (!place) return;
+        select(cell);
+        flyTo(place.position);
+      },
+      onDeselect: () => select(null),
     },
-    onAdding: setAdding,
-    onDate: (date) => change({ ...settings, date }),
-    onRemove(id) {
-      change({ ...settings, destinations: settings.destinations.filter((d) => d.id !== id) });
-      showSettings();
-    },
-    onDestination(id, next) {
-      changeDestination(id, next);
-      if (next.name !== undefined) showSettings();
-    },
-    onTransit(id, next) {
-      const destination = settings.destinations.find((candidate) => candidate.id === id);
-      if (destination) changeDestination(id, { transit: { ...destination.transit, ...next } });
-    },
-    onCar(id, next) {
-      const destination = settings.destinations.find((candidate) => candidate.id === id);
-      if (destination) changeDestination(id, { car: { ...destination.car, ...next } });
-    },
-    onNearby(amenity, next) {
-      const { nearby } = settings;
-      change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
-    },
-    onAvailability: (next) =>
-      change({ ...settings, availability: { ...settings.availability, ...next } }),
-    onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
-    onTravel: (id, { transit, car }) => {
-      const destination = settings.destinations.find((candidate) => candidate.id === id);
-      if (!destination) return;
-      changeDestination(id, {
-        transit: { ...destination.transit, enabled: transit },
-        car: { ...destination.car, enabled: car },
-      });
-    },
-    onPriceChoice(kind, type) {
-      // Limits for one kind of price make no sense for another.
-      const limits = startingLimits(kind, type, prices);
-      const availability =
-        kind === settings.price.kind
-          ? settings.availability
-          : { ...settings.availability, ...config.availability[kind] };
-      const price = { ...settings.price, kind, type, ...limits };
-      change({ ...settings, price, availability });
-      showSettings();
-    },
-    onRetry: (id, by) => {
-      if (by === 'car') carTimes?.retry(id);
-      else times.retry(id);
-    },
-    onBest(cell) {
-      const place = scored?.get(cell)?.place;
-      if (!place) return;
-      select(cell);
-      map.flyTo({ center: place.position, zoom: Math.max(map.getZoom(), 13), padding: padding() });
-    },
-    onDeselect: () => select(null),
-  });
+    homes,
+  );
 
   map.addImage(INCOMPLETE, hatching(config.incompleteColor));
   registry.register({
@@ -275,6 +310,22 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     settings = next;
     saveSettings(localStorage, settings);
     if (isOpen) refresh();
+  }
+
+  function choosePrice(kind: PriceKind, type: DwellingType): void {
+    // Limits for one kind of price make no sense for another.
+    const limits = startingLimits(kind, type, prices);
+    const availability =
+      kind === settings.price.kind
+        ? settings.availability
+        : { ...settings.availability, ...config.availability[kind] };
+    const price = { ...settings.price, kind, type, ...limits };
+    change({ ...settings, price, availability });
+    showSettings();
+  }
+
+  function flyTo(center: LonLat): void {
+    map.flyTo({ center, zoom: Math.max(map.getZoom(), 13), padding: padding() });
   }
 
   function changeDestination(id: string, next: Partial<Destination>): void {
@@ -348,12 +399,12 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
         priceYears(tableFor(settings.price.kind, prices)),
       ),
     ];
-    const waiting = settings.destinations.some(
+    isWaiting = settings.destinations.some(
       ({ id, transit, car }) =>
         (transit.enabled && !times.times(id)) || (carTimes && car.enabled && !carTimes.times(id)),
     );
     // Without travel times every place would wrongly look incomplete.
-    scored = waiting ? null : scorePlaces(places, criteria);
+    scored = isWaiting ? null : scorePlaces(places, criteria);
     const all = [...(scored?.values() ?? [])];
     scale = scoreScale(all);
     ascendingScores = all
@@ -371,7 +422,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
           settings.price.enabled && priceAt(settings.price)(place.postalCode)?.basis !== 'area',
       })),
       scale,
-      waiting ? strings.scoreWaiting : scored ? null : strings.noCriteria,
+      isWaiting ? strings.scoreWaiting : scored ? null : strings.noCriteria,
       settings.destinations.some(
         ({ transit, car }) => transit.enabled || (carTimes && car.enabled),
       ) || amenities.some((amenity) => settings.nearby[amenity].enabled)
@@ -380,6 +431,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     );
     showSelected();
     readout.hide();
+    notify();
+  }
+
+  function notify(): void {
+    for (const listener of listeners) listener();
   }
 
   function showMarkers(): void {
@@ -405,11 +461,28 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   function select(cell: string | null): void {
     selectedCell = cell;
+    showHome(null);
     for (const layer of [`${SELECTED}-casing`, SELECTED]) map.setFilter(layer, isCell(cell));
     showSelected();
   }
 
+  function showHome(details: SelectedPlace | null, onReplaced: () => void = () => undefined): void {
+    const previous = home;
+    home = null;
+    // The same caller may only be updating what it shows.
+    if (previous && previous.onReplaced !== onReplaced) previous.onReplaced();
+    if (details) {
+      if (selectedCell !== null) select(null);
+      home = { details, onReplaced };
+    }
+    showSelected();
+  }
+
   function showSelected(): void {
+    if (home) {
+      panel.showSelected(home.details);
+      return;
+    }
     const found = selectedCell === null ? undefined : scored?.get(selectedCell);
     panel.showSelected(
       found
@@ -423,11 +496,23 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   }
 
   function setAdding(adding: boolean): void {
+    if (adding) pick(null);
     isAdding = adding;
-    // The next click sets a place, also on top of a line or stop.
-    registry.areClicksPaused = adding;
-    map.getCanvasContainer().classList.toggle('picking', adding);
+    showPicking();
     panel.showAdding(adding);
+  }
+
+  function pick(next: typeof onPick): void {
+    if (next && isAdding) setAdding(false);
+    onPick = next;
+    showPicking();
+  }
+
+  function showPicking(): void {
+    const isPicking = isAdding || onPick !== null;
+    // The next click sets a place, also on top of a line or stop.
+    registry.areClicksPaused = isPicking;
+    map.getCanvasContainer().classList.toggle('picking', isPicking);
   }
 
   function setOpen(open: boolean): void {
@@ -447,6 +532,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       refresh();
     } else {
       setAdding(false);
+      pick(null);
       select(null);
       for (const marker of markers.values()) marker.remove();
       const hidden = [...suspended];
@@ -457,6 +543,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     }
     registry.setVisible(SCORE, open);
     options.onToggle();
+    notify();
   }
 
   const cellAt = ([lon, lat]: LonLat) => latLngToCell(lat, lon, coverage.h3Resolution);
@@ -480,6 +567,12 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       setTimeout(() => setAdding(false));
       change({ ...settings, destinations: [...settings.destinations, destination] });
       showSettings();
+      return;
+    }
+    if (onPick) {
+      const use = onPick;
+      setTimeout(() => pick(null));
+      use(position);
       return;
     }
     if (map.getContainer().querySelector('.maplibregl-popup')) return;
@@ -518,6 +611,42 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     },
     suspended,
     scoreAt,
+    homes,
+    get isWaiting() {
+      return isWaiting;
+    },
+    get priceKind() {
+      return settings.price.kind;
+    },
+    setPriceKind(kind) {
+      const { type } = settings.price;
+      const types = typesFor(kind);
+      choosePrice(kind, types.includes(type) ? type : 'flat2');
+    },
+    scoreHome(position, price) {
+      const place = isWaiting ? undefined : nearestPlace(cellAt(position), placesByCell);
+      if (!place) return null;
+      const own = homeCriteria(criteria, price);
+      const result = assess(place, own);
+      return result && { scored: { place, result }, criteria: own };
+    },
+    colorOf({ scored: { result } }) {
+      if (result.status === 'ruled-out') return config.ruledOutColor;
+      return result.status === 'scored' && scale ? colorOf(result.score, scale) : undefined;
+    },
+    showHome,
+    flyTo,
+    fitTo(positions) {
+      const [first] = positions;
+      if (!first) return;
+      const bounds = new LngLatBounds(first, first);
+      for (const position of positions) bounds.extend(position);
+      const { left, right } = padding();
+      const free = { top: 40, bottom: 80, left: left + 60, right: right + 40 };
+      map.fitBounds(bounds, { padding: free, maxZoom: 14 });
+    },
+    pick,
+    onChange: (listener) => listeners.push(listener),
   };
 }
 

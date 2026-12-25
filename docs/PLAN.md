@@ -159,11 +159,13 @@ straight-line estimate (P5-4).
 
 Outcome: housing ads appear on the map with travel time, green and price context.
 
-- [ ] P6-1 `Listing` type, `ListingSource` interface, IndexedDB store with JSON export and import (spec 6.4).
-- [ ] P6-2 Choose and integrate a geocoding service (spec open question 5).
+- [x] P6-1 `Listing` type, `AdReader` interface, store in the browser (spec 6.4). JSON export is left for P6-4.
+- [x] P6-2 Geocoding: the local engine's own address search. 41 of 45 real addresses found to the building, 4 to the street.
+- [x] P6-8 Import by pasting copied rental ads; pasting again adds more (FR-6.7).
+- [x] P6-9 Rank homes by the area score with their own rent; list, numbered markers, hover card, details (FR-6.8).
 - [ ] P6-3 Manual entry form (FR-6.1, FR-6.2).
 - [ ] P6-4 File import source (FR-6.3).
-- [ ] P6-5 Marker layer with popup showing travel time and area price (FR-6.4).
+- [x] P6-5 Markers with a hover card showing travel time and area price (FR-6.4). Shown while "Find places" is open; times are to its destinations, not to the origin.
 - [ ] P6-6 Filters by price, size and coverage (FR-6.5).
 - [ ] P6-7 Decide with the user which further sources to pursue: alert-email parsing, or asking a listing site for data access (FR-6.6).
 

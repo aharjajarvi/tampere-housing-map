@@ -1,0 +1,171 @@
+import { strings } from '../strings';
+
+/** A home in the ranked list. */
+export interface HomeRow {
+  readonly id: string;
+  /** Null for homes without a score. */
+  readonly rank: number | null;
+  readonly address: string;
+  readonly facts: string;
+  /** The score, or why there is none. */
+  readonly result: string;
+  /** Stands out, because something is missing or not exact. */
+  readonly remark: string | null;
+}
+
+export interface HomesView {
+  readonly rows: readonly HomeRow[];
+  readonly selected: string | null;
+  /** What is going on, or went wrong. */
+  readonly messages: readonly string[];
+  /** Offers to switch the scores to renting. */
+  readonly needsRent: boolean;
+  /** Homes that wait to be looked up again. */
+  readonly canRetry: boolean;
+  /** Address of the home that is being set on the map. */
+  readonly picking: string | null;
+}
+
+interface Handlers {
+  onImport(text: string, html: string): void;
+  onSelect(id: string): void;
+  /** The pointer or focus is on a home in the list, or has left it. */
+  onPoint(id: string | null): void;
+  onRemoveAll(): void;
+  onRent(): void;
+  onRetry(): void;
+  onCancelPicking(): void;
+}
+
+export interface HomesPanel {
+  show(view: HomesView): void;
+  /** What an import came to. */
+  showImported(message: string, isDone: boolean): void;
+  scrollTo(id: string): void;
+}
+
+/** Fills `container` with the import box and the ranked homes. */
+export function createHomesPanel(container: HTMLElement, handlers: Handlers): HomesPanel {
+  const title = document.createElement('h3');
+  title.textContent = strings.homes;
+
+  const box = document.createElement('details');
+  box.className = 'import';
+  const summary = document.createElement('summary');
+  summary.textContent = strings.importHomes;
+  const input = document.createElement('textarea');
+  input.rows = 5;
+  input.setAttribute('aria-label', strings.importLabel);
+  // The text box keeps only plain text, but links to the ads are in the rest.
+  let html = '';
+  input.addEventListener('paste', (event) => {
+    html += event.clipboardData?.getData('text/html') ?? '';
+  });
+  input.addEventListener('input', () => {
+    if (input.value.trim() === '') html = '';
+  });
+  const imported = paragraph('', 'note');
+  imported.setAttribute('role', 'status');
+  box.append(
+    summary,
+    paragraph(strings.importHint, 'note'),
+    input,
+    button(strings.importButton, () => handlers.onImport(input.value, html)),
+    imported,
+  );
+
+  const messages = document.createElement('div');
+  messages.className = 'score-list';
+  const list = document.createElement('ol');
+  list.className = 'homes';
+  const foot = document.createElement('div');
+  foot.className = 'score-list';
+  container.replaceChildren(title, box, messages, list, foot);
+
+  return {
+    show({ rows, selected, messages: texts, needsRent, canRetry, picking }) {
+      messages.replaceChildren(
+        ...texts.map((text) => paragraph(text, 'note')),
+        ...(needsRent
+          ? [
+              paragraph(strings.homesNeedKind, 'warning'),
+              button(strings.scoreForRent, handlers.onRent),
+            ]
+          : []),
+        ...(canRetry ? [button(strings.retry, handlers.onRetry)] : []),
+        ...(picking === null
+          ? []
+          : [
+              paragraph(strings.clickHome(picking), 'warning'),
+              button(strings.cancel, handlers.onCancelPicking),
+            ]),
+      );
+      const { scrollTop } = list;
+      list.replaceChildren(...rows.map((row) => rowItem(row, row.id === selected, handlers)));
+      list.hidden = rows.length === 0;
+      list.scrollTop = scrollTop;
+      foot.replaceChildren(
+        ...(rows.length === 0
+          ? []
+          : [
+              paragraph(strings.homesNote, 'note'),
+              button(strings.removeAllHomes, handlers.onRemoveAll),
+            ]),
+      );
+    },
+    showImported(message, isDone) {
+      imported.textContent = message;
+      if (!isDone) return;
+      input.value = '';
+      html = '';
+    },
+    scrollTo(id) {
+      const item = [...list.children].find(
+        (child) => child instanceof HTMLElement && child.dataset.id === id,
+      );
+      item?.scrollIntoView({ block: 'nearest' });
+    },
+  };
+}
+
+function rowItem(row: HomeRow, isSelected: boolean, handlers: Handlers): HTMLElement {
+  const go = button('', () => handlers.onSelect(row.id));
+  if (isSelected) go.setAttribute('aria-current', 'true');
+  const rank = span(row.rank === null ? '–' : String(row.rank), 'rank');
+  const text = span('', 'home');
+  text.append(span(row.address), span(row.facts, 'facts'));
+  if (row.remark !== null) text.append(span(row.remark, 'warning'));
+  const result = document.createElement('strong');
+  result.textContent = row.result;
+  go.append(rank, text, result);
+  go.addEventListener('mouseenter', () => handlers.onPoint(row.id));
+  go.addEventListener('mouseleave', () => handlers.onPoint(null));
+  go.addEventListener('focus', () => handlers.onPoint(row.id));
+  go.addEventListener('blur', () => handlers.onPoint(null));
+  const item = document.createElement('li');
+  item.dataset.id = row.id;
+  item.append(go);
+  return item;
+}
+
+function paragraph(text: string, className: string): HTMLElement {
+  const created = document.createElement('p');
+  created.className = className;
+  created.textContent = text;
+  return created;
+}
+
+function span(text: string, className = ''): HTMLElement {
+  const created = document.createElement('span');
+  created.className = className;
+  created.textContent = text;
+  return created;
+}
+
+export function button(text: string, onClick: () => void): HTMLButtonElement {
+  const created = document.createElement('button');
+  created.type = 'button';
+  created.textContent = text;
+  created.addEventListener('click', onClick);
+  return created;
+}

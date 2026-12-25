@@ -30,9 +30,16 @@ npm run dev
 Then open http://localhost:5173. Other commands are listed in
 [AGENTS.md](AGENTS.md).
 
+## Comparing homes
+
+Open "Find places", then "Add homes from copied ads". Select and copy everything on a page of
+rental ads, paste it and press "Add homes"; repeat for more pages. The homes are ranked by your own
+criteria and shown as numbered markers. They are saved only in your browser. The app fetches
+no ads itself; check that the site's terms allow what you do with them.
+
 ## Your own routing engine
 
-Car times in "Find places" need this. Public transport can use it too: it is faster, does
+Car times in "Find places" need this, and so does finding the addresses of imported homes. Public transport can use it too: it is faster, does
 not load the community service, and covers the whole timetable, which the hosted service
 did not (checked 25 December 2026: nothing after mid-March). The engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
 `routing-engine/`. It needs the timetables from `npm run data`, about 2 GB of disk
@@ -41,7 +48,7 @@ and, when running, about 0.5 GB of memory.
 1. Download the street map of Finland (about 780 MB) from
    https://download.geofabrik.de/europe/finland-latest.osm.pbf and save it as
    `motis-data/input/finland.osm.pbf`.
-2. Import the street map and timetables (under a minute):
+2. Import the street map and timetables (about a minute):
 
    ```
    docker compose -f routing-engine/compose.yaml run --rm import
@@ -67,7 +74,7 @@ imported: when `npm run data` has downloaded newer ones, repeat steps 2 and 3, w
 `up -d --force-recreate` in the last one. For newer roads, also repeat step 1.
 
 After updating the project, repeat steps 2 and 3 as well if `routing-engine/config.yml`
-changed; otherwise car times can fail.
+changed; otherwise car times or the address search can fail.
 
 Long-distance coaches are not in these timetables, so places by a main road can look
 farther than on the hosted service.

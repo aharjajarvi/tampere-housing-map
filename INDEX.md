@@ -35,6 +35,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/green/` | Region-wide land cover, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places, panel, overlay |
+| `src/listings/` | Homes the user has collected: reading copied ads, storage, address search, ranking, list and markers |
 | `src/quantiles.ts` | Colour classes from the spread of values, for prices and scores |
 | `src/readout.ts` | Box next to the pointer, shared by travel times, prices and scores |
 | `src/data.ts` | Loading of pipeline output |
@@ -75,17 +76,9 @@ Contents are git-ignored; only the `.gitkeep` placeholders are tracked.
 |---|---|
 | `data/raw/` | Files downloaded as-is: GTFS zips, WFS responses, statistics tables |
 | `data/processed/` | Pipeline output the app loads: GeoJSON and JSON |
-| `data/listings/` | The user's own saved listings (Phase 6) |
+| `data/listings/` | Reserved for exported homes; not used yet |
 
 ## Routing engine data (`motis-data/`)
 
 Git-ignored. Holds the downloaded street map in `input/`; the imported data is in the
 Docker volume `tampere-routing_data`.
-
-## Planned, not created yet
-
-These arrive with later phases of the plan.
-
-| Path | What it will hold |
-|---|---|
-| `src/listings/` | `ListingSource` interface and its implementations |

@@ -43,19 +43,24 @@ export interface ScoredPlace {
 }
 
 /** Null when no criterion is in use. */
+export function assess(place: Place, criteria: readonly Criterion[]): Score | null {
+  return scorePlace(
+    criteria.map((criterion) => ({
+      id: criterion.id,
+      settings: criterion.settings,
+      value: criterion.settings.enabled ? criterion.valueAt(place) : null,
+    })),
+  );
+}
+
+/** Null when no criterion is in use. */
 export function scorePlaces(
   places: readonly Place[],
   criteria: readonly Criterion[],
 ): ReadonlyMap<string, ScoredPlace> | null {
   const scored = new Map<string, ScoredPlace>();
   for (const place of places) {
-    const result = scorePlace(
-      criteria.map((criterion) => ({
-        id: criterion.id,
-        settings: criterion.settings,
-        value: criterion.settings.enabled ? criterion.valueAt(place) : null,
-      })),
-    );
+    const result = assess(place, criteria);
     if (!result) return null;
     scored.set(place.cell, { place, result });
   }

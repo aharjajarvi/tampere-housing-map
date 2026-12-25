@@ -117,6 +117,8 @@ Priority: **M** must, **S** should, **C** could.
 | FR-6.3 | S | Listings can be imported from a file. |
 | FR-6.4 | S | Each listing shows its travel time to the current origin and its area price. |
 | FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. |
+| FR-6.7 | M | Homes can be imported by pasting copied ads, and more added later. They stay in the browser. |
+| FR-6.8 | M | Imported homes are ranked by the area score with their own price, in a list and on numbered markers. Hovering a marker shows the home, its rank and its points. |
 | FR-6.6 | C | Further sources (alert emails, a licensed feed) plug in without changes outside the listings module. |
 
 ### 4.7 Area score (FR-7, Phase 7)
@@ -166,7 +168,7 @@ Tampere WMS (green raster tiles) ----------------------------->  |
 Syke WMS (Corine land cover tiles) --------------------------->  |
 OpenFreeMap (base map tiles) --------------------------------->  |
 MOTIS-compatible routing API  <--- RoutingProvider ------------  |
-                                                      IndexedDB (listings, Phase 6)
+                                                      local storage (settings, homes)
 ```
 
 There is no backend in Phases 0 to 4. Phase 5 adds a local routing engine in
@@ -277,60 +279,58 @@ Departure-window mode (FR-3.8) repeats step 1 for several departures and takes
 the median time per cell. It needs a self-hosted engine, because it multiplies
 the request count.
 
-### 6.4 Listings: `ListingSource`
+### 6.4 Listings: `src/listings/`
 
-Listings are the extension point that must stay open. Nothing outside
-`src/listings/` may depend on where a listing came from.
+Nothing outside `src/listings/` may depend on where a home's ad came from. The types are in
+`src/listings/types.ts`: an `Ad` is what an ad says, a `Listing` is a saved one with an id,
+a position and how well that is known.
 
 ```ts
-interface Listing {
-  id: string;              // stable within the tool
-  source: string;          // id of the ListingSource that produced it
-  sourceRef?: string;      // the source's own identifier, if any
-  url?: string;            // link to the original ad
-  kind: 'sale' | 'rent';
-  address: string;
-  position: LonLat | null; // null until geocoded
-  priceEur: number | null; // sale price, or rent per month
-  areaM2: number | null;
-  rooms: number | null;
-  housingType?: 'flat' | 'terraced' | 'semi-detached' | 'detached' | 'other';
-  buildYear?: number;
-  firstSeen: string;       // ISO date
-  lastSeen: string;        // ISO date
-  notes?: string;
-}
-
-interface ListingSource {
+interface AdReader {
   readonly id: string;
-  readonly label: string;
-  load(): Promise<Listing[]>;
+  read(text: string, html: string): Ad[]; // empty when nothing looks like an ad
 }
 ```
 
 Permitted ways for listing data to enter:
 
-1. **Manual entry** by the user (FR-6.2).
-2. **File import** of JSON or CSV the user has prepared (FR-6.3).
-3. **The user's own alert emails**, parsed from files the user exports.
-4. **A licensed feed or API**, if a listing site grants access.
+1. **Text the user has copied** from a results page and pasted (built: `copiedPage.ts`).
+2. **Manual entry** by the user (FR-6.2).
+3. **File import** of JSON or CSV the user has prepared (FR-6.3).
+4. **The user's own alert emails**, parsed from files the user exports.
+5. **A licensed feed or API**, if a listing site grants access.
 
-Automated fetching of listing-site pages is not permitted (see `AGENTS.md`).
+Each new way is one more `AdReader`, or, if it is not text, a module that hands `Ad`s to
+`mergeAds`. Automated fetching of listing-site pages is not permitted (see `AGENTS.md`). Terms
+of a site can also limit what its users collect by hand (see `DATA_SOURCES.md`); keeping
+to them is up to the user.
 
-Storage: listings are kept in the browser's IndexedDB, with JSON export and
-import; exported files go in `data/listings/`. If this proves too limiting, a
-small local backend may be added in Phase 6, with a spec update first.
+**Reading copied text.** One line in every ad has the form "Kerrostalo | 2h + k + s"; the
+address follows it, and rent, size and year follow their labels. Only rental ads in this one
+form are read so far. Names of landlords are in the text but are not kept. If the browser put
+formatted text on the clipboard too, links to the ads are taken from it by address; this has
+been tested only with made-up pages.
 
-Geocoding (address to position) sits behind its own small interface. The service
-is chosen in Phase 6.
+**Adding more.** Pasting again adds to the list. With links, an ad with the same link is the
+same home. Without them it is only when address, size, layout and rent all match: two alike
+flats in one building are often on different pages, and must not become one. So a home whose
+rent has changed is added again.
 
-What earlier phases must do to keep this possible:
+**Finding addresses.** `Geocoder` has one implementation, which asks the user's own MOTIS
+engine (`geocoding: true` in its config). Addresses are never sent to the hosted service;
+without an engine of one's own the user sets each home on the map. The search returns names that
+only look alike, so street and municipality must match exactly. Of 45 addresses tried, 41 were
+found to the building and 4 only as a street, where the home is put at the street's middle
+and marked "street only". The user can move any home.
 
-- The layer registry (6.6) accepts point layers with popups and filters.
-- Coverage exposes `travelTimeAt(position)`, so any point can be annotated.
-- The price layer exposes `priceAt(position)`: the postal area, and the newest
-  published sale price, current rent and archived rent of each dwelling type, each
-  with its period and count.
+**Ranking.** Homes are scored by the criteria of 6.7, with two changes: the home's own price
+per m² takes the place of the area's, whose average is shown beside it, and availability is
+left out. Travel times and walks are those of the residential hexagon the home is in, or one
+within two hexagons of it. Homes are ranked only while the score is set to the same kind of price;
+importing rentals switches it to renting. Equal whole scores share a rank.
+
+**Storage.** Homes are kept in the browser's local storage and nowhere else: not in the page
+address, not in files. A hundred homes take about 40 kB. Export is not built.
 
 ### 6.5 Data pipeline
 
@@ -625,8 +625,8 @@ repeat until there are ten. Each is named by its postal area.
 
 **Code.** `src/score/` holds the overlay. A criterion is a module that turns a hexagon
 into a value or null, so new ones can be added alone; scoring itself is a pure
-function with tests. `scoreAt(position)` is exposed for listings, which can later put
-their own price in place of the area's.
+function with tests. `scoreHome(position, price)` scores a listing with its own price in place
+of the area's (6.4).
 
 **Storage and privacy.** Destinations may be a home or workplace, so they are kept in
 the browser's local storage and not in the bookmarkable address (FR-1.4). Their
@@ -712,8 +712,8 @@ the car is on: those go to the local engine.
   queues are not.
 - **Distances are not access.** A nearby lake may have a private shore, and a straight
   line may cross water or a motorway.
-- **Listing data has no open source.** Phase 6 depends on manual entry unless a
-  site grants access.
+- **Listing data has no open source.** Homes come from what the user copies, so they are only
+  as fresh as the last paste. Homes no longer advertised stay until removed.
 
 ## 10. Open questions
 
@@ -723,6 +723,6 @@ the car is on: those go to the local engine.
    beside the current coarse rents, marked with their last quarter.
 4. Resolved: local trains M and R are drawn, with their stations from Nokia to
    Toijala, from the Digitraffic rail feed (decided 25 Dec 2026).
-5. Geocoding service for Phase 6.
+5. Resolved: the user's own routing engine finds the addresses of homes (6.4).
 6. Phase 7: are the starting values and weights in 6.7 right for the user?
 7. Phase 7: which shops matter besides grocery shops, if any?

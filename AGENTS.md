@@ -21,7 +21,7 @@ Read these before changing anything:
 
 Phases 0 to 4 are done, except for the optional P3-5. Phase 7 (area score) is built; its acceptance checks are open. The map shows every Nysse line
 and stop, and the local trains M and R, with popups, highlighting and filters, the area reachable to or from a
-chosen place, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. "Find places" scores residential areas by travel time, by public transport or car, walks to green areas, forests, lakes and grocery shops, and price, estimated where none is published. Car times need the local engine in `routing-engine/`, which can also serve public transport (see README). Run
+chosen place, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. "Find places" scores residential areas by travel time, by public transport or car, walks to green areas, forests, lakes and grocery shops, and price, estimated where none is published. Homes pasted from copied ads are ranked by the same score (`src/listings/`). Car times and address search need the local engine in `routing-engine/`, which can also serve public transport (see README). Run
 `npm run data` once before `npm run dev`; without it the map has no transit, park or price data.
 
 | Command | What it does |
@@ -64,7 +64,7 @@ Do not introduce a second language or a backend without updating the spec first.
    `docs/DATA_SOURCES.md`. Do not write an endpoint into code from memory.
 4. **Routing stays behind the `RoutingProvider` interface** (spec section 6.2).
    UI code never calls a routing service directly.
-5. **Listings stay behind the `ListingSource` interface** (spec section 6.4).
+5. **Listings stay behind the `AdReader` interface** (spec section 6.4).
    Nothing outside that module may assume where a listing came from.
 6. **Downloaded and generated data is not committed.** `data/raw/`,
    `data/processed/` and `data/listings/` are git-ignored. The pipeline must be

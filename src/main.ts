@@ -7,6 +7,8 @@ import { greenCoverOverlay } from './green/cover';
 import { landCoverOverlay } from './green/landCover';
 import { parksOverlay } from './green/parks';
 import type { ParkCollection } from './green/types';
+import { addListings } from './listings';
+import { MotisGeocoder } from './listings/geocode';
 import { renderLayerPanel } from './layers/panel';
 import { LayerRegistry } from './layers/registry';
 import { createMap, raiseWater } from './map/createMap';
@@ -132,6 +134,11 @@ if (transit && prices && cells) {
     cells,
     onToggle: () => renderLayerPanel(element('layer-panel'), registry),
   });
+  // Addresses go only to an engine of one's own.
+  const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
+    (url) => url !== null && describeServer(url).place !== 'hosted',
+  );
+  addListings(map, readout, score, ownEngine ? new MotisGeocoder(ownEngine) : null);
 }
 if (parks) registry.register(parksOverlay(map, parks));
 renderLayerPanel(element('layer-panel'), registry);

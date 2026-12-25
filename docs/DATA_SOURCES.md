@@ -72,7 +72,7 @@ list again for the current feed.
 | Source | Endpoint | Key | Verified | Result |
 |---|---|---|---|---|
 | Transitous (hosted MOTIS) | `https://api.transitous.org/api/v6/one-to-all` | No | 2026-12-25 | 200 with `Access-Control-Allow-Origin: *`; server reports MOTIS v2.11.4. Usage policy: see above. Details below. |
-| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | 2026-12-25 | Image `ghcr.io/motis-project/motis:2.11.4` runs in Docker with the settings in `routing-engine/`. Import 24 s, 0.9 GB on disk, 0.5 GB of memory. Used for car times and, when set in `.env.local`, public transport. Twenty simultaneous `one-to-all` requests took 0.2 s. |
+| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | 2026-12-25 | Image `ghcr.io/motis-project/motis:2.11.4` runs in Docker with the settings in `routing-engine/`. Import 24 s, 0.9 GB on disk, 0.5 GB of memory. Used for car times and, when set in `.env.local`, public transport. Twenty simultaneous `one-to-all` requests took 0.2 s. With `geocoding: true` the import takes about a minute, and `/api/v1/geocode?type=ADDRESS&text=…` finds OpenStreetMap addresses in 10–80 ms, similar names included. |
 | Geofabrik, OpenStreetMap extract of Finland | `https://download.geofabrik.de/europe/finland-latest.osm.pbf` | No | 2026-12-25 | 782 MB, matches the published `.md5`. © OpenStreetMap contributors, ODbL. Downloaded by hand. |
 | OpenTripPlanner Travel Time API | `/otp/traveltime/isochrone` | n/a | Not run | Documented as an unsupported sandbox feature; the docs page under `/en/latest/` returned 404 on 2026-12-25. Rejected. |
 
@@ -238,7 +238,10 @@ table lists.
 
 | Source | Status |
 |---|---|
-| Etuovi, Vuokraovi | No public API found. `robots.txt` on both blocks a list of named AI crawlers (checked 2026-12-25). Terms of use not located. Do not fetch automatically. |
+| Etuovi, Vuokraovi | No public API found. `robots.txt` on both blocks a list of named AI crawlers. Alma Media's [marketplace terms](https://www.almamedia.fi/markkinapaikkaehdot/) (read 2026-12-25) allow personal, non-commercial use, but forbid collecting parts of the service into a collection of one's own, and using manual or automated software to retrieve or copy content without written consent. A plain text link to an ad is allowed. Do not fetch automatically. Alma sells Etuovi listing data to companies through Alma Insights; no Vuokraovi product is listed and no price is given. |
+| Oikotie Asunnot | Has an [API](https://docs.asunnot.oikotie.fi/), but only for a company's own ads, by contract; keys are "not available for private users" (read 2026-12-25). `robots.txt` blocks named AI crawlers. Terms of use not read. Do not fetch automatically. |
+| Lumo (landlord) | Not used. 2026-12-25: `sitemap-apartments.xml` lists 108 flats in Tampere. In 5 sampled ads, schema.org data in the page gave rent and availability, and coordinates; the one read in full also had address, area and rooms. `robots.txt` has no restrictions. [Terms](https://lumo.fi/kayttoehdot) (12.3.2026) allow copies for personal, non-commercial use and forbid loading the site; a clause against combining the material with other material may or may not be limited to commercial use. Ask before fetching. |
+| SATO (landlord) | Not used. 2026-12-25: `fi-apartment-sitemap.xml` lists 126 flats in Tampere, some already taken (3 of 6 sampled were `OutOfStock`). The page's schema.org data has address, rent, area and rooms, but only the district's coordinates. `robots.txt` allows it. No terms of use found. Ask before fetching. |
 | asuntojen.hintatiedot.fi (realised sale prices) | 2026-12-25: `/haku/` redirects to `/haku/vuokratiedot`. Yle has reported the sale price data was removed. Treat as unavailable until checked by hand. |
 | Maanmittauslaitos property transactions | Requires an agreement; not open. Covers real estate, not housing-company flats. |
 

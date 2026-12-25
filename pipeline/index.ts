@@ -7,9 +7,10 @@ import { green } from './green';
 import { writeProcessed } from './output';
 import { prices } from './prices';
 import { rail } from './rail';
+import { score } from './score';
 import { transit } from './transit';
 
-const datasets: readonly Dataset[] = [transit, rail, green, prices];
+const datasets: readonly Dataset[] = [transit, rail, green, prices, score];
 const manifest: Record<string, ManifestEntry> = {};
 
 for (const dataset of datasets) {

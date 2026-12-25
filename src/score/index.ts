@@ -1,0 +1,453 @@
+import { cellToLatLng, latLngToCell } from 'h3-js';
+import {
+  Marker,
+  type FilterSpecification,
+  type GeoJSONSource,
+  type Map as MapLibreMap,
+} from 'maplibre-gl';
+import { attributions, baseMap, coverage, score as config } from '../config';
+import { loadProcessed } from '../data';
+import type { LonLat } from '../geo';
+import type { LayerRegistry } from '../layers/registry';
+import { hatching } from '../map/hatching';
+import type { PriceData } from '../prices';
+import type { Readout } from '../readout';
+import type { RoutingProvider } from '../routing/types';
+import { strings } from '../strings';
+import { finnishDate, formatDate, nextWeekday, selectableDates } from '../time';
+import type { TransitMeta } from '../transit/types';
+import { bestPlaces } from './best';
+import { DestinationTimes } from './destinations';
+import { createScorePanel } from './panel';
+import { recentPrice, startingLimits, tableFor, typesFor } from './price';
+import {
+  defaultPrice,
+  defaultTransit,
+  loadSettings,
+  saveSettings,
+  type Destination,
+  type ScoreSettings,
+} from './settings';
+import type { ScoreCell } from './types';
+import {
+  describeParts,
+  describeResult,
+  scorePlaces,
+  scoreScale,
+  toShapes,
+  type Criterion,
+  type Place,
+  type ScoredPlace,
+} from './view';
+
+const SCORE = 'score';
+const INCOMPLETE = `${SCORE}-incomplete`;
+const SELECTED = `${SCORE}-selected`;
+/** Their colours would mix with the score's. */
+const HIDDEN_WHILE_OPEN = ['prices', 'coverage'];
+
+export const loadScoreCells = () => loadProcessed<ScoreCell[]>('score/cells.json');
+
+export interface AreaScore {
+  readonly isOpen: boolean;
+  /** Overlays that are hidden only until the panel closes. */
+  readonly suspended: ReadonlySet<string>;
+  /** Null outside residential areas, while loading, or with no criterion in use. */
+  scoreAt(position: LonLat): ScoredPlace | null;
+}
+
+interface Options {
+  readonly container: HTMLElement;
+  readonly toggle: HTMLButtonElement;
+  readonly readout: Readout;
+  readonly provider: RoutingProvider;
+  readonly feed: TransitMeta;
+  readonly prices: PriceData;
+  readonly cells: readonly ScoreCell[];
+  /** The panel opened or closed. */
+  readonly onToggle: () => void;
+}
+
+/** Scores residential hexagons by the user's own criteria. The map's style must have loaded. */
+export function addScore(
+  map: MapLibreMap,
+  registry: LayerRegistry,
+  { container, toggle, readout, provider, feed, prices, cells, onToggle }: Options,
+): AreaScore {
+  const today = finnishDate();
+  const arrivalDay = nextWeekday(selectableDates(feed, today), today);
+  const places = toPlaces(cells, prices);
+  const initialPrice = () => defaultPrice(startingLimits('sale', 'flat2', prices));
+
+  let settings: ScoreSettings = {
+    destinations: [],
+    price: initialPrice(),
+    ...loadSettings(localStorage),
+  };
+  let criteria: readonly Criterion[] = [];
+  let scored: ReadonlyMap<string, ScoredPlace> | null = null;
+  let selectedCell: string | null = null;
+  let isOpen = false;
+  let isAdding = false;
+  const suspended = new Set<string>();
+  const markers = new Map<string, Marker>();
+  const times = new DestinationTimes(provider, arrivalDay, () => {
+    if (isOpen) refresh();
+  });
+
+  const panel = createScorePanel(container, formatDate(arrivalDay), {
+    onClose: () => setOpen(false),
+    onReset() {
+      change({
+        destinations: settings.destinations.map((place) => ({
+          ...place,
+          transit: defaultTransit(),
+        })),
+        price: initialPrice(),
+      });
+      showSettings();
+    },
+    onAdding: setAdding,
+    onRemove(id) {
+      change({ ...settings, destinations: settings.destinations.filter((d) => d.id !== id) });
+      showSettings();
+    },
+    onDestination(id, next) {
+      changeDestination(id, next);
+      if (next.name !== undefined) showSettings();
+    },
+    onTransit(id, next) {
+      const destination = settings.destinations.find((candidate) => candidate.id === id);
+      if (destination) changeDestination(id, { transit: { ...destination.transit, ...next } });
+    },
+    onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
+    onPriceChoice(kind, type) {
+      // Limits for one kind of price make no sense for another.
+      const limits = startingLimits(kind, type, prices);
+      change({ ...settings, price: { ...settings.price, kind, type, ...limits } });
+      showSettings();
+    },
+    onRetry: (id) => times.retry(id),
+    onBest(cell) {
+      const place = scored?.get(cell)?.place;
+      if (!place) return;
+      select(cell);
+      map.flyTo({ center: place.position, zoom: Math.max(map.getZoom(), 13), padding: padding() });
+    },
+    onDeselect: () => select(null),
+  });
+
+  map.addImage(INCOMPLETE, hatching(config.incompleteColor));
+  registry.register({
+    id: SCORE,
+    label: strings.scoreTitle,
+    attribution: [attributions.corineHomes, attributions.statFin, provider.attribution].join(' | '),
+    beforeId: baseMap.waterLayerId,
+    initiallyVisible: false,
+    isListed: false,
+    sources: {
+      [SCORE]: { type: 'geojson', data: toShapes([], null) },
+    },
+    layers: [
+      {
+        id: SCORE,
+        type: 'fill',
+        source: SCORE,
+        filter: ['has', 'color'],
+        paint: {
+          'fill-color': ['get', 'color'],
+          'fill-opacity': config.opacity,
+          // Antialiasing would draw the edges between cells.
+          'fill-antialias': false,
+        },
+      },
+      {
+        id: INCOMPLETE,
+        type: 'fill',
+        source: SCORE,
+        filter: ['!', ['has', 'color']],
+        paint: { 'fill-pattern': INCOMPLETE },
+      },
+      {
+        id: `${SELECTED}-casing`,
+        type: 'line',
+        source: SCORE,
+        filter: isCell(null),
+        paint: { 'line-color': '#fff', 'line-width': 7 },
+      },
+      {
+        id: SELECTED,
+        type: 'line',
+        source: SCORE,
+        filter: isCell(null),
+        paint: { 'line-color': '#111', 'line-width': 3 },
+      },
+    ],
+  });
+
+  registry.onChange(() => {
+    // Whoever switches a hidden overlay back on decides about it from then on.
+    for (const id of suspended) if (registry.isVisible(id)) suspended.delete(id);
+  });
+
+  function change(next: ScoreSettings): void {
+    settings = next;
+    saveSettings(localStorage, settings);
+    if (isOpen) refresh();
+  }
+
+  function changeDestination(id: string, next: Partial<Destination>): void {
+    change({
+      ...settings,
+      destinations: settings.destinations.map((d) => (d.id === id ? { ...d, ...next } : d)),
+    });
+  }
+
+  function showSettings(): void {
+    panel.showSettings(settings, typesFor);
+    showStatuses();
+  }
+
+  function showStatuses(): void {
+    for (const { id } of settings.destinations) {
+      const status = times.status(id);
+      panel.showStatus(id, status === 'loading' || status === 'failed' ? status : 'other');
+    }
+  }
+
+  /** Recalculates everything that depends on the settings and travel times. */
+  function refresh(): void {
+    times.update(settings.destinations);
+    showMarkers();
+    showStatuses();
+    criteria = [
+      ...settings.destinations.map((destination) => transitCriterion(destination, times)),
+      priceCriterion(settings, prices),
+    ];
+    const waiting = settings.destinations.some(
+      ({ id, transit }) => transit.enabled && !times.times(id),
+    );
+    // Without travel times every place would wrongly look incomplete.
+    scored = waiting ? null : scorePlaces(places, criteria);
+    const all = [...(scored?.values() ?? [])];
+    const scale = scoreScale(all);
+    map.getSource<GeoJSONSource>(SCORE)?.setData(toShapes(all, scale));
+    const ranked = all.flatMap(({ place, result }) =>
+      result.status === 'scored' ? [{ ...place, score: result.score }] : [],
+    );
+    panel.showResults(
+      bestPlaces(ranked, config.bestCount, config.bestSpacingMetres).map((place) => ({
+        ...place,
+        name: place.areaName,
+      })),
+      scale,
+      waiting ? strings.scoreWaiting : scored ? null : strings.noCriteria,
+      settings.destinations.some(({ transit }) => transit.enabled) ? null : strings.onlyPrice,
+    );
+    showSelected();
+    readout.hide();
+  }
+
+  function showMarkers(): void {
+    for (const [id, marker] of markers) {
+      if (settings.destinations.some((destination) => destination.id === id)) continue;
+      marker.remove();
+      markers.delete(id);
+    }
+    for (const { id, name, position } of settings.destinations) {
+      let marker = markers.get(id);
+      if (!marker) {
+        const created = new Marker({ color: config.markerColor, draggable: true });
+        created.on('dragend', () =>
+          changeDestination(id, { position: created.getLngLat().wrap().toArray() }),
+        );
+        markers.set(id, created);
+        marker = created;
+      }
+      marker.setLngLat(position).addTo(map);
+      marker.getElement().title = name;
+    }
+  }
+
+  function select(cell: string | null): void {
+    selectedCell = cell;
+    for (const layer of [`${SELECTED}-casing`, SELECTED]) map.setFilter(layer, isCell(cell));
+    showSelected();
+  }
+
+  function showSelected(): void {
+    const found = selectedCell === null ? undefined : scored?.get(selectedCell);
+    panel.showSelected(
+      found
+        ? {
+            title: found.place.areaName,
+            result: describeResult(found.result),
+            lines: describeParts(found, criteria),
+          }
+        : null,
+    );
+  }
+
+  function setAdding(adding: boolean): void {
+    isAdding = adding;
+    // The next click sets a place, also on top of a line or stop.
+    registry.areClicksPaused = adding;
+    map.getCanvasContainer().classList.toggle('picking', adding);
+    panel.showAdding(adding);
+  }
+
+  function setOpen(open: boolean): void {
+    if (open === isOpen) return;
+    isOpen = open;
+    container.hidden = !open;
+    document.body.classList.toggle('score-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      for (const id of HIDDEN_WHILE_OPEN) {
+        if (!registry.isVisible(id)) continue;
+        registry.setVisible(id, false);
+        suspended.add(id);
+      }
+      refresh();
+    } else {
+      setAdding(false);
+      select(null);
+      for (const marker of markers.values()) marker.remove();
+      const hidden = [...suspended];
+      suspended.clear();
+      for (const id of hidden) registry.setVisible(id, true);
+      readout.hide();
+      toggle.focus();
+    }
+    registry.setVisible(SCORE, open);
+    onToggle();
+  }
+
+  const cellAt = ([lon, lat]: LonLat) => latLngToCell(lat, lon, coverage.h3Resolution);
+
+  map.on('click', (event) => {
+    if (!isOpen) return;
+    const { target } = event.originalEvent;
+    if (target instanceof Element && target.closest('.maplibregl-marker')) return;
+    const position = event.lngLat.wrap().toArray();
+    if (isAdding) {
+      const number = settings.destinations.length + 1;
+      const destination: Destination = {
+        id: crypto.randomUUID(),
+        name: strings.newDestination(number),
+        position,
+        time: config.initialArrivalTime,
+        transit: defaultTransit(),
+      };
+      // Other handlers of this same click must still see that clicks are paused.
+      setTimeout(() => setAdding(false));
+      change({ ...settings, destinations: [...settings.destinations, destination] });
+      showSettings();
+      return;
+    }
+    if (map.getContainer().querySelector('.maplibregl-popup')) return;
+    if (registry.isClickable(event.point)) return;
+    const cell = cellAt(position);
+    select(scored?.has(cell) ? cell : null);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && isAdding) setAdding(false);
+  });
+  toggle.addEventListener('click', () => setOpen(!isOpen));
+
+  const scoreAt = (position: LonLat) => scored?.get(cellAt(position)) ?? null;
+  readout.add(({ lngLat }) => {
+    if (!isOpen) return null;
+    const found = scoreAt(lngLat.wrap().toArray());
+    return (
+      found &&
+      [
+        `${found.place.areaName}: ${describeResult(found.result)}`,
+        ...describeParts(found, criteria),
+      ].join('\n')
+    );
+  });
+
+  showSettings();
+  toggle.hidden = false;
+  return {
+    get isOpen() {
+      return isOpen;
+    },
+    suspended,
+    scoreAt,
+  };
+}
+
+function isCell(cell: string | null): FilterSpecification {
+  return ['==', ['get', 'cell'], cell ?? ''];
+}
+
+function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
+  const names = new Map(
+    areas.features.map(({ properties: { postalCode, name, municipality } }) => [
+      postalCode,
+      strings.postalArea(postalCode, name, municipality),
+    ]),
+  );
+  return cells.map(({ cell, postalCode }) => {
+    const [lat, lon] = cellToLatLng(cell);
+    const areaName = names.get(postalCode) ?? postalCode;
+    return { cell, position: [lon, lat], postalCode, areaName };
+  });
+}
+
+function transitCriterion(
+  { id, name, transit }: Destination,
+  destinationTimes: DestinationTimes,
+): Criterion {
+  const times = destinationTimes.times(id);
+  return {
+    id,
+    label: strings.transitTo(name),
+    settings: transit,
+    // Beyond the longest trip the routing engine is asked for, the time is only known to be long.
+    // Whole minutes, as shown, so that anyone can work out the points.
+    valueAt: ({ cell }) => {
+      if (!times) return null;
+      const time = times.get(cell);
+      return time ? Math.ceil(time.seconds / 60) : Infinity;
+    },
+    describe(value) {
+      if (value === null) return strings.noTravelTime;
+      if (value === Infinity) return strings.overMinutes(coverage.maxTravelTimeSec / 60);
+      return strings.minutes(value);
+    },
+  };
+}
+
+function priceCriterion({ price }: ScoreSettings, data: PriceData): Criterion {
+  const table = tableFor(price.kind, data);
+  const known = new Map<string, ReturnType<typeof recentPrice>>();
+  const priceIn = (postalCode: string) => {
+    let found = known.get(postalCode);
+    if (found === undefined) {
+      found = recentPrice(table, postalCode, price.type);
+      known.set(postalCode, found);
+    }
+    return found;
+  };
+  return {
+    id: 'price',
+    label: `${strings.scorePriceKinds[price.kind]}, ${strings.dwellingTypes[price.type].toLowerCase()}`,
+    settings: price,
+    valueAt: ({ postalCode }) => priceIn(postalCode)?.price ?? null,
+    describe(value, { postalCode }) {
+      const found = priceIn(postalCode);
+      if (value === null || !found) return strings.noRecentPrice;
+      const text = price.kind === 'sale' ? strings.salePriceValue(value) : strings.rentValue(value);
+      return `${text} (${strings.period(found.period)})`;
+    },
+  };
+}
+
+/** Keeps a flown-to place out from under the panels. */
+function padding() {
+  const isWide = window.innerWidth >= 900;
+  return { top: 0, bottom: 0, left: isWide ? 260 : 0, right: isWide ? 380 : 0 };
+}

@@ -74,6 +74,7 @@ export const services = {
   railGtfsUrl: 'https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger.zip',
   tampereGeoserverUrl: 'https://geodata.tampere.fi/geoserver',
   sykeLandCoverWmsUrl: 'https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms',
+  sykeLandCoverWcsUrl: 'https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wcs',
   statFinApiUrl: 'https://pxdata.stat.fi/PxWeb/api/v1/en',
   statFinClassificationUrl:
     'https://api.stat.fi/classificationservice/open/api/classifications/v2/classifications',
@@ -89,6 +90,8 @@ export const attributions = {
     'Parks: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat">City of Tampere</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified)',
   corine:
     'Land cover: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured)',
+  corineHomes:
+    'Residential areas: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   statFin:
     'Housing prices and postal areas: <a href="https://stat.fi/en/statistics/ashi">Statistics Finland</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   tampereLandCover: 'Green cover: City of Tampere, land cover 2025',
@@ -176,6 +179,31 @@ export const prices = {
   rentBreakStep: 0.5,
   /** Square metres accepted for calculating totals. */
   maxSizeM2: 1000,
+} as const;
+
+/** The area score (spec section 6.7). Starting values can be changed in the app. */
+export const score = {
+  /** Hexagons with less of their surface under homes are left out. */
+  minResidentialShare: 0.05,
+  maxDestinations: 4,
+  weights: { min: 1, max: 5 },
+  /** Minutes. */
+  transit: { ideal: 15, unacceptable: 45, weight: 3 },
+  initialArrivalTime: '08:00',
+  /** Price limits start at these shares of the postal areas, cheapest first. */
+  price: { idealQuantile: 0.1, unacceptableQuantile: 0.9, weight: 3 },
+  /** Counting the newest year of the table as the first. */
+  maxPriceAgeYears: 3,
+  bestCount: 10,
+  bestSpacingMetres: 1000,
+  /** Darkest for the best. Apart from the colours of prices and travel times. */
+  colors: ['#fbe3f0', '#f3b0d6', '#df73b4', '#b83a90', '#80196f', '#43083f'],
+  /** Parts of the places below each colour's limit: the best few stand out. */
+  colorShares: [0.4, 0.65, 0.8, 0.9, 0.97],
+  ruledOutColor: '#9a9a9a',
+  incompleteColor: '#8a8a94',
+  markerColor: '#80196f',
+  opacity: 0.85,
 } as const;
 
 export const parks = { color: '#2e8b57' } as const;

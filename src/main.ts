@@ -14,6 +14,7 @@ import { addOriginPicking, Origin, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
 import { MotisProvider } from './routing/MotisProvider';
+import { addScore, loadScoreCells, type AreaScore } from './score';
 import { strings } from './strings';
 import { addTransit } from './transit';
 import { loadTransitData } from './transit/data';
@@ -38,6 +39,10 @@ window.addEventListener('hashchange', () => location.reload());
 const registry = new LayerRegistry(fromUrl.visibleLayers);
 renderLayerPanel(element('layer-panel'), registry);
 
+const scoreToggle = element('score-toggle').querySelector('button');
+if (!scoreToggle) throw new Error('Missing score button');
+scoreToggle.textContent = strings.findPlaces;
+
 const origin = new Origin();
 renderOriginPanel(element('origin-panel'), origin);
 
@@ -59,6 +64,12 @@ const priceData = loadPriceData().catch((error: unknown) => {
   return null;
 });
 
+const scoreCells = loadScoreCells().catch((error: unknown) => {
+  console.error(error);
+  showStatus(strings.scoreFailed);
+  return null;
+});
+
 const map = createMap(element('map'), fromUrl.view);
 let styleLoaded = false;
 map.on('error', ({ error }) => {
@@ -70,22 +81,41 @@ await map.once('style.load');
 styleLoaded = true;
 raiseWater(map);
 registry.attach(map);
-addOriginPicking(map, registry, origin);
+let score: AreaScore | null = null;
+// With the score open, clicks show the points of a place instead.
+addOriginPicking(map, registry, origin, () => score?.isOpen ?? false);
 if (fromUrl.origin) origin.set(fromUrl.origin);
 
 // Overlays are drawn in this order, so areas come before lines and stops.
-const [transit, parks, prices] = await Promise.all([transitData, parkData, priceData]);
+const [transit, parks, prices, cells] = await Promise.all([
+  transitData,
+  parkData,
+  priceData,
+  scoreCells,
+]);
 const readout = new Readout(map);
+const provider = new MotisProvider({
+  baseUrl: routingBaseUrl,
+  attribution: attributions.transitous,
+});
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
 if (prices) addPrices(map, registry, readout, origin, prices);
+if (transit && prices && cells) {
+  score = addScore(map, registry, {
+    container: element('score-panel'),
+    toggle: scoreToggle,
+    readout,
+    provider,
+    feed: transit.meta,
+    prices,
+    cells,
+    onToggle: () => renderLayerPanel(element('layer-panel'), registry),
+  });
+}
 if (parks) registry.register(parksOverlay(map, parks));
 renderLayerPanel(element('layer-panel'), registry);
 if (transit) {
-  const provider = new MotisProvider({
-    baseUrl: routingBaseUrl,
-    attribution: attributions.transitous,
-  });
   const coverage = addCoverage(map, registry, {
     panelContainer: element('coverage-panel'),
     origin,
@@ -107,7 +137,11 @@ if (transit) {
         view: { center: map.getCenter().toArray(), zoom: map.getZoom() },
         origin: origin.position,
         settings: coverage.settings,
-        visibleLayers: registry.states.filter((s) => s.visible).map((s) => s.overlay.id),
+        // The score's panel starts closed, so save what closing it would bring back.
+        visibleLayers: registry.states
+          .filter(({ overlay }) => overlay.isListed ?? true)
+          .filter(({ overlay, visible }) => visible || score?.suspended.has(overlay.id))
+          .map(({ overlay }) => overlay.id),
       });
       // Unlike setting location.hash, this adds no history entry and no event.
       history.replaceState(null, '', state);

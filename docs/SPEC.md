@@ -1,6 +1,8 @@
 # Specification
 
-Status: draft 1, 25 December 2026. Phases 0 to 3 are implemented, except for the optional FR-4.4.
+Status: draft 1, 25 December 2026. Phases 0 to 4 are implemented, except for the optional FR-4.4.
+Of the area score (FR-7, section 6.7), the panel, the public transport and price criteria and
+the best places are built; nature, shops and car travel are not.
 
 ## 1. Purpose
 
@@ -19,6 +21,8 @@ the same map.
   selectable travel time and departure date and time.
 - Green space overlay.
 - Area-level sale price and rent overlay.
+- Area score (Phase 7): one figure per place that weighs travel times by public
+  transport and car, closeness to nature and shops, and price.
 
 **Later (Phase 6), designed for now**
 
@@ -27,7 +31,8 @@ the same map.
 
 **Out of scope**
 
-- Car and bicycle travel times.
+- Bicycle travel times. Car travel times are used only in the area score (FR-7.3).
+- Live or historical traffic.
 - Automated scraping of listing sites.
 - Multi-user features, accounts, public hosting.
 - Mobile-first layout. The tool must be usable on a phone browser but is designed
@@ -114,11 +119,29 @@ Priority: **M** must, **S** should, **C** could.
 | FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. |
 | FR-6.6 | C | Further sources (alert emails, a licensed feed) plug in without changes outside the listings module. |
 
+### 4.7 Area score (FR-7, Phase 7)
+
+| ID | Pri | Requirement |
+|---|---|---|
+| FR-7.1 | M | Colour every residential hexagon by a score from 0 to 100 that combines the criteria in use. |
+| FR-7.2 | M | Up to four destinations, set on the map and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
+| FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
+| FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type. |
+| FR-7.5 | S | Closeness criteria: nearest green area, nearest lake, nearest grocery shop. |
+| FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, a switch to ignore it, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
+| FR-7.7 | M | Changing weights, values or switches updates the map without a new routing request. |
+| FR-7.8 | M | Hovering shows the score and, for each criterion, its real value and points. |
+| FR-7.9 | M | Places that lack a value for a criterion in use are drawn as "incomplete", say what is missing, and are not ranked. |
+| FR-7.10 | S | A list of the ten best places, spread out rather than adjacent; selecting one moves the map there. |
+| FR-7.11 | S | Settings and destinations survive a reload. They stay in the browser and out of the page address. |
+| FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
+
 ## 5. Non-functional requirements
 
 - **Local-first.** Runs with `npm run dev`. No account, no server to deploy.
 - **Responsiveness.** Slider changes re-shade within 100 ms. A new origin or
   departure shows coverage within 3 s on a normal connection.
+- **Fast scoring.** Changing a weight or value updates the score within 200 ms.
 - **Reproducible data.** One command rebuilds `data/processed/` from public sources.
 - **Polite client.** Routing requests are debounced, cached per origin and
   departure, and cancelled when superseded.
@@ -324,7 +347,7 @@ The layer panel is generated from the registry. Adding an overlay, including
 listings later, means adding one module.
 
 Overlays are drawn in registration order: region-wide land cover, green cover,
-housing prices, parks, reachable area, lines, stops. A click goes to the topmost clickable overlay only. Area overlays are drawn
+housing prices, area score, parks, reachable area, lines, stops. A click goes to the topmost clickable overlay only. Area overlays are drawn
 below the base map's water, roads and labels.
 
 The green cover is requested only from map zoom 12, because the city's server needs
@@ -370,6 +393,133 @@ the dwelling size and layer opacity are not kept. See `src/urlState.ts`.
 `data/processed/` is Vite's public directory: its files are served at the site
 root and copied into production builds.
 
+### 6.7 Area score
+
+Status: step A of Phase 7 is built (25 December 2026). Green, lake, grocery and car
+below are plans.
+
+**Why a weighted score and not a ratio.** A ratio such as euros per minute saved
+lets one extreme value win: a very cheap place far away beats every balanced one.
+It also cannot take in more than two criteria. A weighted average with limits can,
+and shows why a place did well.
+
+**Where it is computed.** On the coverage grid (H3 resolution 9, hexagons with edges
+of about 200 m), in the browser. Only hexagons with homes take part, so that forests
+and lakes do not win. A hexagon counts as residential when at least 5 % of it is
+Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of about
+83,600 hexagons in the study area.
+
+**Values per hexagon**
+
+| Criterion | Value | Source | Missing when |
+|---|---|---|---|
+| Public transport to a destination | Minutes, arriving by the set time on a weekday | `computeTravelTimes` with `arriveBy`, one routing request per destination | Never: over 60 minutes gives no points |
+| Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
+| Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, open nature; not fields, golf courses or holiday homes | Never |
+| Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
+| Grocery | Metres to the nearest grocery shop | OpenStreetMap, `shop=supermarket` or `convenience` | Never |
+| Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area | No price in the last three years of the table, 2023 to 2025 now |
+
+Distances are straight lines times the walking detour factor (6.3).
+
+For rents the archived postal-code table is used, not the current one: the current
+table has one figure for each of three large parts of Tampere and none elsewhere, so
+it could hardly tell places apart. The price's period is always shown.
+
+**From value to points.** Lower is better for every criterion:
+
+```
+points = 100 × clamp((unacceptable − value) / (unacceptable − ideal), 0, 1)
+score  = Σ(weight × points) / Σ(weight)      over the criteria switched on
+```
+
+Travel times count in whole minutes, rounded up, as they are shown. A place beyond "unacceptable" gets 0 points, or is ruled out when the criterion's
+switch is on. Example, with weights 3, 2 and 2:
+
+| Criterion | Value | Ideal | Unacceptable | Points | Weight |
+|---|---|---|---|---|---|
+| Bus to work | 24 min | 15 | 45 | 70 | 3 |
+| Lake | 600 m | 300 | 1,500 | 75 | 2 |
+| Price | 3,400 €/m² | 2,000 | 4,000 | 30 | 2 |
+
+The score is (210 + 150 + 60) / 7 = 60.
+
+**Starting values** (all adjustable)
+
+| Criterion | Ideal | Unacceptable | Weight |
+|---|---|---|---|
+| Public transport | 15 min | 45 min | 3 |
+| Car | 10 min | 30 min | 3 |
+| Green | 200 m | 1,000 m | 2 |
+| Lake | 300 m | 2,000 m | 1 |
+| Grocery | 400 m | 1,500 m | 2 |
+| Price | 10th percentile of areas | 90th percentile | 3 |
+
+Traffic allowance: 20 % extra; parking: 3 minutes. Both are guesses to be adjusted by
+the user, not measurements. All "rule out" switches start off.
+
+**Car times.** `RoutingProvider` gets an optional method:
+
+```ts
+interface CarQuery {
+  destination: LonLat;
+  origins: readonly LonLat[]; // hexagon centres
+  maxMinutes: number;
+}
+
+/** Seconds per origin, in order; null when no route was found. */
+carTimes?(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+```
+
+The hosted service answers car queries, but MOTIS accepts 128 places per request by
+default. Thousands of hexagons per destination would take dozens of requests or more,
+which goes against the rule on bulk use. Car times are therefore offered only when
+`VITE_ROUTING_BASE_URL` points to a server of one's own, with `onetomany_max_many`
+raised. Otherwise the car option is shown as unavailable, with the reason. Car times
+do not depend on the time of day.
+
+**Its own panel.** The existing panel on the left gains only one button, "Find places".
+It opens a second panel on the right, about 360 px wide, that scrolls by itself. It is
+not a dialog over the map: the map between the panels stays visible and usable, because
+the point of moving a slider is to see the map change. In windows narrower than 900 px
+the panel covers the left one instead. From top to bottom it holds:
+
+1. **Destinations**: name, public transport and car switches, arrival time, remove;
+   "Add destination", after which the next click on the map sets the place.
+2. **Criteria**: one row each, with a switch and a weight slider. Opening a row shows
+   its ideal and unacceptable values and "rule out beyond this". A closed row sums them
+   up, for example "15 to 45 min". The price row also has sale or rent, and dwelling type;
+   changing either sets that choice's own starting limits.
+3. **Best places**: the ten best with their scores.
+4. **Legend**, and "Reset to starting values", which keeps the destinations.
+
+An unacceptable value must be higher than the ideal one; otherwise the field is marked
+and the last valid values stay in use.
+
+Opening the panel shows the score and hides housing prices and the reachable area,
+whose colours would mix with it; closing it brings back what was visible before. While
+it is open, a click on the map keeps that hexagon's points in view in the panel, and
+does not move the chosen place. Clicks on lines, stops and parks work as usual.
+
+**On the map.** One overlay, drawn just above housing prices (6.6).
+It is switched by its panel and is not in the layer list. Colours go by rank, not by
+fixed scores: the darkest marks the best 3 % of the ranked places, the next ones the best
+10, 20, 35 and 60 %. With equal classes, one colour covered most of the city. While travel
+times load, or if they fail, no scores are drawn. Ruled-out places are grey and incomplete
+ones hatched. The palette must differ from those of prices and travel times.
+
+**Best places.** Take the highest score, skip everything within 1 km of it, and
+repeat until there are ten. Each is named by its postal area.
+
+**Code.** `src/score/` holds the overlay. A criterion is a module that turns a hexagon
+into a value or null, so new ones can be added alone; scoring itself is a pure
+function with tests. `scoreAt(position)` is exposed for listings, which can later put
+their own price in place of the area's.
+
+**Storage and privacy.** Destinations may be a home or workplace, so they are kept in
+the browser's local storage and not in the bookmarkable address (FR-1.4). Their
+positions are sent to the routing service, as the chosen place already is.
+
 ## 7. Processed data files
 
 | File | Content |
@@ -383,6 +533,7 @@ root and copied into production builds.
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
+| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`. Planned: `greenM`, `lakeM`, `groceryM` |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 
 ## 8. Decisions
@@ -399,6 +550,9 @@ root and copied into production builds.
 | D8 | Generated data is not committed | The pipeline can rebuild it; the land-cover layer's licence is unconfirmed |
 | D9 | Corine Land Cover 2024 for region-wide green space | One method and year for every municipality, open licence, and raw data for a green share per cell; compared with OpenStreetMap in `DATA_SOURCES.md` |
 | D10 | MIT licence for the code and documentation | Short and permissive; with the public repository it meets the open-source condition of Transitous |
+| D11 | Weighted score with limits, not a ratio | Handles any number of criteria, no single extreme wins, and each place's points explain its rank (6.7) |
+| D12 | Homes, green areas and lakes for the score come from Corine 2024 | One source already in use covers all three for every municipality, with separate classes for each |
+| D13 | Car times only from a self-hosted engine | A default limit of 128 places per request makes a whole region a bulk job on the hosted service |
 
 ## 9. Known limitations and risks
 
@@ -427,6 +581,16 @@ root and copied into production builds.
 - **Sale prices are annual and suppressed for small counts.** They cover old dwellings
   in housing companies only, not detached houses.
 - **City green data ends at the Tampere border.**
+- **The score finds areas, not homes.** Prices are the same across a postal area, so
+  within one only travel times and distances tell hexagons apart. Prices per m² also
+  say nothing of condition, age or housing company charges.
+- **Prices are missing in many areas.** Of 133 postal areas, 38 (one-room flats) to
+  58 (terraced houses) have a sale price from 2023 or later, and 16 (three-room flats)
+  to 42 (one-room flats) an archived rent. With price in use, the rest are "incomplete".
+- **Car times ignore congestion.** The allowance is the same everywhere, while real
+  queues are not.
+- **Distances are not access.** A nearby lake may have a private shore, and a straight
+  line may cross water or a motorway.
 - **Listing data has no open source.** Phase 6 depends on manual entry unless a
   site grants access.
 
@@ -439,3 +603,7 @@ root and copied into production builds.
 4. Resolved: local trains M and R are drawn, with their stations from Nokia to
    Toijala, from the Digitraffic rail feed (decided 25 Dec 2026).
 5. Geocoding service for Phase 6.
+6. Phase 7: are the starting values and weights in 6.7 right for the user?
+7. Phase 7: which shops matter besides grocery shops, if any?
+8. Phase 7: source of shops, a single small Overpass query or the Finland extract that
+   self-hosted routing needs anyway (settled in P7-6).

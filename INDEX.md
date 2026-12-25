@@ -27,13 +27,15 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/config.ts` | Study area, default view, walking and coverage parameters, service URLs |
 | `src/env.ts` | Settings that `.env.local` can override |
 | `src/strings.ts` | All user-facing text |
-| `src/geo.ts` | Shared coordinate type |
-| `src/map/` | Base map creation |
+| `src/geo.ts` | Shared coordinate type and distance |
+| `src/map/` | Base map creation, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
 | `src/coverage/` | Reachable area: grid computation, request handling, bands, controls |
 | `src/green/` | Region-wide land cover, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
-| `src/readout.ts` | Box next to the pointer, shared by travel times and prices |
+| `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places, panel, overlay |
+| `src/quantiles.ts` | Colour classes from the spread of values, for prices and scores |
+| `src/readout.ts` | Box next to the pointer, shared by travel times, prices and scores |
 | `src/data.ts` | Loading of pipeline output |
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
@@ -51,6 +53,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/green/` | Parks: joining, naming and simplification |
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
 | `pipeline/rail/` | Local train lines and stations from the national rail feed |
+| `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, and its reader |
 | `pipeline/transit/` | Nysse timetable feed: inspection and conversion to GeoJSON |
 | `tests/` | Unit tests |
 

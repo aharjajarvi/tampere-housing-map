@@ -1,7 +1,7 @@
 # Plan
 
-Status: draft 1, 25 December 2026. Phases 0 to 3 are done, except for
-the optional P3-5.
+Status: draft 1, 25 December 2026. Phases 0 to 4 are done, except for
+the optional P3-5. Of Phase 7, step A is done.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -16,8 +16,10 @@ done and keep this file current.
 | 4 | Price overlay | 0 |
 | 5 | Self-hosted routing, better walking, departure windows | 2 |
 | 6 | Listings | 2, 4 |
+| 7 | Area score: the best places by travel time, nature, shops and price | 2, 4; car times also need P5-1 |
 
-Phases 3 and 4 are independent of 1 and 2 and of each other.
+Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
+Phase 6, and can come before it.
 
 ## Phase 0: Skeleton
 
@@ -144,6 +146,43 @@ Outcome: housing ads appear on the map with travel time, green and price context
 
 Acceptance: a listing added by hand appears at the right address with a travel time that matches the coverage layer.
 
+## Phase 7: Area score
+
+Status: step A built 2026-12-25. Design in spec section 6.7.
+
+Outcome: the map shows which residential areas best fit the user's own weighting of
+travel time, nature, shops and price, and why.
+
+Step A, from data the app already has plus the land cover:
+
+- [x] P7-1 Pipeline `score`: fetch Corine 2024 class codes for the study area; build `score/cells.json` with the residential hexagons and their postal codes. Check on the map that known residential areas are included and tune the 5 % share. 8,582 hexagons in 125 of the 133 postal areas; 5 % kept.
+- [x] P7-2 Scoring as a pure function, with unit tests: points, weights, ruling out, missing values (FR-7.6, FR-7.9).
+- [x] P7-3 The score panel on the right, opened with "Find places", and what it hides and brings back (FR-7.12). In it, destinations: set on the map, named, with arrival time; public transport times for each; kept in local storage (FR-7.2, FR-7.11).
+- [x] P7-4 Score overlay with price and public transport criteria, adjustable in the panel; legend, reset, and the points of a hovered or clicked hexagon (FR-7.1, FR-7.4, FR-7.7, FR-7.8). **First usable version.**
+- [x] P7-5 List of the ten best places (FR-7.10).
+
+Step B, nature and shops:
+
+- [ ] P7-6 Add distances to green areas, lakes and grocery shops to `score/cells.json`, after choosing the source of shops; add the three criteria (FR-7.5). The land-cover data also allows the green share of P3-5.
+
+Step C, car:
+
+- [ ] P7-7 On the local server from P5-1, raise `onetomany_max_many` and measure how long car times for all residential hexagons take. Report to the user before building on it.
+- [ ] P7-8 `carTimes` in `MotisProvider`; car criterion with traffic and parking allowance; "unavailable" state on the hosted service (FR-7.3).
+
+Acceptance:
+
+- For three places, points worked out by hand from the shown values equal the score on the map.
+- For those places, public transport times differ from Nysse's journey planner, and car times without allowance from a public route planner, by at most 5 minutes.
+- With the score panel closed, the page differs from today only by one button; closing the panel restores the layers that were visible.
+- Moving a weight sends no routing request and updates the map within 200 ms.
+- A place without a price is shown as incomplete, not as cheap or poor.
+
+Checked for step A on 2026-12-25: points of three places worked out by hand from the
+shown values (Tesoma 78, Kaukajärvi 71, Lempäälä 66) equal the app's; recalculating takes
+about 30 ms and sends no request; closing the panel brings the layers back. Travel times
+to a destination were not yet compared with Nysse's journey planner.
+
 ## Decisions needed from the user
 
 | When | Decision |
@@ -153,3 +192,4 @@ Acceptance: a listing added by hand appears at the right address with a travel t
 | Any time | Decided 2026-12-25: local trains M and R are drawn, with their stations, from the Digitraffic rail feed. Long-distance trains are not |
 | Phase 4 | Decided 2026-12-25: archived postal-code rents are shown, marked with their last quarter |
 | Phase 6 | Which listing sources to pursue beyond manual entry |
+| Phase 7 | Whether areas without a price should be scored on the other criteria instead of being left out |

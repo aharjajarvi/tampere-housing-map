@@ -27,6 +27,8 @@ export interface Overlay {
   readonly beforeId?: string;
   /** Defaults to true. */
   readonly initiallyVisible?: boolean;
+  /** Whether the layer panel offers it. Defaults to true. */
+  readonly isListed?: boolean;
   /** From 0 to 1. Defaults to 1. */
   readonly initialOpacity?: number;
   /** Shown while the overlay is visible. May include controls, as for prices. */

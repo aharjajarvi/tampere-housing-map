@@ -1,0 +1,117 @@
+import { score } from '../config';
+import type { LonLat } from '../geo';
+import { dwellingTypes, type DwellingType } from '../prices/types';
+import type { CriterionSettings } from './scoring';
+
+/** A place to reach regularly, such as a workplace. */
+export interface Destination {
+  readonly id: string;
+  readonly name: string;
+  readonly position: LonLat;
+  /** Arrival, as Finnish clock time. */
+  readonly time: string;
+  /** Limits are in minutes. */
+  readonly transit: CriterionSettings;
+}
+
+export type PriceKind = 'sale' | 'rent';
+
+/** Limits are in euros per square metre. */
+export interface PriceSettings extends CriterionSettings {
+  readonly kind: PriceKind;
+  readonly type: DwellingType;
+}
+
+export interface ScoreSettings {
+  readonly destinations: readonly Destination[];
+  readonly price: PriceSettings;
+}
+
+export type PriceLimits = Pick<CriterionSettings, 'ideal' | 'unacceptable'>;
+
+const KEY = 'score-settings';
+
+export function defaultTransit(): CriterionSettings {
+  return { enabled: true, ruleOut: false, ...score.transit };
+}
+
+export function defaultPrice(limits: PriceLimits): PriceSettings {
+  const { weight } = score.price;
+  return { enabled: true, ruleOut: false, weight, kind: 'sale', type: 'flat2', ...limits };
+}
+
+/** Kept in this browser only, since destinations can reveal a home or workplace. */
+export function saveSettings(storage: Pick<Storage, 'setItem'>, settings: ScoreSettings): void {
+  try {
+    storage.setItem(KEY, JSON.stringify(settings));
+  } catch (error) {
+    // Storage can be full or blocked; the score still works for this visit.
+    console.warn('Score settings were not saved', error);
+  }
+}
+
+/** Saved settings, without anything that is damaged or no longer allowed. */
+export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSettings> {
+  let saved: unknown;
+  try {
+    saved = JSON.parse(storage.getItem(KEY) ?? 'null');
+  } catch {
+    return {};
+  }
+  if (!isRecord(saved)) return {};
+  const destinations = Array.isArray(saved.destinations)
+    ? saved.destinations.filter(isDestination).slice(0, score.maxDestinations)
+    : [];
+  return { destinations, ...(isPrice(saved.price) ? { price: saved.price } : {}) };
+}
+
+/** Whether limits can be used: both are given, and the ideal is the lower one. */
+export function areValidLimits({ ideal, unacceptable }: PriceLimits): boolean {
+  return (
+    Number.isFinite(ideal) && Number.isFinite(unacceptable) && 0 <= ideal && ideal < unacceptable
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isCriterion(value: unknown): value is CriterionSettings {
+  if (!isRecord(value)) return false;
+  const { enabled, ruleOut, weight, ideal, unacceptable } = value;
+  return (
+    typeof enabled === 'boolean' &&
+    typeof ruleOut === 'boolean' &&
+    typeof weight === 'number' &&
+    weight >= score.weights.min &&
+    weight <= score.weights.max &&
+    typeof ideal === 'number' &&
+    typeof unacceptable === 'number' &&
+    areValidLimits({ ideal, unacceptable })
+  );
+}
+
+function isDestination(value: unknown): value is Destination {
+  if (!isRecord(value)) return false;
+  const { id, name, position, time, transit } = value;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    Array.isArray(position) &&
+    position.length === 2 &&
+    position.every((part) => Number.isFinite(part)) &&
+    typeof time === 'string' &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+    isCriterion(transit) &&
+    transit.unacceptable <= 60
+  );
+}
+
+function isPrice(value: unknown): value is PriceSettings {
+  if (!isRecord(value) || !isCriterion(value)) return false;
+  const { kind, type } = value as Partial<PriceSettings>;
+  return (
+    (kind === 'sale' || (kind === 'rent' && type !== 'terraced')) &&
+    dwellingTypes.some((known) => known === type)
+  );
+}

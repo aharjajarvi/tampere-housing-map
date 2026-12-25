@@ -25,6 +25,8 @@ export class LayerRegistry {
   readonly #listeners: (() => void)[] = [];
   readonly #initiallyVisible: ReadonlySet<string> | null;
   #map: OverlayMap | null = null;
+  /** While true, clicks do not reach overlays, for example when picking a place. */
+  areClicksPaused = false;
 
   /** With `initiallyVisible`, exactly those overlays start switched on. */
   constructor(initiallyVisible: readonly string[] | null = null) {
@@ -108,6 +110,7 @@ export class LayerRegistry {
     if (!onClick) return;
     const layerIds = layers.map((layer) => layer.id);
     map.on('click', layerIds, (event) => {
+      if (this.areClicksPaused) return;
       if (!this.#isClickable(event.point, this.#overlaysAbove(id))) onClick(event);
     });
     // Overlays can overlap, so the pointer resets only after leaving them all.

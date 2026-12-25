@@ -116,6 +116,21 @@ Response: `{ one, all: [{ place, duration, k }] }`.
   Keskustori, Tesoma 21, Lempäälä 48, Viiala 55 and Toijala 60 (Monday
   2026-12-28 at 08:00).
 
+### MOTIS `one-to-many` (car times, planned for Phase 7)
+
+`https://api.transitous.org/api/v1/one-to-many`, read from the same documentation on
+2026-12-25 and tried with one request. Street routing between one place and many, with
+`mode` `WALK`, `BIKE` or `CAR`. Required: `one`, `many`, `mode`, `max` (seconds),
+`maxMatchingDistance` (metres), `arriveBy` (`true` is many to one). Coordinates are
+`latitude;longitude`. `POST` takes the same as JSON (not tried).
+
+- Result: 200 with `Access-Control-Allow-Origin: *`. By car to Keskustori: 13 minutes
+  from Hervanta, 17 from Nokia, 21 from Lempäälä. Durations are in seconds, and there
+  is no time of day, so no traffic. Not compared with another route planner.
+- The number of places is limited by the server setting `onetomany_max_many`, 128 by
+  default ([setup.md](https://github.com/motis-project/motis/blob/master/docs/setup.md)).
+  The hosted server's own value was not tested. Do not use it for whole-region grids.
+
 ### Nysse journey planner (for checking by hand)
 
 `https://reittiopas.tampere.fi/reitti/NAME::LAT,LON/NAME::LAT,LON?time=UNIX_SECONDS`
@@ -136,8 +151,9 @@ opens a search between two positions (encode `::` and `,`). Used in a browser on
 | Tampere land cover, green surface 2025 | Layer `maanpeite:maanpeite_2025_viherpinta` (WFS and WMS under `/geoserver/maanpeite/`) | No | 2026-12-25 | WFS: 3,686,966 polygons with `maanpeiteluokka_selite` (for example "Puusto yli 20m") and `maanpeiteluokka_koodi`. WMS GetMap in EPSG:3857 returns PNG with `Access-Control-Allow-Origin: *`. Use WMS; too large for vector loading. Time per 256-pixel tile: 0.4 s at tile zoom 15, 1 to 5 s at 13, 33 s at 11; a 512-pixel tile at 10 took 45 s. No cached tile service offers it, and responses carry no cache headers. Six classes: low vegetation, and trees by height (2–4, 4–10, 10–15, 15–20, over 20 m). |
 | Tampere parks and green areas | Layer `locus:Asemakaavoitettu_vihera_RpaParkPart_Polygon_gsview` (WFS under `/geoserver/locus/`) | No | 2026-12-25 | 14,545 polygons with park name, type, use class, maintenance class, area. `srsName=EPSG:4326` works. Whole layer as GeoJSON: 20 MB in 3 s, without `ETag` or `Last-Modified`. Parts belong to 1,640 parks, identified by `viheralueen_nimi_ja_tunnus` (municipality code 837, name in capitals, plan code in varying styles). Footpaths are left out of the polygons. Covers zoned areas only, 28 km² in all. |
 | Other Tampere layers seen | `maankaytto:PIRVIR_ALUE` (regional recreation areas), `locus:locus_t_RpaVegetation_gsview` (street and park trees), `metsavaratieto:metsikko_ja_puustotiedot` (forest stands), `julkinen:kkp_hakemusrajaus_20250324` (national urban park) | No | 2026-12-25 (listed only) | Present in capabilities; not sampled. |
+| OpenStreetMap extract for Finland (Geofabrik) | `https://download.geofabrik.de/europe/finland/finland-latest.osm.pbf` | No | 2026-12-25 (headers only) | 200 after a redirect to a dated file; 782 MB, updated daily, with `ETag`. No smaller regional extract is listed. Proposed for Phases 5 and 7; not downloaded. |
 | OpenStreetMap via Overpass | `https://overpass-api.de/api/interpreter` | No | 2026-12-25 | 406 for two test queries. Cause not investigated. Alternative: a Finland extract file. |
-| Syke Corine Land Cover 2024, 20 m raster | WMS `https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms`, layer `LC.LandCoverRaster.2024`; WCS under `/inspire_lc/wcs`, coverage `inspire_lc__LC.LandCoverRaster.2024` | No | 2026-12-25 | WMS: EPSG:3857 PNG with `Access-Control-Allow-Origin: *`, 0.1 to 0.3 s per tile at zoom 9 to 14. Pixels hold four-digit class codes, each class drawn in a fixed colour; a custom style (`sld_body`) was ignored, so the app recolours the tiles itself. Sports areas, golf courses and holiday homes share one colour. WCS: `GetCoverage` with `subset=E(...)` and `subset=N(...)` in EPSG:3067 metres returned a 10 × 10 km GeoTIFF of class codes (16-bit, 2 MB) in 0.3 s. |
+| Syke Corine Land Cover 2024, 20 m raster | WMS `https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms`, layer `LC.LandCoverRaster.2024`; WCS under `/inspire_lc/wcs`, coverage `inspire_lc__LC.LandCoverRaster.2024` | No | 2026-12-25 | WMS: EPSG:3857 PNG with `Access-Control-Allow-Origin: *`, 0.1 to 0.3 s per tile at zoom 9 to 14. Pixels hold four-digit class codes, each class drawn in a fixed colour; a custom style (`sld_body`) was ignored, so the app recolours the tiles itself. The legend (`GetLegendGraphic` as JSON) lists the codes: 1111 blocks of flats, 1121 small houses, 1411 parks, 3111 to 3133 forest, 5111 rivers, 5121 lakes. For the area score, the pipeline fetches the WCS coverage once, already in WGS84 (`subsettingCrs` and `outputCrs` set to EPSG:4326, `subset=Long(...)` and `Lat(...)`): the whole study area is an uncompressed 16-bit GeoTIFF, 5,672 × 4,743 pixels, 60 MB, in 10 s. Sports areas, golf courses and holiday homes share one colour. WCS: `GetCoverage` with `subset=E(...)` and `subset=N(...)` in EPSG:3067 metres returned a 10 × 10 km GeoTIFF of class codes (16-bit, 2 MB) in 0.3 s. |
 | Copernicus Urban Atlas 2018 | `https://copernicus.discomap.eea.europa.eu/arcgis/rest/services/UrbanAtlas/UA_UrbanAtlas_2018/MapServer` | No | 2026-12-25 | 403, both from a script and from a browser. Not usable. |
 | MML topographic database and maps | `https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections`, `https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/WMTSCapabilities.xml` | Yes | 2026-12-25 | 401 without a key. Not compared. |
 | OpenStreetMap land cover in the OpenFreeMap tiles | Layers `landcover`, `landuse` and `park` of the base map's own vector source | No | 2026-12-25 | Already loaded with the base map; needs no further requests. |

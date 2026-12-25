@@ -8,7 +8,7 @@ import {
 } from 'h3-js';
 import type { FeatureCollection, Polygon } from 'geojson';
 import { coverage, walking } from '../config';
-import type { LonLat } from '../geo';
+import { distanceMetres, type LonLat } from '../geo';
 import type { ReachedStop } from '../routing/types';
 
 export interface TravelTime {
@@ -19,8 +19,6 @@ export interface TravelTime {
 
 /** Travel time by H3 cell. Cells beyond the maximum are left out. */
 export type TravelTimes = ReadonlyMap<string, TravelTime>;
-
-const METRES_PER_DEGREE = 111_195;
 
 /**
  * Travel time to every cell centre: the fastest of walking straight from the
@@ -85,10 +83,4 @@ function ringsWithin(walkSec: number): number {
   // The start can be up to an edge from its cell's centre. Each ring adds at least
   // 1.5 edges; the margin covers cells that are smaller than average.
   return Math.ceil(((metres + edge) / (1.5 * edge)) * 1.15);
-}
-
-/** Flat-earth distance, accurate to well under 1 % over walking distances. */
-function distanceMetres([lonA, latA]: LonLat, [lonB, latB]: LonLat): number {
-  const x = (lonB - lonA) * Math.cos((latA * Math.PI) / 180);
-  return Math.hypot(x, latB - latA) * METRES_PER_DEGREE;
 }

@@ -1,0 +1,428 @@
+import { score as config } from '../config';
+import { colorLegend } from '../layers/legend';
+import { hatchingCss } from '../map/hatching';
+import type { ColorScale } from '../quantiles';
+import { strings } from '../strings';
+import type { CriterionSettings } from './scoring';
+import { areValidLimits, type Destination, type PriceKind, type ScoreSettings } from './settings';
+import type { DwellingType } from '../prices/types';
+
+/** A ranked place in the list of the best ones. */
+export interface BestEntry {
+  readonly cell: string;
+  readonly name: string;
+  readonly score: number;
+}
+
+export interface SelectedPlace {
+  readonly title: string;
+  readonly result: string;
+  readonly lines: readonly string[];
+}
+
+export type RequestStatus = 'loading' | 'failed' | 'other';
+
+interface Handlers {
+  onClose(): void;
+  onReset(): void;
+  /** Start or stop waiting for a click on the map. */
+  onAdding(adding: boolean): void;
+  onRemove(id: string): void;
+  onDestination(id: string, change: Partial<Pick<Destination, 'name' | 'time'>>): void;
+  onTransit(id: string, change: Partial<CriterionSettings>): void;
+  onPrice(change: Partial<CriterionSettings>): void;
+  onPriceChoice(kind: PriceKind, type: DwellingType): void;
+  onRetry(id: string): void;
+  onBest(cell: string): void;
+  onDeselect(): void;
+}
+
+export interface ScorePanel {
+  /** Rebuilds destinations and criteria. Loses focus, so not for every change. */
+  showSettings(
+    settings: ScoreSettings,
+    typesFor: (kind: PriceKind) => readonly DwellingType[],
+  ): void;
+  showAdding(adding: boolean): void;
+  showStatus(id: string, status: RequestStatus): void;
+  /** `message` stands in for the results when there are none; `hint` goes with them. */
+  showResults(
+    best: readonly BestEntry[],
+    scale: ColorScale | null,
+    message: string | null,
+    hint: string | null,
+  ): void;
+  showSelected(place: SelectedPlace | null): void;
+}
+
+/** Fills `container` with the controls and results of the area score. */
+export function createScorePanel(
+  container: HTMLElement,
+  arrivalDay: string,
+  handlers: Handlers,
+): ScorePanel {
+  const destinations = element('div', 'score-list');
+  const destinationNote = element('p', 'note');
+  const add = button('', () => handlers.onAdding(!isAdding));
+  const criteria = element('div', 'score-list');
+  const results = element('div', 'score-list');
+  const selected = element('section', 'score-selected');
+  selected.hidden = true;
+  let isAdding = false;
+  let isFull = false;
+  const statuses = new Map<string, HTMLElement>();
+
+  const header = element('header');
+  const title = heading('h2', strings.scoreTitle);
+  const close = button('×', handlers.onClose);
+  close.setAttribute('aria-label', strings.closeScore);
+  close.className = 'close';
+  header.append(title, close);
+
+  const body = element('div', 'score-body');
+  body.append(
+    section(strings.destinations, destinations, destinationNote, add),
+    section(strings.criteria, criteria, button(strings.resetScore, handlers.onReset)),
+    section(strings.bestPlaces, results),
+  );
+  container.replaceChildren(header, body, selected);
+
+  function showAdd(): void {
+    add.textContent = isAdding ? strings.cancelAdding : strings.addDestination;
+    add.disabled = isFull;
+    destinationNote.textContent = isAdding
+      ? strings.clickDestination
+      : isFull
+        ? strings.maxDestinations(config.maxDestinations)
+        : strings.arrivalNote(arrivalDay);
+  }
+
+  return {
+    showSettings(settings, typesFor) {
+      isFull = settings.destinations.length >= config.maxDestinations;
+      showAdd();
+      destinations.replaceChildren(
+        ...settings.destinations.map((destination) => destinationRow(destination, handlers)),
+      );
+      statuses.clear();
+      criteria.replaceChildren(
+        ...settings.destinations.map(({ id, name, transit }) => {
+          const status = element('div', 'score-status');
+          statuses.set(id, status);
+          return criterionRow({
+            id,
+            label: strings.transitTo(name),
+            settings: transit,
+            unit: strings.minutesUnit,
+            step: 1,
+            max: 60,
+            extra: [status],
+            onChange: (change) => handlers.onTransit(id, change),
+          });
+        }),
+        criterionRow({
+          id: 'price',
+          label: strings.scorePrice,
+          settings: settings.price,
+          unit: strings.priceUnit(settings.price.kind),
+          step: settings.price.kind === 'sale' ? 50 : 0.5,
+          extra: [priceChoice(settings.price, typesFor, handlers.onPriceChoice)],
+          onChange: handlers.onPrice,
+        }),
+      );
+    },
+    showAdding(adding) {
+      isAdding = adding;
+      showAdd();
+    },
+    showStatus(id, status) {
+      const place = statuses.get(id);
+      if (!place) return;
+      const text = element('p', status === 'failed' ? 'warning' : 'note');
+      text.textContent = status === 'failed' ? strings.coverageFailed : strings.coverageLoading;
+      place.replaceChildren(
+        ...(status === 'other' ? [] : [text]),
+        ...(status === 'failed' ? [button(strings.retry, () => handlers.onRetry(id))] : []),
+      );
+    },
+    showResults(best, scale, message, hint) {
+      if (message !== null) {
+        const text = element('p', 'note');
+        text.textContent = message;
+        results.replaceChildren(text);
+        return;
+      }
+      const list = document.createElement('ol');
+      list.append(
+        ...best.map(({ cell, name, score }) => {
+          const go = button('', () => handlers.onBest(cell));
+          const value = document.createElement('strong');
+          value.textContent = String(Math.round(score));
+          go.append(name, value);
+          const item = document.createElement('li');
+          item.append(go);
+          return item;
+        }),
+      );
+      const note = element('p', 'note');
+      note.textContent = hint;
+      results.replaceChildren(
+        ...(hint === null ? [] : [note]),
+        ...(best.length > 0 ? [list] : []),
+        legend(scale),
+      );
+    },
+    showSelected(place) {
+      selected.hidden = place === null;
+      if (!place) return;
+      const remove = button('×', handlers.onDeselect);
+      remove.setAttribute('aria-label', strings.deselectPlace);
+      remove.className = 'close';
+      const top = element('header');
+      top.append(heading('h3', place.title), remove);
+      const result = element('p');
+      const strong = document.createElement('strong');
+      strong.textContent = place.result;
+      result.append(strong);
+      selected.replaceChildren(
+        top,
+        result,
+        ...place.lines.map((line) => {
+          const text = element('p');
+          text.textContent = line;
+          return text;
+        }),
+      );
+    },
+  };
+}
+
+function destinationRow({ id, name, time }: Destination, handlers: Handlers): HTMLElement {
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.value = name;
+  nameInput.maxLength = 40;
+  nameInput.setAttribute('aria-label', strings.destinationName);
+  // On change rather than input, because the names are repeated in the criteria.
+  nameInput.addEventListener('change', () => {
+    handlers.onDestination(id, { name: nameInput.value.trim() || name });
+  });
+  const timeInput = document.createElement('input');
+  timeInput.type = 'time';
+  timeInput.required = true;
+  timeInput.value = time;
+  timeInput.setAttribute('aria-label', strings.arrivalTime(name));
+  timeInput.addEventListener('input', () => {
+    if (timeInput.value) handlers.onDestination(id, { time: timeInput.value });
+  });
+  const remove = button('×', () => handlers.onRemove(id));
+  remove.className = 'close';
+  remove.setAttribute('aria-label', strings.removeDestination(name));
+  const row = element('div', 'destination');
+  row.append(nameInput, timeInput, remove);
+  return row;
+}
+
+interface Row {
+  readonly id: string;
+  readonly label: string;
+  readonly settings: CriterionSettings;
+  readonly unit: string;
+  readonly step: number;
+  readonly max?: number;
+  readonly extra: readonly HTMLElement[];
+  onChange(change: Partial<CriterionSettings>): void;
+}
+
+/** A switch and weight, with the limits folded under a summary of them. */
+function criterionRow({ id, label, settings, unit, step, max, extra, onChange }: Row): HTMLElement {
+  const enabled = checkbox(settings.enabled, label);
+  const weight = document.createElement('input');
+  weight.type = 'range';
+  weight.min = String(config.weights.min);
+  weight.max = String(config.weights.max);
+  weight.value = String(settings.weight);
+  weight.setAttribute('aria-label', strings.weightOf(label));
+  const weightValue = document.createElement('output');
+  const weightLabel = element('div', 'weight');
+  weightLabel.append(strings.weight, weight, weightValue);
+
+  const ideal = numberInput(settings.ideal, step, max);
+  const unacceptable = numberInput(settings.unacceptable, step, max);
+  const summary = document.createElement('summary');
+  const problem = element('p', 'warning');
+  problem.id = `score-problem-${id}`;
+  problem.textContent =
+    max === undefined ? strings.invalidLimits : strings.invalidLimitsUpTo(`${max} ${unit}`);
+  const ruleOut = checkbox(settings.ruleOut, strings.ruleOut);
+  const limits = document.createElement('details');
+  const fields = element('div', 'limits');
+  fields.append(labelled(strings.ideal, ideal), labelled(strings.unacceptable, unacceptable));
+  limits.append(summary, fields, problem, ruleOut.label);
+
+  const row = element('div', 'criterion');
+  const rest = element('div', 'score-list');
+  rest.append(...extra, weightLabel, limits);
+  row.append(enabled.label, rest);
+
+  let used = { ideal: settings.ideal, unacceptable: settings.unacceptable };
+  function show(): void {
+    rest.hidden = !enabled.input.checked;
+    weightValue.textContent = weight.value;
+    summary.textContent = strings.limits(
+      used.ideal.toLocaleString('en-GB'),
+      used.unacceptable.toLocaleString('en-GB'),
+      unit,
+      ruleOut.input.checked,
+    );
+  }
+  enabled.input.addEventListener('input', () => {
+    show();
+    onChange({ enabled: enabled.input.checked });
+  });
+  weight.addEventListener('input', () => {
+    show();
+    onChange({ weight: Number(weight.value) });
+  });
+  ruleOut.input.addEventListener('input', () => {
+    show();
+    onChange({ ruleOut: ruleOut.input.checked });
+  });
+  for (const input of [ideal, unacceptable]) {
+    input.addEventListener('input', () => {
+      const next = { ideal: ideal.valueAsNumber, unacceptable: unacceptable.valueAsNumber };
+      const isValid = areValidLimits(next) && next.unacceptable <= (max ?? Infinity);
+      problem.hidden = isValid;
+      for (const field of [ideal, unacceptable]) {
+        field.setAttribute('aria-invalid', String(!isValid));
+        field.setAttribute('aria-describedby', problem.id);
+      }
+      // Invalid limits are not used; the last valid ones stay.
+      if (!isValid) return;
+      used = next;
+      show();
+      onChange(next);
+    });
+  }
+  problem.hidden = true;
+  show();
+  return row;
+}
+
+function priceChoice(
+  { kind, type }: ScoreSettings['price'],
+  typesFor: (kind: PriceKind) => readonly DwellingType[],
+  onChoice: Handlers['onPriceChoice'],
+): HTMLElement {
+  const kinds = select(strings.priceMeasure, [
+    ['sale', strings.scorePriceKinds.sale],
+    ['rent', strings.scorePriceKinds.rent],
+  ]);
+  kinds.value = kind;
+  const types = select(
+    strings.dwellingType,
+    typesFor(kind).map((value) => [value, strings.dwellingTypes[value]]),
+  );
+  types.value = type;
+  const choose = () => {
+    const nextKind = kinds.value === 'rent' ? 'rent' : 'sale';
+    const available = typesFor(nextKind);
+    const nextType = available.find((value) => value === types.value) ?? available[0];
+    if (nextType) onChoice(nextKind, nextType);
+  };
+  kinds.addEventListener('input', choose);
+  types.addEventListener('input', choose);
+  const row = element('div', 'price-choice');
+  row.append(kinds, types);
+  return row;
+}
+
+function legend(scale: ColorScale | null): HTMLElement {
+  const { opacity, ruledOutColor } = config;
+  const { breaks, colors } = scale ?? { breaks: [], colors: [] };
+  return colorLegend([
+    ...colors.map((color, index) => {
+      const from = breaks[index - 1];
+      const to = breaks[index];
+      const label =
+        from === undefined
+          ? to === undefined
+            ? strings.allScores
+            : strings.priceBelow(String(to))
+          : to === undefined
+            ? `${from}–100`
+            : `${from}–${to}`;
+      return { color, opacity, label };
+    }),
+    { color: ruledOutColor, opacity, label: strings.scoreRuledOut },
+    { color: hatchingCss(config.incompleteColor), label: strings.scoreIncomplete },
+  ]);
+}
+
+function element(tag: string, className?: string): HTMLElement {
+  const created = document.createElement(tag);
+  if (className !== undefined) created.className = className;
+  return created;
+}
+
+function heading(tag: 'h2' | 'h3', text: string): HTMLElement {
+  const created = document.createElement(tag);
+  created.textContent = text;
+  return created;
+}
+
+function section(title: string, ...content: readonly HTMLElement[]): HTMLElement {
+  const created = document.createElement('section');
+  created.append(heading('h3', title), ...content);
+  return created;
+}
+
+function button(text: string, onClick: () => void): HTMLButtonElement {
+  const created = document.createElement('button');
+  created.type = 'button';
+  created.textContent = text;
+  created.addEventListener('click', onClick);
+  return created;
+}
+
+function checkbox(checked: boolean, text: string) {
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  const label = document.createElement('label');
+  label.append(input, ` ${text}`);
+  return { input, label };
+}
+
+function numberInput(value: number, step: number, max?: number): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = '0';
+  if (max !== undefined) input.max = String(max);
+  input.step = String(step);
+  input.value = String(value);
+  return input;
+}
+
+function labelled(text: string, control: HTMLElement): HTMLLabelElement {
+  const label = document.createElement('label');
+  label.append(text, control);
+  return label;
+}
+
+function select(
+  label: string,
+  options: readonly (readonly [value: string, text: string])[],
+): HTMLSelectElement {
+  const created = document.createElement('select');
+  created.setAttribute('aria-label', label);
+  created.append(
+    ...options.map(([value, text]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = text;
+      return option;
+    }),
+  );
+  return created;
+}

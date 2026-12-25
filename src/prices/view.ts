@@ -1,7 +1,8 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import { strings } from '../strings';
 import type { Measure } from './measures';
-import { colorOf, colorScale } from './scale';
+import { colorOf } from '../quantiles';
+import { colorScale } from './scale';
 import type { DwellingType, PostalAreaCollection, PostalAreaProperties } from './types';
 
 /** What the price layer currently shows. */

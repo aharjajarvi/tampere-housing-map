@@ -12,7 +12,8 @@ import { areaAt, latestPrices } from '../src/prices/lookup';
 import { createPricePanel } from '../src/prices/panel';
 import type { PostalAreaCollection, PriceTable } from '../src/prices/types';
 import { createTrend, priceScale } from '../src/prices/trend';
-import { colorOf, colorScale } from '../src/prices/scale';
+import { colorOf } from '../src/quantiles';
+import { colorScale } from '../src/prices/scale';
 import { describeArea, shadeAreas, type PriceView } from '../src/prices/view';
 
 const index = (...codes: string[]) => ({

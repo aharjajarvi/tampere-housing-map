@@ -3,6 +3,7 @@ import { attributions, baseMap, prices } from '../config';
 import { loadProcessed } from '../data';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
+import { hatching } from '../map/hatching';
 import type { Origin } from '../origin';
 import type { Readout } from '../readout';
 import { strings } from '../strings';
@@ -119,17 +120,4 @@ export function addPrices(
       );
     },
   };
-}
-
-/** Diagonal lines on a transparent square that repeats without seams. */
-function hatching(color: string): { width: number; height: number; data: Uint8ClampedArray } {
-  const size = 8;
-  const rgb = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
-  const data = new Uint8ClampedArray(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if ((x + y) % size === 0) data.set([...rgb, 255], (y * size + x) * 4);
-    }
-  }
-  return { width: size, height: size, data };
 }

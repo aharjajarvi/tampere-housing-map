@@ -15,7 +15,8 @@ Housing ads from listing sites are planned as a later extension.
 
 The map shows every Nysse line and stop and the local trains M and R, with filters, and the area reachable from
 a chosen spot within a chosen time and departure, Tampere's green cover and
-parks, forests and farmland across the region, and sale prices and rents by area. See the [plan](docs/PLAN.md) for
+parks, forests and farmland across the region, and sale prices and rents by area. "Find places" scores
+residential areas by travel time to your own destinations and by price, weighted as you choose. See the [plan](docs/PLAN.md) for
 what comes next.
 
 ## Getting started

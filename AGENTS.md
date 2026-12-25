@@ -19,9 +19,9 @@ Read these before changing anything:
 
 ## Current state
 
-Phases 0 to 4 are done, except for the optional P3-5. The map shows every Nysse line
+Phases 0 to 4 are done, except for the optional P3-5, and step A of Phase 7 (area score). The map shows every Nysse line
 and stop, and the local trains M and R, with popups, highlighting and filters, the area reachable to or from a
-chosen place, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. Run
+chosen place, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. "Find places" scores residential areas by travel time and price. Run
 `npm run data` once before `npm run dev`; without it the map has no transit, park or price data.
 
 | Command | What it does |

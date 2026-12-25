@@ -24,8 +24,16 @@ export class Origin {
   }
 }
 
-/** Sets the origin by clicking an empty spot, and shows it as a draggable marker. */
-export function addOriginPicking(map: MapLibreMap, registry: LayerRegistry, origin: Origin): void {
+/**
+ * Sets the origin by clicking an empty spot, unless paused, and shows it as a
+ * draggable marker.
+ */
+export function addOriginPicking(
+  map: MapLibreMap,
+  registry: LayerRegistry,
+  origin: Origin,
+  isPaused: () => boolean = () => false,
+): void {
   const marker = new Marker({ color: '#222', draggable: true });
   const element = marker.getElement();
   element.title = strings.originMarker;
@@ -37,6 +45,7 @@ export function addOriginPicking(map: MapLibreMap, registry: LayerRegistry, orig
   marker.on('dragend', () => origin.set(marker.getLngLat().toArray()));
 
   map.on('click', (event) => {
+    if (isPaused()) return;
     const { target } = event.originalEvent;
     if (target instanceof Node && element.contains(target)) return;
     // This click closes the popup; it should not also move the origin.

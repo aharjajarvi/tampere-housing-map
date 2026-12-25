@@ -7,7 +7,8 @@ export function renderLayerPanel(container: HTMLElement, registry: LayerRegistry
   const title = document.createElement('h2');
   title.textContent = strings.layerPanelTitle;
 
-  if (registry.states.length === 0) {
+  const listed = registry.states.filter(({ overlay }) => overlay.isListed ?? true);
+  if (listed.length === 0) {
     const empty = document.createElement('p');
     empty.textContent = strings.noLayers;
     container.replaceChildren(title, empty);
@@ -15,7 +16,7 @@ export function renderLayerPanel(container: HTMLElement, registry: LayerRegistry
   }
 
   const list = document.createElement('ul');
-  list.append(...registry.states.map((state) => renderOverlay(state, registry)));
+  list.append(...listed.map((state) => renderOverlay(state, registry)));
   container.replaceChildren(title, list);
 }
 

@@ -1,5 +1,6 @@
 import { prices } from '../config';
 import { colorLegend } from '../layers/legend';
+import { hatchingCss } from '../map/hatching';
 import { strings } from '../strings';
 import type { Measure } from './measures';
 import { createTrend } from './trend';
@@ -129,7 +130,7 @@ function priceLegend({ measure, type }: PriceView): HTMLElement {
   return colorLegend([
     ...colors.map((color, index) => ({ color, opacity, label: labels[index] ?? '' })),
     {
-      color: `repeating-linear-gradient(135deg, ${noDataColor} 0 1px, transparent 1px 4px)`,
+      color: hatchingCss(noDataColor),
       label: strings.noPriceLegend,
     },
   ]);

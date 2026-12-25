@@ -11,8 +11,10 @@ export interface Ad {
   readonly priceEur: number | null;
   readonly areaM2: number | null;
   readonly rooms: number | null;
-  /** As written in the ad, for example "2h + k + s". */
+  /** As written in the ad, for example "2h + k + s"; empty when not given. */
   readonly layout: string;
+  /** For example "2/5": second of five. */
+  readonly floor: string | null;
   readonly housingType: HousingType;
   readonly buildYear: number | null;
   /** Date it comes free, YYYY-MM-DD, or "now". */

@@ -31,6 +31,7 @@ interface Handlers {
   onSelect(id: string): void;
   /** The pointer or focus is on a home in the list, or has left it. */
   onPoint(id: string | null): void;
+  onTable(): void;
   onRemoveAll(): void;
   onRent(): void;
   onRetry(): void;
@@ -39,6 +40,7 @@ interface Handlers {
 
 export interface HomesPanel {
   show(view: HomesView): void;
+  foldImport(): void;
   /** What an import came to. */
   showImported(message: string, isDone: boolean): void;
   scrollTo(id: string): void;
@@ -51,6 +53,8 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
 
   const box = document.createElement('details');
   box.className = 'import';
+  // Nothing else to do here at first.
+  box.open = true;
   const summary = document.createElement('summary');
   summary.textContent = strings.importHomes;
   const input = document.createElement('textarea');
@@ -71,7 +75,6 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
     paragraph(strings.importHint, 'note'),
     input,
     button(strings.importButton, () => handlers.onImport(input.value, html)),
-    imported,
   );
 
   const messages = document.createElement('div');
@@ -80,7 +83,8 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
   list.className = 'homes';
   const foot = document.createElement('div');
   foot.className = 'score-list';
-  container.replaceChildren(title, box, messages, list, foot);
+  const table = button(strings.openTable, handlers.onTable);
+  container.replaceChildren(title, box, imported, messages, table, list, foot);
 
   return {
     show({ rows, selected, messages: texts, needsRent, canRetry, picking }) {
@@ -100,10 +104,9 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
               button(strings.cancel, handlers.onCancelPicking),
             ]),
       );
-      const { scrollTop } = list;
       list.replaceChildren(...rows.map((row) => rowItem(row, row.id === selected, handlers)));
       list.hidden = rows.length === 0;
-      list.scrollTop = scrollTop;
+      table.hidden = rows.length === 0;
       foot.replaceChildren(
         ...(rows.length === 0
           ? []
@@ -116,8 +119,12 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
     showImported(message, isDone) {
       imported.textContent = message;
       if (!isDone) return;
+      box.open = false;
       input.value = '';
       html = '';
+    },
+    foldImport() {
+      box.open = false;
     },
     scrollTo(id) {
       const item = [...list.children].find(

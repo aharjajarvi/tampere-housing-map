@@ -6,15 +6,17 @@ import { scoreCard } from '../score/card';
 import { describeParts, describeResult } from '../score/view';
 import { strings } from '../strings';
 import { finnishDate } from '../time';
-import { copiedPage } from './copiedPage';
 import type { Geocoder } from './geocode';
 import { button, createHomesPanel, type HomeRow } from './panel';
 import { describeHome, groupByPosition, pricePerM2, rankHomes, type RankedHome } from './rank';
+import { oikotie } from './oikotie';
 import { loadListings, mergeAds, saveListings } from './store';
+import { adLink, createHomesTable } from './table';
+import { vuokraovi } from './vuokraovi';
 import type { AdReader, Listing } from './types';
 
-/** Ways of reading what the user pastes; the first that finds ads is used. */
-const readers: readonly AdReader[] = [copiedPage];
+/** Ways of reading what the user pastes. Text from several sites can be pasted at once. */
+const readers: readonly AdReader[] = [vuokraovi, oikotie];
 /** Markers of the best homes stand out. */
 const TOP_COUNT = 10;
 
@@ -42,6 +44,7 @@ export function addListings(
     onImport: importAds,
     onSelect: (id) => select(id, true),
     onPoint: highlight,
+    onTable: () => table.open(),
     onRemoveAll() {
       if (!window.confirm(strings.confirmRemoveAll(listings.length))) return;
       stopPicking();
@@ -55,21 +58,34 @@ export function addListings(
     },
   });
 
+  const table = createHomesTable({ onSelect: (id) => select(id, true), onRemove: remove });
+  document.body.append(table.element);
+
   function importAds(text: string, html: string): void {
+    const today = finnishDate();
+    let next = listings;
+    let added = 0;
+    let known = 0;
     for (const reader of readers) {
-      const ads = reader.read(text, html);
-      if (ads.length === 0) continue;
-      const today = finnishDate();
-      const merged = mergeAds(listings, ads, { source: reader.id, today });
-      const needsRent = score.priceKind === 'sale' && ads.every(({ kind }) => kind === 'rent');
-      const result = strings.importResult(merged.added, merged.known);
-      panel.showImported(needsRent ? `${result} ${strings.switchedToRent}` : result, true);
-      change(merged.listings);
-      if (needsRent) score.setPriceKind('rent');
-      void findAddresses().then(showAll);
+      const merged = mergeAds(next, reader.read(text, html), { source: reader.id, today });
+      next = merged.listings;
+      added += merged.added;
+      known += merged.known;
+    }
+    if (added + known === 0) {
+      panel.showImported(strings.importNone, false);
       return;
     }
-    panel.showImported(strings.importNone, false);
+    const needsRent = score.priceKind === 'sale' && next.every(({ kind }) => kind === 'rent');
+    const result = strings.importResult(added, known);
+    panel.showImported(needsRent ? `${result} ${strings.switchedToRent}` : result, true);
+    change(next);
+    if (needsRent) score.setPriceKind('rent');
+    void findAddresses().then(showAll);
+  }
+
+  function remove(id: string): void {
+    change(listings.filter((other) => other.id !== id));
   }
 
   function change(next: readonly Listing[]): void {
@@ -134,7 +150,7 @@ export function addListings(
       const { position, kind } = listing;
       // Limits for buying say nothing of a rent.
       if (!position || kind !== score.priceKind) return null;
-      return score.scoreHome(position, { kind, perM2: pricePerM2(listing) });
+      return score.scoreHome(position, { kind, perM2: pricePerM2(listing), rooms: listing.rooms });
     });
     const count = ranked.filter(({ rank }) => rank !== null).length;
     panel.show({
@@ -150,11 +166,13 @@ export function addListings(
         ...(listings.length === 0 || needsRent
           ? []
           : [score.isWaiting ? strings.scoreWaiting : strings.homesRanked(count, listings.length)]),
+        ...(listings.length === 0 || score.hasDestinations ? [] : [strings.noDestinations]),
       ],
       needsRent,
       canRetry: hasSearchFailed,
       picking: listings.find(({ id }) => id === picking)?.address ?? null,
     });
+    table.show(ranked, selected);
     showMarkers(groupByPosition(ranked));
     showSelected();
   }
@@ -238,17 +256,10 @@ export function addListings(
     const { id, address, url, position, accuracy } = listing;
     const result = home ? describeResult(home.scored.result) : strings.scoreIncomplete;
     const actions: HTMLElement[] = [];
-    if (url !== null) {
-      const link = document.createElement('a');
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = strings.openAd;
-      actions.push(link);
-    }
+    if (url !== null) actions.push(adLink(url));
     actions.push(
       button(position ? strings.moveOnMap : strings.setOnMap, () => startPicking(id)),
-      button(strings.removeHome, () => change(listings.filter((other) => other.id !== id))),
+      button(strings.removeHome, () => remove(id)),
     );
     const note = !position
       ? strings.notOnMapNote
@@ -318,6 +329,10 @@ export function addListings(
     refresh();
   });
 
+  if (listings.length > 0) {
+    score.showTab('homes');
+    panel.foldImport();
+  }
   score.onChange(refresh);
   refresh();
   // The engine may have been off when the homes were imported.

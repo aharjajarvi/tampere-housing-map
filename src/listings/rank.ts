@@ -48,11 +48,10 @@ export function pricePerM2({ priceEur, areaM2 }: Listing): number | null {
   return priceEur === null || !areaM2 ? null : priceEur / areaM2;
 }
 
-/** For example "845 €/month · 57.5 m² · 2h + k + s · built 1963 · free 1 Feb 2027". */
-export function describeHome(
-  { kind, priceEur, areaM2, layout, buildYear, available }: Listing,
-  isShort = false,
-): string {
+/** For example "845 €/month · 57.5 m² · 14.70 €/m² · 2h + k + s · built 1963 · free 1 Feb 2027". */
+export function describeHome(listing: Listing, isShort = false): string {
+  const { kind, priceEur, areaM2, layout, floor, buildYear, available } = listing;
+  const perM2 = pricePerM2(listing);
   const parts = [
     priceEur === null
       ? strings.unknown
@@ -60,8 +59,12 @@ export function describeHome(
         ? strings.euros(priceEur)
         : strings.eurosAMonth(priceEur),
     ...(areaM2 === null ? [] : [strings.squareMetres(areaM2)]),
+    ...(perM2 === null
+      ? []
+      : [kind === 'sale' ? strings.salePriceValue(Math.round(perM2)) : strings.briefRent(perM2)]),
     ...(isShort || layout === '' ? [] : [layout]),
-    ...(buildYear === null ? [] : [isShort ? String(buildYear) : strings.builtIn(buildYear)]),
+    ...(floor === null || isShort ? [] : [strings.onFloor(floor)]),
+    ...(buildYear === null || isShort ? [] : [strings.builtIn(buildYear)]),
     ...(available === null || isShort
       ? []
       : [available === 'now' ? strings.freeNow : strings.freeFrom(formatDate(available))]),

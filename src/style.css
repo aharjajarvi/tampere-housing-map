@@ -798,6 +798,135 @@ body {
   }
 }
 
+.tabs {
+  display: flex;
+  border-bottom: 1px solid #ddd;
+}
+
+#score-panel .tabs button {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+
+#score-panel .tabs button:hover {
+  background: #f5f5f6;
+}
+
+#score-panel .tabs button[aria-selected='true'] {
+  border-color: #a02f80;
+  font-weight: 600;
+}
+
+.homes-table {
+  box-sizing: border-box;
+  width: min(1400px, calc(100% - 40px));
+  max-width: none;
+  max-height: calc(100% - 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 40%);
+}
+
+.homes-table[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.homes-table header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 4px;
+}
+
+.homes-table h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.homes-table > p {
+  margin: 0;
+  padding: 0 16px 8px;
+}
+
+.homes-table-frame {
+  overflow: auto;
+}
+
+.homes-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.homes-table :is(th, td) {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e6e6e8;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.homes-table .is-text {
+  text-align: left;
+}
+
+.homes-table thead {
+  position: sticky;
+  top: 0;
+  background: #f5f5f6;
+}
+
+.homes-table button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.homes-table th button {
+  font-weight: 600;
+}
+
+.homes-table th[aria-sort='ascending'] button::after {
+  content: ' ▲';
+}
+
+.homes-table th[aria-sort='descending'] button::after {
+  content: ' ▼';
+}
+
+.homes-table .link {
+  color: #0b57a4;
+  text-align: left;
+}
+
+.homes-table .link:hover {
+  text-decoration: underline;
+}
+
+.homes-table .close {
+  width: 24px;
+  height: 24px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.homes-table tbody tr:hover {
+  background: #f8f2f6;
+}
+
+.homes-table tr.is-selected {
+  background: #f3e3ee;
+}
+
 /* Homes the user has collected. */
 .score-body .import {
   display: grid;
@@ -819,10 +948,12 @@ body {
   resize: vertical;
 }
 
+.score-body section > p:empty {
+  display: none;
+}
+
 #score-panel .homes {
   width: 100%;
-  max-height: 320px;
-  overflow: hidden auto;
   padding: 0;
   list-style: none;
 }

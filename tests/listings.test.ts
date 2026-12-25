@@ -1,11 +1,13 @@
 import { latLngToCell } from 'h3-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copiedPage } from '../src/listings/copiedPage';
 import { MotisGeocoder, parseAddress, pickMatch } from '../src/listings/geocode';
+import { oikotie } from '../src/listings/oikotie';
 import { createHomesPanel } from '../src/listings/panel';
 import { describeHome, groupByPosition, rankHomes } from '../src/listings/rank';
 import { loadListings, mergeAds, saveListings } from '../src/listings/store';
+import { aboveArea, columnsFor, createHomesTable, sortHomes } from '../src/listings/table';
 import type { Ad, Listing } from '../src/listings/types';
+import { vuokraovi } from '../src/listings/vuokraovi';
 import type { ScoredHome } from '../src/score';
 import { homeCriteria, nearestPlace } from '../src/score/homes';
 import type { Criterion, Place } from '../src/score/view';
@@ -52,6 +54,7 @@ const ad = (change: Partial<Ad> = {}): Ad => ({
   areaM2: 50,
   rooms: 2,
   layout: '2h + k',
+  floor: null,
   housingType: 'flat',
   buildYear: 1990,
   available: 'now',
@@ -69,9 +72,9 @@ const listing = (id: string, change: Partial<Listing> = {}): Listing => ({
   ...change,
 });
 
-describe('copiedPage', () => {
+describe('vuokraovi', () => {
   it('reads every ad, without names of landlords', () => {
-    const ads = copiedPage.read(TEXT, '');
+    const ads = vuokraovi.read(TEXT, '');
     expect(ads).toEqual([
       {
         kind: 'rent',
@@ -80,6 +83,7 @@ describe('copiedPage', () => {
         areaM2: 57.5,
         rooms: 2,
         layout: '2h + k + s',
+        floor: null,
         housingType: 'flat',
         buildYear: 1963,
         available: '2027-02-01',
@@ -92,6 +96,7 @@ describe('copiedPage', () => {
         areaM2: 72,
         rooms: 3,
         layout: '3H, K, terassi, S',
+        floor: null,
         housingType: 'terraced',
         buildYear: null,
         available: 'now',
@@ -102,8 +107,8 @@ describe('copiedPage', () => {
   });
 
   it('finds nothing in other text, or in ads without a rent', () => {
-    expect(copiedPage.read('Hello | world\nSome, text', '')).toEqual([]);
-    expect(copiedPage.read(TEXT.replaceAll('€/kk', '€'), '')).toEqual([]);
+    expect(vuokraovi.read('Hello | world\nSome, text', '')).toEqual([]);
+    expect(vuokraovi.read(TEXT.replaceAll('€/kk', '€'), '')).toEqual([]);
   });
 
   it('takes links from the formatted copy, by address and then order', () => {
@@ -114,11 +119,68 @@ describe('copiedPage', () => {
       <a href="https://example.com/2">Kokeilutie 2 Mallila</a>
       <a href="https://example.com/3">Kokeilutie 2 Mallila</a>`;
     const second = TEXT.slice(TEXT.indexOf('Kokeilutie'));
-    expect(copiedPage.read(TEXT + second, html).map(({ url }) => url)).toEqual([
+    expect(vuokraovi.read(TEXT + second, html).map(({ url }) => url)).toEqual([
       'https://example.com/1',
       'https://example.com/2',
       'https://example.com/3',
     ]);
+  });
+});
+
+/** Made up, in the form of a copied Oikotie page. */
+const OIKOTIE = `
+KohdekuvaFirma Oy
+Kokeilutie 2A, MALLILA, Tampere
+1 200 € / kk
+57,5 m²
+Huoneita 2
+Kerros
+\u00a0
+2/3
+Kerrostalo, 1963
+Kohdetta vuokraa
+
+Matti Meikäläinen
+
+Kohdekuva
+
+Esimerkkikuja 7, Mallila, Tampere
+849 € / kk
+72 m²
+Huoneita 3
+Rivitalo
+Kohdekuva
+`;
+
+describe('oikotie', () => {
+  it('reads every ad, without names', () => {
+    const ads = oikotie.read(OIKOTIE, '');
+    expect(ads).toMatchObject([
+      {
+        address: 'Kokeilutie 2A, Mallila, Tampere',
+        priceEur: 1200,
+        areaM2: 57.5,
+        rooms: 2,
+        floor: '2/3',
+        housingType: 'flat',
+        buildYear: 1963,
+      },
+      {
+        address: 'Esimerkkikuja 7, Mallila, Tampere',
+        priceEur: 849,
+        areaM2: 72,
+        rooms: 3,
+        floor: null,
+        housingType: 'terraced',
+        buildYear: null,
+      },
+    ]);
+    expect(JSON.stringify(ads)).not.toMatch(/Meikäläinen|Firma/);
+  });
+
+  it('and the other reader leave each other’s pages alone', () => {
+    expect(oikotie.read(TEXT, '')).toEqual([]);
+    expect(vuokraovi.read(OIKOTIE, '')).toEqual([]);
   });
 });
 
@@ -144,6 +206,30 @@ describe('mergeAds', () => {
     expect(listings).toMatchObject([{ id: 'a', priceEur: 810, accuracy: 'building' }]);
   });
 
+  it('knows a home from another site, and keeps what each tells', () => {
+    const saved = listing('a', { address: 'Tie 4A, Annala, Tampere', priceEur: 840.69 });
+    const other = ad({
+      address: 'Tie 4 A, Kaukajärvi, Tampere',
+      priceEur: 841,
+      layout: '',
+      floor: '2/4',
+      available: null,
+    });
+    const { listings, added } = mergeAds([saved], [other], { ...how, source: 'oikotie' });
+    expect(added).toBe(0);
+    expect(listings).toMatchObject([
+      {
+        address: saved.address,
+        priceEur: 840.69,
+        layout: '2h + k',
+        floor: '2/4',
+        available: 'now',
+        position: saved.position,
+      },
+    ]);
+    expect(mergeAds(listings, [ad({ ...other, floor: '3/4' })], how).added).toBe(1);
+  });
+
   it('looks up a home again when its ad has another address', () => {
     const url = 'https://example.com/1';
     const moved = ad({ url, address: 'Toinen tie 1, Tampere' });
@@ -152,6 +238,12 @@ describe('mergeAds', () => {
 });
 
 describe('saved homes', () => {
+  it('from before there were floors are still read', () => {
+    const old = { ...listing('a'), floor: undefined, source: 'copied-page' };
+    const [home] = loadListings({ getItem: () => JSON.stringify([old]) });
+    expect(home).toMatchObject({ id: 'a', floor: null, source: 'vuokraovi' });
+  });
+
   it('survive a reload, except damaged ones', () => {
     let saved = '';
     const homes = [listing('a'), listing('b', { position: null, accuracy: null })];
@@ -247,6 +339,7 @@ describe('ranking', () => {
   const scored = (score: number): ScoredHome => ({
     scored: { place, result: { status: 'scored', score, parts: [] } },
     criteria: [],
+    areaPrice: 20,
   });
 
   it('puts the best first and homes without a score last', () => {
@@ -266,6 +359,49 @@ describe('ranking', () => {
     ]);
   });
 
+  it('sorts the table by any column, with unknown values last', () => {
+    const homes = rankHomes(
+      [
+        listing('a', { floor: '2/5', areaM2: 40 }),
+        listing('b', { floor: null, areaM2: 80 }),
+        listing('c', { floor: '10/12', areaM2: 50, position: null }),
+      ],
+      ({ id }) => (id === 'c' ? null : scored(50)),
+    );
+    const order = (id: string, isDescending: boolean) => {
+      const column = columnsFor(homes).find((candidate) => candidate.id === id);
+      if (!column) throw new Error(id);
+      return sortHomes(homes, column, isDescending).map((home) => home.listing.id);
+    };
+    expect(order('floor', false)).toEqual(['a', 'c', 'b']);
+    expect(order('floor', true)).toEqual(['c', 'a', 'b']);
+    expect(order('perM2', false)).toEqual(['b', 'c', 'a']);
+    // 10 €/m² where the average is 20.
+    expect(homes.map(aboveArea)).toEqual([0, -0.5, null]);
+  });
+
+  it('shows the table, and hands on what is chosen in it', () => {
+    const onSelect = vi.fn();
+    const onRemove = vi.fn();
+    const table = createHomesTable({ onSelect, onRemove });
+    document.body.append(table.element);
+    table.show(
+      rankHomes([listing('a'), listing('b', { areaM2: 80 })], () => null),
+      'a',
+    );
+    table.open();
+    const click = (selector: string) =>
+      table.element.querySelector<HTMLButtonElement>(selector)?.click();
+    click('[data-column=perM2]');
+    expect(table.element.querySelector('[aria-sort=ascending]')?.textContent).toBe('€/m²');
+    expect(table.element.querySelector('tbody tr')?.textContent).toContain('10.00');
+    click('tbody .close');
+    expect(onRemove).toHaveBeenCalledWith('b');
+    click('tbody .link');
+    expect(onSelect).toHaveBeenCalledWith('b');
+    expect(table.element.open).toBe(false);
+  });
+
   it('groups homes at one address', () => {
     const homes = [listing('a'), listing('b', { position: [23.9, 61.5] }), listing('c')];
     const groups = groupByPosition(rankHomes(homes, () => null));
@@ -277,7 +413,7 @@ describe('ranking', () => {
 
   it("scores by the home's own price, and not by availability", () => {
     const criteria = [criterion('lake', 1), criterion('price', 12), criterion('availability', 5)];
-    const own = homeCriteria(criteria, { kind: 'rent', perM2: 15 });
+    const own = homeCriteria(criteria, { kind: 'rent', perM2: 15, rooms: 2 });
     expect(own.map(({ id }) => id)).toEqual(['lake', 'price']);
     expect(own[1]?.valueAt(place)).toBe(15);
     expect(own[1]?.summarize(15, place)).toBe('15.00 €/m²');
@@ -294,9 +430,9 @@ describe('ranking', () => {
   it('describes a home', () => {
     const home = listing('a', { priceEur: 766.6, available: '2027-02-01' });
     expect(describeHome(home)).toBe(
-      '766.60 €/month · 50 m² · 2h + k · built 1990 · free 1 Feb 2027',
+      '766.60 €/month · 50 m² · 15.33 €/m² · 2h + k · built 1990 · free 1 Feb 2027',
     );
-    expect(describeHome(home, true)).toBe('766.60 €/month · 50 m² · 1990');
+    expect(describeHome(home, true)).toBe('766.60 €/month · 50 m² · 15.33 €/m²');
   });
 });
 
@@ -310,6 +446,7 @@ describe('createHomesPanel', () => {
       onImport,
       onSelect,
       onPoint: none,
+      onTable: none,
       onRemoveAll: none,
       onRent: none,
       onRetry: none,
@@ -318,7 +455,7 @@ describe('createHomesPanel', () => {
     const input = container.querySelector('textarea');
     if (!input) throw new Error('no input');
     input.value = 'text';
-    container.querySelector('button')?.click();
+    container.querySelector<HTMLButtonElement>('.import button')?.click();
     expect(onImport).toHaveBeenCalledWith('text', '');
     panel.showImported('none', false);
     expect(input.value).toBe('text');

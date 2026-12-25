@@ -32,9 +32,9 @@ Then open http://localhost:5173. Other commands are listed in
 
 ## Comparing homes
 
-Open "Find places", then "Add homes from copied ads". Select and copy everything on a page of
-rental ads, paste it and press "Add homes"; repeat for more pages. The homes are ranked by your own
-criteria and shown as numbered markers. They are saved only in your browser. The app fetches
+Open "Find places", then Homes and "Add homes from copied ads". Select and copy everything on a
+page of rental ads on Vuokraovi or Oikotie, paste it and press "Add homes"; repeat for more pages. The homes are ranked by your own
+criteria and shown as numbered markers, and can be compared in a sortable table. They are saved only in your browser. The app fetches
 no ads itself; check that the site's terms allow what you do with them.
 
 ## Your own routing engine

@@ -20,7 +20,7 @@ export function saveListings(
 export function loadListings(storage: Pick<Storage, 'getItem'>): Listing[] {
   try {
     const saved: unknown = JSON.parse(storage.getItem(KEY) ?? '[]');
-    return Array.isArray(saved) ? saved.filter(isListing) : [];
+    return Array.isArray(saved) ? saved.map(upgrade).filter(isListing) : [];
   } catch {
     return [];
   }
@@ -35,8 +35,8 @@ export interface Merged {
 
 /**
  * Adds ads to the saved homes. An ad with the same link is the same home, and its details
- * are updated. Without links only an ad with the same address, size, layout and price is:
- * otherwise two flats alike in one building, on two pages, would become one.
+ * are updated. Otherwise only an ad that is alike is: two flats of one building that differ
+ * in rent, on two pages, must not become one.
  */
 export function mergeAds(
   saved: readonly Listing[],
@@ -48,14 +48,11 @@ export function mergeAds(
   const seen = new Set<string>();
   for (const ad of ads) {
     const index = listings.findIndex((listing) =>
-      listing.url !== null && ad.url !== null ? listing.url === ad.url : isAlike(listing, ad),
+      isSameSite(listing.url, ad.url) ? listing.url === ad.url : isAlike(listing, ad),
     );
     const old = listings[index];
     if (old) {
-      const url = ad.url ?? old.url;
-      const isMoved = old.address !== ad.address;
-      const place = isMoved ? { position: null, accuracy: null } : {};
-      listings[index] = { ...old, ...ad, ...place, url, lastSeen: today };
+      listings[index] = { ...combine(old, ad), lastSeen: today };
       seen.add(old.id);
       continue;
     }
@@ -67,14 +64,59 @@ export function mergeAds(
   return { listings, added, known: seen.size };
 }
 
+function isSameSite(a: string | null, b: string | null): boolean {
+  return a !== null && b !== null && new URL(a).host === new URL(b).host;
+}
+
+/** Sites round rents, leave out details, and name districts differently. */
 function isAlike(a: Ad, b: Ad): boolean {
+  const isRound = (price: number | null) => price === null || Number.isInteger(price);
+  const isSamePrice =
+    a.priceEur === b.priceEur ||
+    ((isRound(a.priceEur) || isRound(b.priceEur)) &&
+      Math.round(a.priceEur ?? NaN) === Math.round(b.priceEur ?? NaN));
+  const layouts = [a.layout, b.layout].map((layout) => layout.toLowerCase());
   return (
     a.kind === b.kind &&
-    a.address.toLowerCase() === b.address.toLowerCase() &&
+    addressKey(a.address) === addressKey(b.address) &&
     a.areaM2 === b.areaM2 &&
-    a.layout.toLowerCase() === b.layout.toLowerCase() &&
-    a.priceEur === b.priceEur
+    isSamePrice &&
+    (layouts.includes('') || layouts[0] === layouts[1]) &&
+    (a.floor === null || b.floor === null || a.floor === b.floor)
   );
+}
+
+/** Street, number and municipality: "Petäjässuonkatu 4A, Atala, Tampere" is the same as "4 A". */
+function addressKey(address: string): string {
+  const parts = address.toLowerCase().split(',');
+  const street = (parts[0] ?? '').replace(/(\d)\s*(\p{L})/gu, '$1 $2').trim();
+  return `${street},${(parts.at(-1) ?? '').trim()}`;
+}
+
+/** The ad's details, and the saved ones where it has none or knows less exactly. */
+function combine(old: Listing, ad: Ad): Listing {
+  const isMoved = addressKey(old.address) !== addressKey(ad.address);
+  const isRounded =
+    old.priceEur !== null && ad.priceEur !== null && ad.priceEur === Math.round(old.priceEur);
+  return {
+    ...old,
+    ...(isMoved ? { address: ad.address, position: null, accuracy: null } : {}),
+    priceEur: isRounded ? old.priceEur : (ad.priceEur ?? old.priceEur),
+    areaM2: ad.areaM2 ?? old.areaM2,
+    rooms: ad.rooms ?? old.rooms,
+    layout: ad.layout || old.layout,
+    floor: ad.floor ?? old.floor,
+    housingType: ad.housingType === 'other' ? old.housingType : ad.housingType,
+    buildYear: ad.buildYear ?? old.buildYear,
+    available: ad.available ?? old.available,
+    url: old.url ?? ad.url,
+  };
+}
+
+/** Saved before there were floors and several sites. */
+function upgrade(saved: unknown): unknown {
+  if (typeof saved !== 'object' || saved === null || 'floor' in saved) return saved;
+  return { ...saved, floor: null, source: 'vuokraovi' };
 }
 
 function isListing(value: unknown): value is Listing {
@@ -87,7 +129,7 @@ function isListing(value: unknown): value is Listing {
     [home.firstSeen, home.lastSeen].every(isText) &&
     (home.kind === 'sale' || home.kind === 'rent') &&
     [home.priceEur, home.areaM2, home.rooms, home.buildYear].every(isNumber) &&
-    (home.available === null || isText(home.available)) &&
+    [home.available, home.floor].every((part) => part === null || isText(part)) &&
     // It becomes a link, so nothing but a web address will do.
     (home.url === null || (typeof home.url === 'string' && /^https:\/\//.test(home.url))) &&
     (home.position === null ||

@@ -284,7 +284,7 @@ export const strings = {
   importLabel: 'Copied ads',
   importButton: 'Add homes',
   importNone:
-    'No rental ads were found in the text. So far only one kind of results page can be read.',
+    'No rental ads were found in the text. Results pages of Vuokraovi and Oikotie can be read.',
   importResult: (added: number, known: number) =>
     `${added} ${added === 1 ? 'home' : 'homes'} added${known > 0 ? `, ${known} there already` : ''}.`,
   homesNotSaved: 'The browser did not save the homes. They are lost when the page is reloaded.',
@@ -313,6 +313,35 @@ export const strings = {
   freeFrom: (date: string) => `free ${date}`,
   streetOnly: 'street only',
   streetOnlyNote: 'The building was not found, so the home is at the middle of its street.',
+  scoreTabs: { homes: 'Homes', areas: 'Areas', criteria: 'Criteria' },
+  noDestinations: 'Travel times do not count yet: add a destination under Criteria.',
+  openTable: 'Compare in a table',
+  closeTable: 'Close the table',
+  tableNote:
+    'Click a title to sort. An address shows the home on the map. What matters is set under Criteria.',
+  columns: {
+    rank: '#',
+    score: 'Score',
+    address: 'Address',
+    price: '€',
+    area: 'm²',
+    perM2: '€/m²',
+    aboveArea: 'vs area',
+    rooms: 'Rooms',
+    floor: 'Floor',
+    year: 'Built',
+    free: 'Free',
+  },
+  aboveAreaHint:
+    'Compared with the average €/m² of homes with as many rooms in the postal area. For rents that is what tenants of non-subsidised homes paid in the last years on record. It is estimated where none is published.',
+  signedPercent: (share: number) => {
+    const percent = Math.round(share * 100);
+    return `${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)} %`;
+  },
+  noValue: '–',
+  now: 'now',
+  removeHomeAt: (address: string) => `Remove ${address}`,
+  onFloor: (floor: string) => `floor ${floor}`,
   notOnMap: 'not on the map',
   notOnMapNote: 'This address was not found. Set it on the map to have it scored.',
   outsideHomes: 'no residential area here',

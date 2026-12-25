@@ -66,7 +66,12 @@ interface Handlers {
   onDeselect(): void;
 }
 
+/** Parts of the panel, of which one is shown at a time. */
+const tabs = ['homes', 'areas', 'criteria'] as const;
+export type PanelTab = (typeof tabs)[number];
+
 export interface ScorePanel {
+  showTab(tab: PanelTab): void;
   /** Rebuilds destinations and criteria. Loses focus, so not for every change. */
   showSettings(
     settings: ScoreSettings,
@@ -143,14 +148,49 @@ export function createScorePanel(
   sources.append(sourceSummary, sourceList);
 
   const body = element('div', 'score-body');
-  body.append(
-    sources,
-    homes,
+  const settingsPart = element('div');
+  settingsPart.append(
     section(strings.destinations, destinations, dateLabel, dateProblem, destinationNote, add),
     section(strings.criteria, criteria, button(strings.resetScore, handlers.onReset)),
-    section(strings.bestPlaces, results),
+    sources,
   );
-  container.replaceChildren(header, body, selected);
+  const parts: Readonly<Record<PanelTab, HTMLElement>> = {
+    homes,
+    areas: section(strings.bestPlaces, results),
+    criteria: settingsPart,
+  };
+  const tabList = element('div', 'tabs');
+  tabList.setAttribute('role', 'tablist');
+  const tabButtons = tabs.map((tab, index) => {
+    const created = button(strings.scoreTabs[tab], () => showTab(tab));
+    created.id = `score-tab-${tab}`;
+    created.setAttribute('role', 'tab');
+    created.setAttribute('aria-controls', `score-part-${tab}`);
+    parts[tab].id = `score-part-${tab}`;
+    parts[tab].setAttribute('role', 'tabpanel');
+    parts[tab].setAttribute('aria-labelledby', created.id);
+    created.addEventListener('keydown', ({ key }) => {
+      const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+      const next = tabs[(index + step + tabs.length) % tabs.length];
+      if (step === 0 || next === undefined) return;
+      showTab(next);
+      tabButtons.find(({ id }) => id === `score-tab-${next}`)?.focus();
+    });
+    return created;
+  });
+  tabList.append(...tabButtons);
+  function showTab(tab: PanelTab): void {
+    for (const [index, each] of tabs.entries()) {
+      parts[each].hidden = each !== tab;
+      const own = tabButtons[index];
+      own?.setAttribute('aria-selected', String(each === tab));
+      if (own) own.tabIndex = each === tab ? 0 : -1;
+    }
+    body.scrollTop = 0;
+  }
+  body.append(...tabs.map((tab) => parts[tab]));
+  showTab('areas');
+  container.replaceChildren(header, tabList, body, selected);
 
   function showAdd(): void {
     add.textContent = isAdding ? strings.cancelAdding : strings.addDestination;
@@ -163,6 +203,7 @@ export function createScorePanel(
   }
 
   return {
+    showTab,
     showSettings(settings, date, typesFor) {
       dateInput.value = date;
       showDate();
@@ -224,10 +265,13 @@ export function createScorePanel(
         list.some(({ isFailing }) => isFailing),
         list[0]?.place === 'online',
       );
-      sources.classList.toggle(
-        'is-failing',
-        list.some(({ isFailing }) => isFailing),
-      );
+      const hasFailing = list.some(({ isFailing }) => isFailing);
+      if (hasFailing !== sources.classList.contains('is-failing')) {
+        sources.classList.toggle('is-failing', hasFailing);
+        // A problem shows whichever part is open.
+        if (hasFailing) body.prepend(sources);
+        else settingsPart.append(sources);
+      }
       sourceList.replaceChildren(...list.flatMap(sourceRow));
     },
     showStatus(id, by, status) {

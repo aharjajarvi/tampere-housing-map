@@ -138,6 +138,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.10 | S | A list of the ten best places, spread out rather than adjacent; selecting one moves the map there. |
 | FR-7.11 | S | Settings and destinations survive a reload. They stay in the browser and out of the page address. |
 | FR-7.13 | S | The panel tells where each kind of data comes from, whether it is on this computer or online, and when a routing engine does not answer. |
+| FR-7.15 | S | The panel is split into three parts, of which one is open at a time: homes, areas and criteria. A routing engine that does not answer is reported in all of them. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ## 5. Non-functional requirements
@@ -294,7 +295,8 @@ interface AdReader {
 
 Permitted ways for listing data to enter:
 
-1. **Text the user has copied** from a results page and pasted (built: `copiedPage.ts`).
+1. **Text the user has copied** from a results page and pasted (built: `vuokraovi.ts`,
+   `oikotie.ts`).
 2. **Manual entry** by the user (FR-6.2).
 3. **File import** of JSON or CSV the user has prepared (FR-6.3).
 4. **The user's own alert emails**, parsed from files the user exports.
@@ -305,15 +307,19 @@ Each new way is one more `AdReader`, or, if it is not text, a module that hands 
 of a site can also limit what its users collect by hand (see `DATA_SOURCES.md`); keeping
 to them is up to the user.
 
-**Reading copied text.** One line in every ad has the form "Kerrostalo | 2h + k + s"; the
-address follows it, and rent, size and year follow their labels. Only rental ads in this one
-form are read so far. Names of landlords are in the text but are not kept. If the browser put
+**Reading copied text.** In a Vuokraovi ad one line has the form "Kerrostalo | 2h + k + s"; the
+address follows it, and rent, size and year follow their labels. In an Oikotie ad the address
+is the line before the rent ("845 € / kk"); it tells the floor, but not the layout or when
+the home comes free. Only rental ads are read so far. Text from both can be pasted at once. Names of landlords are in the text but are not kept. If the browser put
 formatted text on the clipboard too, links to the ads are taken from it by address; this has
 been tested only with made-up pages.
 
 **Adding more.** Pasting again adds to the list. With links, an ad with the same link is the
-same home. Without them it is only when address, size, layout and rent all match: two alike
-flats in one building are often on different pages, and must not become one. So a home whose
+same home. Otherwise it is only when street address, municipality, size and rent all match, and
+layout and floor do not differ: two alike flats in one building are often on different pages,
+and must not become one. Rents are compared in whole euros, as Oikotie rounds them, and
+districts not at all, as sites name them differently. The merged home keeps what either ad tells;
+of 24 Oikotie ads tried, 17 were found among 50 Vuokraovi ones. So a home whose
 rent has changed is added again.
 
 **Finding addresses.** `Geocoder` has one implementation, which asks the user's own MOTIS
@@ -324,10 +330,15 @@ found to the building and 4 only as a street, where the home is put at the stree
 and marked "street only". The user can move any home.
 
 **Ranking.** Homes are scored by the criteria of 6.7, with two changes: the home's own price
-per m² takes the place of the area's, whose average is shown beside it, and availability is
-left out. Travel times and walks are those of the residential hexagon the home is in, or one
+per m² takes the place of the area's, whose average for homes with as many rooms is shown
+beside it, and availability is left out. Travel times and walks are those of the residential hexagon the home is in, or one
 within two hexagons of it. Homes are ranked only while the score is set to the same kind of price;
 importing rentals switches it to renting. Equal whole scores share a rank.
+
+**Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, price, size,
+€/m², difference from the area's average, rooms, floor, year, when free, and a column for each
+criterion in use. Any column sorts; unknown values go last. The average is of non-subsidised
+homes (*vapaarahoitteiset*), or an estimate, and the ads do not say which kind they are.
 
 **Storage.** Homes are kept in the browser's local storage and nowhere else: not in the page
 address, not in files. A hundred homes take about 40 kB. Export is not built.

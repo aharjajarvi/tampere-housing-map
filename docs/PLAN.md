@@ -162,6 +162,8 @@ Outcome: housing ads appear on the map with travel time, green and price context
 - [x] P6-1 `Listing` type, `AdReader` interface, store in the browser (spec 6.4). JSON export is left for P6-4.
 - [x] P6-2 Geocoding: the local engine's own address search. 41 of 45 real addresses found to the building, 4 to the street.
 - [x] P6-8 Import by pasting copied rental ads; pasting again adds more (FR-6.7).
+- [x] P6-10 Read copied Oikotie pages, and recognise homes advertised on both sites.
+- [x] P6-11 Sortable table of homes with €/m² and the area's average; "Find places" split into Homes, Areas and Criteria.
 - [x] P6-9 Rank homes by the area score with their own rent; list, numbered markers, hover card, details (FR-6.8).
 - [ ] P6-3 Manual entry form (FR-6.1, FR-6.2).
 - [ ] P6-4 File import source (FR-6.3).

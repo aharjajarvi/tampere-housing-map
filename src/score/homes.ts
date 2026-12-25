@@ -1,4 +1,5 @@
 import { gridDiskDistances } from 'h3-js';
+import type { DwellingType } from '../prices/types';
 import { strings } from '../strings';
 import type { PriceKind } from './settings';
 import type { Criterion, Place } from './view';
@@ -8,6 +9,13 @@ export interface HomePrice {
   readonly kind: PriceKind;
   /** Euros per square metre, a month for rents; null when not known. */
   readonly perM2: number | null;
+  readonly rooms: number | null;
+}
+
+/** Prices are published for flats of one, two, and three or more rooms. */
+export function typeForRooms(rooms: number | null): DwellingType | null {
+  if (rooms === null || rooms < 1) return null;
+  return rooms === 1 ? 'flat1' : rooms === 2 ? 'flat2' : 'flat3';
 }
 
 /** Homes next to a road or a new area can stand just outside the residential hexagons. */

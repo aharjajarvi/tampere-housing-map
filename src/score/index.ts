@@ -23,7 +23,7 @@ import { bestPlaces } from './best';
 import { carMinutes, DestinationCarTimes } from './carTimes';
 import { DestinationTimes } from './destinations';
 import { scoreCard } from './card';
-import { homeCriteria, nearestPlace, type HomePrice } from './homes';
+import { homeCriteria, nearestPlace, typeForRooms, type HomePrice } from './homes';
 import { createScorePanel, type SelectedPlace } from './panel';
 import { listSources, type Fetched } from './sources';
 import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
@@ -43,6 +43,7 @@ import {
 } from './settings';
 import type { ScoreCell } from './types';
 import type { DwellingType } from '../prices/types';
+import type { PanelTab } from './panel';
 import {
   assess,
   describeParts,
@@ -82,6 +83,8 @@ export interface AreaScore {
   /** Whether prices are for buying or renting. */
   readonly priceKind: PriceKind;
   setPriceKind(kind: PriceKind): void;
+  readonly hasDestinations: boolean;
+  showTab(tab: PanelTab): void;
   /**
    * Scores a home by its own price. Null outside the study area's residential parts, while
    * waiting, or with no criterion in use.
@@ -103,6 +106,8 @@ export interface ScoredHome {
   readonly scored: ScoredPlace;
   /** What it was scored by. */
   readonly criteria: readonly Criterion[];
+  /** Average €/m² of homes with as many rooms in its postal area; null when not known. */
+  readonly areaPrice: number | null;
 }
 
 interface Options {
@@ -618,6 +623,10 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     get priceKind() {
       return settings.price.kind;
     },
+    get hasDestinations() {
+      return settings.destinations.length > 0;
+    },
+    showTab: (tab) => panel.showTab(tab),
     setPriceKind(kind) {
       const { type } = settings.price;
       const types = typesFor(kind);
@@ -626,9 +635,19 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     scoreHome(position, price) {
       const place = isWaiting ? undefined : nearestPlace(cellAt(position), placesByCell);
       if (!place) return null;
-      const own = homeCriteria(criteria, price);
+      const type = typeForRooms(price.rooms) ?? settings.price.type;
+      // The home is compared with others of its size, whatever size is looked for.
+      const area = priceCriterion(
+        { ...settings, price: { ...settings.price, type } },
+        priceAt({ ...settings.price, type }),
+        priceYears(tableFor(settings.price.kind, prices)),
+      );
+      const own = homeCriteria(
+        criteria.map((criterion) => (criterion.id === area.id ? area : criterion)),
+        price,
+      );
       const result = assess(place, own);
-      return result && { scored: { place, result }, criteria: own };
+      return result && { scored: { place, result }, criteria: own, areaPrice: area.valueAt(place) };
     },
     colorOf({ scored: { result } }) {
       if (result.status === 'ruled-out') return config.ruledOutColor;

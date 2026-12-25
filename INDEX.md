@@ -32,7 +32,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/layers/` | Overlay type, layer registry, layer panel |
 | `src/coverage/` | Reachable area: grid computation, request handling, bands, controls |
 | `src/green/` | Region-wide land cover, Tampere's green cover, parks |
-| `src/prices/` | Housing prices and rents: measures, colouring, selectors |
+| `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/readout.ts` | Box next to the pointer, shared by travel times and prices |
 | `src/data.ts` | Loading of pipeline output |
 | `src/urlState.ts` | Reading and writing the bookmarkable address |

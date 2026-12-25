@@ -161,15 +161,21 @@ export const landCover = {
 
 /** Housing prices by postal code area. */
 export const prices = {
-  /** One hue, darkest for the highest prices. One colour more than there are breaks. */
-  colors: ['#d9c9f0', '#bda3e2', '#9f7cd0', '#8056b9', '#60359c', '#3d1873'],
-  opacity: 0.75,
+  /**
+   * Lightest for the lowest prices. Runs through several hues, and steadily darker,
+   * so that neighbouring classes stay apart, also for colour-blind readers. Keeps
+   * clear of the orange used for travel times.
+   */
+  colors: ['#fbf2a0', '#b2dfa0', '#5cbfc0', '#2a8fc6', '#2a58ab', '#0f1a5e'],
+  opacity: 0.9,
   noDataColor: '#8a8a94',
-  borderColor: '#75708a',
-  /** Fixed, so that colours mean the same for every year and dwelling type. */
-  saleBreaks: [1500, 2000, 2500, 3000, 4000],
-  /** Per month. Shared by both rent tables. */
-  rentBreaks: [13, 15, 17, 19, 21],
+  borderColor: '#5f6b7a',
+  trendColor: '#2a58ab',
+  /** Class limits are rounded to these: euros per square metre, and the same a month. */
+  saleBreakStep: 50,
+  rentBreakStep: 0.5,
+  /** Square metres accepted for calculating totals. */
+  maxSizeM2: 1000,
 } as const;
 
 export const parks = { color: '#2e8b57' } as const;

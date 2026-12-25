@@ -78,7 +78,7 @@ const [transit, parks, prices] = await Promise.all([transitData, parkData, price
 const readout = new Readout(map);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
-if (prices) addPrices(map, registry, readout, prices);
+if (prices) addPrices(map, registry, readout, origin, prices);
 if (parks) registry.register(parksOverlay(map, parks));
 renderLayerPanel(element('layer-panel'), registry);
 if (transit) {

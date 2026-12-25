@@ -94,6 +94,78 @@ body {
   margin-top: 6px;
 }
 
+.price-size {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.price-size input {
+  min-width: 0;
+  font: inherit;
+}
+
+.price-total {
+  font-weight: 600;
+}
+
+.price-trend {
+  padding-top: 6px;
+  border-top: 1px solid #eee;
+}
+
+.price-trend h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.price-trend svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.price-trend text {
+  fill: #666;
+  font-size: 9px;
+}
+
+.price-trend table {
+  font-size: 12px;
+}
+
+.price-trend th {
+  padding-right: 8px;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.price-trend summary {
+  font-size: 12px;
+}
+
+.trend-grid {
+  stroke: #e4e4e4;
+}
+
+.trend-crosshair {
+  stroke: #999;
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend-marker {
+  stroke: #fff;
+  stroke-width: 2;
+}
+
 .legend {
   display: grid;
   grid-template-columns: 1fr 1fr;

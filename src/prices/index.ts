@@ -1,12 +1,15 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { attributions, baseMap, prices } from '../config';
 import { loadProcessed } from '../data';
+import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
+import type { Origin } from '../origin';
 import type { Readout } from '../readout';
 import { strings } from '../strings';
+import { areaAt, latestPrices, type LatestPrices } from './lookup';
 import { rentMeasures, saleMeasure } from './measures';
 import { createPricePanel } from './panel';
-import type { PostalAreaCollection, PriceTable, RentTables } from './types';
+import type { PostalAreaCollection, PostalAreaProperties, PriceTable, RentTables } from './types';
 import { describeArea, shadeAreas } from './view';
 
 const PRICES = 'prices';
@@ -27,13 +30,28 @@ export async function loadPriceData(): Promise<PriceData> {
   return { areas, sale, rent };
 }
 
+/** What is known about prices at a position, for annotating listings. */
+export interface AreaPrices {
+  readonly area: PostalAreaProperties;
+  readonly sale: LatestPrices;
+  /** Of the larger area around it, and only in Tampere. */
+  readonly rent: LatestPrices;
+  readonly archivedRent: LatestPrices;
+}
+
+export interface Prices {
+  /** Newest prices of each kind, whatever the layer shows. Null outside the study area. */
+  priceAt(position: LonLat): AreaPrices | null;
+}
+
 /** Colours postal areas by price. The map's style must have loaded. */
 export function addPrices(
   map: MapLibreMap,
   registry: LayerRegistry,
   readout: Readout,
+  origin: Origin,
   { areas, sale, rent }: PriceData,
-): void {
+): Prices {
   const panel = createPricePanel([saleMeasure(sale), ...rentMeasures(rent)], (view) => {
     map.getSource<GeoJSONSource>(PRICES)?.setData(shadeAreas(areas, view));
     readout.hide();
@@ -82,6 +100,25 @@ export function addPrices(
     const area = postalAreas.get(String(hit?.properties.postalCode));
     return area ? describeArea(area, panel.view) : null;
   });
+
+  const showTrend = (position: LonLat | null) =>
+    panel.showTrend(position && areaAt(areas, position));
+  origin.onChange(showTrend);
+  showTrend(origin.position);
+
+  return {
+    priceAt(position) {
+      const area = areaAt(areas, position);
+      return (
+        area && {
+          area,
+          sale: latestPrices(sale, area.postalCode),
+          rent: latestPrices(rent.current, area.postalCode),
+          archivedRent: latestPrices(rent.archived, area.postalCode),
+        }
+      );
+    },
+  };
 }
 
 /** Diagonal lines on a transparent square that repeats without seams. */

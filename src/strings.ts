@@ -88,6 +88,12 @@ export const strings = {
   rentValue: (rent: number) => `${rent.toFixed(2)} €/m² a month`,
   tenancyCount: (count: number) =>
     count === 1 ? '1 tenancy' : `${count.toLocaleString('en-GB')} tenancies`,
+  dwellingSize: 'Size, m²',
+  dwellingSizeHint: 'for a total price',
+  saleTotal: (price: number, sizeM2: number) =>
+    `About ${(Math.round((price * sizeM2) / 1000) * 1000).toLocaleString('en-GB')} € for ${sizeM2} m²`,
+  rentTotal: (rent: number, sizeM2: number) =>
+    `About ${(Math.round((rent * sizeM2) / 10) * 10).toLocaleString('en-GB')} € a month for ${sizeM2} m²`,
   priceWithheld: 'Price withheld',
   noPrice: 'No data',
   noPriceLegend: 'No data',
@@ -95,6 +101,10 @@ export const strings = {
   priceFrom: (price: string) => `${price} or more`,
   postalArea: (code: string, name: string, municipality: string) =>
     `${code} ${name}${municipality ? `, ${municipality}` : ''}`,
+  trendNoPlace: 'Choose a place on the map to see the price history of its area here.',
+  trendNoPrices: 'No prices have been published for this choice.',
+  trendLabel: (type: string, measure: string) => `Line chart: ${type}, ${measure}`,
+  trendTable: 'Show as a table',
   pricesFailed: 'Price data could not be loaded. Run "npm run data", then reload the page.',
 
   transitTitle: 'Public transport',

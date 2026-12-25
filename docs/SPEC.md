@@ -101,6 +101,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-5.3 | M | Areas with suppressed or missing values are drawn as "no data", not as zero. The number of sales behind each value is visible. |
 | FR-5.4 | S | Rent per square metre, at the best granularity that is available (see section 9). |
 | FR-5.5 | C | Price trend for a selected area as a small chart. |
+| FR-5.6 | S | With a dwelling size in m², show the total sale price or monthly rent it gives in each area. |
 
 ### 4.6 Listings (FR-6, Phase 6)
 
@@ -298,7 +299,9 @@ What earlier phases must do to keep this possible:
 
 - The layer registry (6.6) accepts point layers with popups and filters.
 - Coverage exposes `travelTimeAt(position)`, so any point can be annotated.
-- The price layer exposes `priceAt(position)`.
+- The price layer exposes `priceAt(position)`: the postal area, and the newest
+  published sale price, current rent and archived rent of each dwelling type, each
+  with its period and count.
 
 ### 6.5 Data pipeline
 
@@ -334,12 +337,24 @@ app's colours, and all other classes become transparent (`src/green/recolor.ts`)
 
 Housing prices are one overlay with selectors for the measure (sale price, current
 rent, archived rent), dwelling type and period. The selectors sit with the legend,
-so they show only while the layer is on. Colour limits are fixed per measure, so
-that a colour means the same in every year and dwelling type. Areas without a
+so they show only while the layer is on. Colour limits split the newest prices of
+the chosen measure and dwelling type into classes with about as many areas each, so
+that differences stand out also where prices are close (`src/prices/scale.ts`). A
+colour therefore means the same in every period, but not across dwelling types or
+measures; the legend gives the limits. Areas without a
 price are hatched. Price areas cover the whole map and clicks choose a place, so
 details appear on hover instead: the area, its price, and the number of sales or
 tenancies; withheld prices are told apart from missing ones. The hover box
 (`src/readout.ts`) is shared with travel times.
+
+Below the legend, a small chart shows the price history of the area around the chosen
+place, for the measure and dwelling type in view. Periods without a price are gaps.
+Its axis fits the prices and does not start at zero. The same values can be opened as
+a table.
+
+With a size entered, the hover box and the chart also give a total: the average price
+per m² times the size, rounded to 1,000 € for sales and 10 € for monthly rents. The
+size does not change the colours.
 
 Transit registers two overlays, lines and stops, which include trains and stations. Filtering and highlighting
 (FR-2.3 to FR-2.5) are computed in `src/transit/view.ts` and handed to the map as
@@ -349,8 +364,8 @@ share the clicked street, a popup asks which one to highlight.
 Bookmarks (FR-1.4): the map view, chosen place, travel-time limit, date and time,
 direction, bands and visible layers are kept after `#` in the address, which
 browsers do not send to servers. Malformed parts are ignored, and a date that is
-no longer available falls back to the default. Transit filters, price selections
-and layer opacity are not kept. See `src/urlState.ts`.
+no longer available falls back to the default. Transit filters, price selections,
+the dwelling size and layer opacity are not kept. See `src/urlState.ts`.
 
 `data/processed/` is Vite's public directory: its files are served at the site
 root and copied into production builds.

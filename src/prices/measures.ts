@@ -9,10 +9,12 @@ export interface Measure {
   readonly table: PriceTable;
   /** Dwelling types the table has, in display order. */
   readonly types: readonly DwellingType[];
-  /** Upper limits of every colour class except the last. */
-  readonly breaks: readonly number[];
+  /** Limits between colours are multiples of this. */
+  readonly breakStep: number;
   /** With the unit. */
   readonly formatPrice: (price: number) => string;
+  /** The price of a dwelling, from the price per square metre and its size. */
+  readonly formatTotal: (price: number, sizeM2: number) => string;
   /** How many sales or tenancies a price is based on. */
   readonly formatCount: (count: number) => string;
   readonly note?: string;
@@ -24,8 +26,9 @@ export function saleMeasure(table: PriceTable): Measure {
     label: strings.salePrice,
     table,
     types: ['flat1', 'flat2', 'flat3', 'terraced'],
-    breaks: prices.saleBreaks,
+    breakStep: prices.saleBreakStep,
     formatPrice: strings.salePriceValue,
+    formatTotal: strings.saleTotal,
     formatCount: strings.saleCount,
   };
 }
@@ -33,8 +36,9 @@ export function saleMeasure(table: PriceTable): Measure {
 export function rentMeasures({ current, archived }: RentTables): Measure[] {
   const common = {
     types: ['flat1', 'flat2', 'flat3'],
-    breaks: prices.rentBreaks,
+    breakStep: prices.rentBreakStep,
     formatPrice: strings.rentValue,
+    formatTotal: strings.rentTotal,
     formatCount: strings.tenancyCount,
   } as const;
   return [

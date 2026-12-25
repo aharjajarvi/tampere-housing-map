@@ -106,11 +106,16 @@ Outcome: postal-code price map with type and year selection.
 - [x] P4-2 Fetch table 13mu for those postal codes; build `prices/sale.json`, keeping suppressed values as null and keeping sale counts. The table has 92 of the 133 areas.
 - [x] P4-3 Choropleth with legend, dwelling-type and year selectors, "no data" styling (FR-5.1 to FR-5.3).
 - [x] P4-4 Rents: fetch table 15fa; find the definition of the Tampere sub-areas; decide with the user whether to add the archived postal-code table (decided 2026-12-25: yes, as a separate choice with its end date); build `prices/rent.json` (FR-5.4).
-- [ ] P4-5 Expose `priceAt(position)` for later use by listings.
-- [ ] P4-6 Optional: price trend chart for a selected area (FR-5.5).
+- [x] P4-5 Expose `priceAt(position)` for later use by listings.
+- [x] P4-6 Optional: price trend chart for a selected area (FR-5.5). It follows the chosen place.
 - [x] P4-7 Unit tests for the statistics parsing (`tests/prices.test.ts`).
+- [x] P4-8 Added on request 2026-12-25: totals from a dwelling size (FR-5.6), and colours with more contrast.
 
 Acceptance: values for 33100, 33500 and 33720 on the map equal the figures in Statistics Finland's web interface for the same year and type.
+
+Accepted 2026-12-25: table 13mu was opened on pxdata.stat.fi for the three areas, and
+all 408 values (4 dwelling types, 2009 to 2025, price and number of sales) equal those
+the app shows, including which ones are withheld or missing. Rents were not compared.
 
 ## Phase 5: Self-hosted routing
 

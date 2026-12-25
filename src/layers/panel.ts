@@ -2,25 +2,38 @@ import { strings } from '../strings';
 import type { LayerRegistry } from './registry';
 import type { OverlayState } from './types';
 
-/** Fills `container` with one toggle and opacity slider per registered overlay. */
+/**
+ * Fills `container` with one toggle per registered overlay. Opacity and legend are folded
+ * away, and unfold for one overlay at a time: the one switched on last, or opened by hand.
+ */
 export function renderLayerPanel(container: HTMLElement, registry: LayerRegistry): void {
-  const title = document.createElement('h2');
-  title.textContent = strings.layerPanelTitle;
-
   const listed = registry.states.filter(({ overlay }) => overlay.isListed ?? true);
   if (listed.length === 0) {
     const empty = document.createElement('p');
     empty.textContent = strings.noLayers;
-    container.replaceChildren(title, empty);
+    container.replaceChildren(empty);
     return;
   }
 
+  // The panel is filled again as overlays arrive, which must not fold what is open.
+  const open =
+    container.querySelector<HTMLElement>('.layer-options:not([hidden])')?.dataset.overlay ??
+    listed.find(({ overlay, visible }) => visible && overlay.legend)?.overlay.id;
   const list = document.createElement('ul');
-  list.append(...listed.map((state) => renderOverlay(state, registry)));
-  container.replaceChildren(title, list);
+  const items = listed.map((state) => renderOverlay(state, registry, unfold));
+  function unfold(id: string | null): void {
+    for (const item of items) item.show(item.id === id);
+  }
+  unfold(open ?? null);
+  list.append(...items.map(({ element }) => element));
+  container.replaceChildren(list);
 }
 
-function renderOverlay({ overlay, visible, opacity }: OverlayState, registry: LayerRegistry) {
+function renderOverlay(
+  { overlay, visible, opacity }: OverlayState,
+  registry: LayerRegistry,
+  unfold: (id: string | null) => void,
+) {
   const toggle = document.createElement('input');
   toggle.type = 'checkbox';
   toggle.checked = visible;
@@ -33,22 +46,43 @@ function renderOverlay({ overlay, visible, opacity }: OverlayState, registry: La
   slider.min = '0';
   slider.max = '100';
   slider.value = String(Math.round(opacity * 100));
+  const sliderLabel = document.createElement('label');
+  sliderLabel.className = 'opacity';
+  sliderLabel.append(strings.opacity, slider);
   slider.setAttribute('aria-label', strings.opacityLabel(overlay.label));
 
-  const details = document.createElement('div');
-  details.hidden = !visible;
-  details.append(slider);
-  if (overlay.legend) details.append(overlay.legend());
+  const options = document.createElement('div');
+  options.className = 'layer-options';
+  options.dataset.overlay = overlay.id;
+  options.append(sliderLabel);
+  if (overlay.legend) options.append(overlay.legend());
+
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'more';
+  more.textContent = strings.layerOptions;
+  more.setAttribute('aria-label', strings.optionsOf(overlay.label));
+
+  function show(isOpen: boolean): void {
+    more.hidden = !toggle.checked;
+    options.hidden = !(isOpen && toggle.checked);
+    more.setAttribute('aria-expanded', String(!options.hidden));
+  }
 
   toggle.addEventListener('change', () => {
-    details.hidden = !toggle.checked;
     registry.setVisible(overlay.id, toggle.checked);
+    if (toggle.checked) unfold(overlay.id);
+    else show(false);
   });
+  more.addEventListener('click', () => unfold(options.hidden ? overlay.id : null));
   slider.addEventListener('input', () => {
     registry.setOpacity(overlay.id, Number(slider.value) / 100);
   });
 
-  const item = document.createElement('li');
-  item.append(label, details);
-  return item;
+  const row = document.createElement('div');
+  row.className = 'layer-row';
+  row.append(label, more);
+  const element = document.createElement('li');
+  element.append(row, options);
+  return { id: overlay.id, element, show };
 }

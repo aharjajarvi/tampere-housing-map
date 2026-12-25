@@ -12,6 +12,8 @@ export interface Place {
   readonly cell: string;
   readonly position: LonLat;
   readonly postalCode: string;
+  /** Its name. */
+  readonly municipality: string;
   /** Walking distances in metres; null when there is none in the study area. */
   readonly metres: Readonly<Record<Amenity, number | null>>;
   readonly groceryName: string | null;
@@ -100,19 +102,32 @@ export function describeResult(result: Score): string {
   }
 }
 
-/** One line per criterion in use. */
+/** One criterion in words, for a table or a line of text. */
+export interface PartText {
+  readonly label: string;
+  readonly value: string;
+  /** Empty when there is nothing to give points for. */
+  readonly points: string;
+}
+
+/** One entry per criterion in use. */
 export function describeParts(
   { place, result }: ScoredPlace,
   criteria: readonly Criterion[],
-): string[] {
+): PartText[] {
   return result.parts.flatMap((part) => {
     const criterion = criteria.find(({ id }) => id === part.id);
     if (!criterion) return [];
-    return [`${criterion.label}: ${criterion.describe(part.value, place)}${points(part)}`];
+    const { label } = criterion;
+    return [{ label, value: criterion.describe(part.value, place), points: points(part) }];
   });
 }
 
 function points({ points, rulesOut }: Part): string {
-  if (rulesOut) return `, ${strings.beyondLimit}`;
-  return points === null ? '' : `, ${strings.points(Math.round(points))}`;
+  if (rulesOut) return strings.beyondLimit;
+  return points === null ? '' : strings.points(Math.round(points));
+}
+
+export function toLine({ label, value, points }: PartText): string {
+  return `${label}: ${value}${points && `, ${points}`}`;
 }

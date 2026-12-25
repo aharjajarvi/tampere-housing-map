@@ -31,6 +31,8 @@ interface Options {
   readonly origin: Origin;
   readonly readout: Readout;
   readonly provider: RoutingProvider;
+  /** Where travel times come from, in words. */
+  readonly source: string;
   readonly feed: TransitMeta;
   readonly initial: Partial<CoverageSettings>;
   readonly onSettings: () => void;
@@ -40,7 +42,7 @@ interface Options {
 export function addCoverage(
   map: MapLibreMap,
   registry: LayerRegistry,
-  { panelContainer, origin, readout, provider, feed, initial, onSettings }: Options,
+  { panelContainer, origin, readout, provider, source, feed, initial, onSettings }: Options,
 ): Coverage {
   let times: TravelTimes = new Map();
 
@@ -61,18 +63,24 @@ export function addCoverage(
 
   const today = finnishDate();
   const dates = selectableDates(feed, today);
-  const panel = renderCoveragePanel(panelContainer, dates, initialSettings(initial, dates, today), {
-    onShading() {
-      map.setFilter(COVERAGE, withinLimit(panel.settings));
-      map.setPaintProperty(COVERAGE, 'fill-color', fillColor(panel.settings));
-      onSettings();
+  const panel = renderCoveragePanel(
+    panelContainer,
+    dates,
+    initialSettings(initial, dates, today),
+    source,
+    {
+      onShading() {
+        map.setFilter(COVERAGE, withinLimit(panel.settings));
+        map.setPaintProperty(COVERAGE, 'fill-color', fillColor(panel.settings));
+        onSettings();
+      },
+      onDeparture() {
+        reload();
+        onSettings();
+      },
+      onRetry: () => loader.retry(),
     },
-    onDeparture() {
-      reload();
-      onSettings();
-    },
-    onRetry: () => loader.retry(),
-  });
+  );
 
   registry.register({
     id: COVERAGE,

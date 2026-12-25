@@ -13,21 +13,26 @@ import {
   type CarSettings,
   type Destination,
   type PriceKind,
+  type PriceSettings,
   type ScoreSettings,
 } from './settings';
 import type { DwellingType } from '../prices/types';
+import type { SourceInfo } from './sources';
+import type { PartText } from './view';
 
 /** A ranked place in the list of the best ones. */
 export interface BestEntry {
   readonly cell: string;
   readonly name: string;
   readonly score: number;
+  /** Whether its price is an estimate. */
+  readonly isEstimate: boolean;
 }
 
 export interface SelectedPlace {
   readonly title: string;
   readonly result: string;
-  readonly lines: readonly string[];
+  readonly parts: readonly PartText[];
 }
 
 export type RequestStatus = CarStatus;
@@ -41,10 +46,12 @@ interface Handlers {
   onAdding(adding: boolean): void;
   onRemove(id: string): void;
   onDestination(id: string, change: Partial<Pick<Destination, 'name' | 'time'>>): void;
+  /** Which ways of getting there count. */
+  onTravel(id: string, by: Readonly<Record<TravelMode, boolean>>): void;
   onTransit(id: string, change: Partial<CriterionSettings>): void;
   onCar(id: string, change: Partial<CarSettings>): void;
   onNearby(amenity: Amenity, change: Partial<CriterionSettings>): void;
-  onPrice(change: Partial<CriterionSettings>): void;
+  onPrice(change: Partial<Omit<PriceSettings, 'kind' | 'type'>>): void;
   onPriceChoice(kind: PriceKind, type: DwellingType): void;
   onRetry(id: string, by: TravelMode): void;
   onBest(cell: string): void;
@@ -58,6 +65,7 @@ export interface ScorePanel {
     typesFor: (kind: PriceKind) => readonly DwellingType[],
   ): void;
   showAdding(adding: boolean): void;
+  showSources(sources: readonly SourceInfo[]): void;
   showStatus(id: string, by: TravelMode, status: RequestStatus): void;
   /** `message` stands in for the results when there are none; `hint` goes with them. */
   showResults(
@@ -94,8 +102,15 @@ export function createScorePanel(
   close.className = 'close';
   header.append(title, close);
 
+  const sources = document.createElement('details');
+  sources.className = 'sources';
+  const sourceSummary = document.createElement('summary');
+  const sourceList = document.createElement('dl');
+  sources.append(sourceSummary, sourceList);
+
   const body = element('div', 'score-body');
   body.append(
+    sources,
     section(strings.destinations, destinations, destinationNote, add),
     section(strings.criteria, criteria, button(strings.resetScore, handlers.onReset)),
     section(strings.bestPlaces, results),
@@ -116,39 +131,19 @@ export function createScorePanel(
     showSettings(settings, typesFor) {
       isFull = settings.destinations.length >= config.maxDestinations;
       showAdd();
-      destinations.replaceChildren(
-        ...settings.destinations.map((destination) => destinationRow(destination, handlers)),
-      );
       statuses.clear();
-      criteria.replaceChildren(
-        ...settings.destinations.flatMap(({ id, name, transit, car }) => {
-          const status = element('div', 'score-status');
-          statuses.set(`transit ${id}`, status);
-          const carStatus = element('div', 'score-status');
-          statuses.set(`car ${id}`, carStatus);
-          const transitRow = criterionRow({
-            id,
-            label: strings.transitTo(name),
-            settings: transit,
-            unit: strings.minutesUnit,
-            step: 1,
-            max: 60,
-            extra: [status],
-            onChange: (change) => handlers.onTransit(id, change),
-          });
-          const carRow = criterionRow({
-            id: `${id}-car`,
-            label: strings.carTo(name),
-            settings: car,
-            isAvailable: hasCarTimes,
-            unit: strings.minutesUnit,
-            step: 1,
-            max: config.car.maxMinutes,
-            extra: [carStatus, allowances(car, (change) => handlers.onCar(id, change))],
-            onChange: (change) => handlers.onCar(id, change),
-          });
-          return [transitRow, carRow];
+      destinations.replaceChildren(
+        ...settings.destinations.map((destination) => {
+          const { id } = destination;
+          const status = { transit: element('div'), car: element('div') };
+          for (const by of ['transit', 'car'] as const) {
+            status[by].className = 'score-status';
+            statuses.set(`${by} ${id}`, status[by]);
+          }
+          return destinationCard(destination, status, hasCarTimes, handlers);
         }),
+      );
+      criteria.replaceChildren(
         ...amenities.map((amenity) =>
           criterionRow({
             id: amenity,
@@ -166,18 +161,29 @@ export function createScorePanel(
           settings: settings.price,
           unit: strings.priceUnit(settings.price.kind),
           step: settings.price.kind === 'sale' ? 50 : 0.5,
-          extra: [priceChoice(settings.price, typesFor, handlers.onPriceChoice)],
+          extra: [
+            priceChoice(settings.price, typesFor, handlers.onPriceChoice),
+            estimateSwitch(settings.price.estimate, handlers.onPrice),
+          ],
           onChange: handlers.onPrice,
         }),
         note(strings.walkNote),
-        ...(hasCarTimes || settings.destinations.length === 0
-          ? []
-          : [note(strings.carUnavailable)]),
       );
     },
     showAdding(adding) {
       isAdding = adding;
       showAdd();
+    },
+    showSources(list) {
+      sourceSummary.textContent = strings.sourceSummary(
+        list.some(({ isFailing }) => isFailing),
+        list[0]?.place === 'online',
+      );
+      sources.classList.toggle(
+        'is-failing',
+        list.some(({ isFailing }) => isFailing),
+      );
+      sourceList.replaceChildren(...list.flatMap(sourceRow));
     },
     showStatus(id, by, status) {
       const place = statuses.get(`${by} ${id}`);
@@ -199,11 +205,18 @@ export function createScorePanel(
       }
       const list = document.createElement('ol');
       list.append(
-        ...best.map(({ cell, name, score }) => {
+        ...best.map(({ cell, name, score, isEstimate }) => {
           const go = button('', () => handlers.onBest(cell));
           const value = document.createElement('strong');
           value.textContent = String(Math.round(score));
-          go.append(name, value);
+          const place = element('span');
+          place.append(name);
+          if (isEstimate) {
+            const estimate = element('small');
+            estimate.textContent = strings.priceEstimated;
+            place.append(' ', estimate);
+          }
+          go.append(place, value);
           const item = document.createElement('li');
           item.append(go);
           return item;
@@ -229,29 +242,44 @@ export function createScorePanel(
       const strong = document.createElement('strong');
       strong.textContent = place.result;
       result.append(strong);
-      selected.replaceChildren(
-        top,
-        result,
-        ...place.lines.map((line) => {
-          const text = element('p');
-          text.textContent = line;
-          return text;
-        }),
-      );
+      selected.replaceChildren(top, result, partTable(place.parts));
     },
   };
 }
 
-function destinationRow({ id, name, time }: Destination, handlers: Handlers): HTMLElement {
+/** A destination with how to get there, and what matters about each way in use. */
+function destinationCard(
+  { id, name, time, transit, car }: Destination,
+  status: Readonly<Record<TravelMode, HTMLElement>>,
+  hasCarTimes: boolean,
+  handlers: Handlers,
+): HTMLElement {
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
   nameInput.value = name;
   nameInput.maxLength = 40;
   nameInput.setAttribute('aria-label', strings.destinationName);
-  // On change rather than input, because the names are repeated in the criteria.
+  // On change rather than input, because the name is repeated in other labels.
   nameInput.addEventListener('change', () => {
     handlers.onDestination(id, { name: nameInput.value.trim() || name });
   });
+  const remove = button('×', () => handlers.onRemove(id));
+  remove.className = 'close';
+  remove.setAttribute('aria-label', strings.removeDestination(name));
+  const top = element('header');
+  top.append(nameInput, remove);
+
+  const travel = select(strings.travelTo(name), [
+    ['transit', strings.travelBy.transit],
+    ['car', hasCarTimes ? strings.travelBy.car : strings.needsEngine(strings.travelBy.car)],
+    ['both', hasCarTimes ? strings.travelBy.both : strings.needsEngine(strings.travelBy.both)],
+    ['none', strings.travelBy.none],
+  ]);
+  for (const option of travel.options)
+    option.disabled = !hasCarTimes && (option.value === 'car' || option.value === 'both');
+  const usesCar = car.enabled && hasCarTimes;
+  travel.value = transit.enabled ? (usesCar ? 'both' : 'transit') : usesCar ? 'car' : 'none';
+
   const timeInput = document.createElement('input');
   timeInput.type = 'time';
   timeInput.required = true;
@@ -260,20 +288,57 @@ function destinationRow({ id, name, time }: Destination, handlers: Handlers): HT
   timeInput.addEventListener('input', () => {
     if (timeInput.value) handlers.onDestination(id, { time: timeInput.value });
   });
-  const remove = button('×', () => handlers.onRemove(id));
-  remove.className = 'close';
-  remove.setAttribute('aria-label', strings.removeDestination(name));
-  const row = element('div', 'destination');
-  row.append(nameInput, timeInput, remove);
-  return row;
+  const timeLabel = labelled(strings.arriveAt, timeInput);
+  const choices = element('div', 'travel');
+  choices.append(labelled(strings.travelByLabel, travel), timeLabel);
+
+  const transitPart = criterionRow({
+    id,
+    label: strings.transitTo(name),
+    heading: strings.travelBy.transit,
+    settings: transit,
+    unit: strings.minutesUnit,
+    step: 1,
+    max: config.transit.maxMinutes,
+    extra: [status.transit],
+    onChange: (change) => handlers.onTransit(id, change),
+  });
+  const carPart = criterionRow({
+    id: `${id}-car`,
+    label: strings.carTo(name),
+    heading: strings.travelBy.car,
+    settings: car,
+    unit: strings.minutesUnit,
+    step: 1,
+    max: config.car.maxMinutes,
+    extra: [status.car, allowances(car, (change) => handlers.onCar(id, change))],
+    onChange: (change) => handlers.onCar(id, change),
+  });
+
+  const card = element('div', 'destination');
+  card.append(top, choices, transitPart, carPart);
+  function show(): void {
+    const isBoth = travel.value === 'both';
+    transitPart.hidden = !isBoth && travel.value !== 'transit';
+    carPart.hidden = !isBoth && travel.value !== 'car';
+    // Drives do not depend on the time of day.
+    timeLabel.hidden = transitPart.hidden;
+    card.classList.toggle('has-both', isBoth);
+  }
+  travel.addEventListener('input', () => {
+    show();
+    handlers.onTravel(id, { transit: !transitPart.hidden, car: !carPart.hidden });
+  });
+  show();
+  return card;
 }
 
 interface Row {
   readonly id: string;
   readonly label: string;
+  /** Shown in place of the switch, for a criterion that is switched elsewhere. */
+  readonly heading?: string;
   readonly settings: CriterionSettings;
-  /** When false, the criterion can only be seen to exist. */
-  readonly isAvailable?: boolean;
   readonly unit: string;
   readonly step: number;
   readonly max?: number;
@@ -285,16 +350,15 @@ interface Row {
 function criterionRow({
   id,
   label,
+  heading,
   settings,
-  isAvailable = true,
   unit,
   step,
   max,
   extra,
   onChange,
 }: Row): HTMLElement {
-  const enabled = checkbox(settings.enabled && isAvailable, label);
-  enabled.input.disabled = !isAvailable;
+  const enabled = checkbox(settings.enabled, label);
   const weight = document.createElement('input');
   weight.type = 'range';
   weight.min = String(config.weights.min);
@@ -321,11 +385,16 @@ function criterionRow({
   const row = element('div', 'criterion');
   const rest = element('div', 'score-list');
   rest.append(...extra, weightLabel, limits);
-  row.append(enabled.label, rest);
+  if (heading === undefined) row.append(enabled.label, rest);
+  else {
+    const title = element('p', 'mode');
+    title.textContent = heading;
+    row.append(title, rest);
+  }
 
   let used = { ideal: settings.ideal, unacceptable: settings.unacceptable };
   function show(): void {
-    rest.hidden = !enabled.input.checked;
+    rest.hidden = heading === undefined && !enabled.input.checked;
     weightValue.textContent = weight.value;
     summary.textContent = strings.limits(
       used.ideal.toLocaleString('en-GB'),
@@ -365,6 +434,39 @@ function criterionRow({
   problem.hidden = true;
   show();
   return row;
+}
+
+function estimateSwitch(
+  estimate: boolean,
+  onChange: (change: Pick<PriceSettings, 'estimate'>) => void,
+): HTMLElement {
+  const { input, label } = checkbox(estimate, strings.estimatePrices);
+  input.addEventListener('input', () => onChange({ estimate: input.checked }));
+  return label;
+}
+
+function sourceRow({ what, place, detail, isFailing }: SourceInfo): HTMLElement[] {
+  const term = element('dt');
+  const badge = element('span', `badge badge-${isFailing ? 'failing' : place}`);
+  badge.textContent = isFailing ? strings.sourceFailing : strings.sourcePlaces[place];
+  term.append(what, badge);
+  const description = element('dd');
+  description.textContent = detail;
+  return [term, description];
+}
+
+function partTable(parts: readonly PartText[]): HTMLElement {
+  const table = document.createElement('table');
+  for (const { label, value, points } of parts) {
+    const row = table.insertRow();
+    const header = document.createElement('th');
+    header.scope = 'row';
+    header.textContent = label;
+    row.append(header);
+    row.insertCell().textContent = value;
+    row.insertCell().textContent = points;
+  }
+  return table;
 }
 
 function note(text: string): HTMLElement {

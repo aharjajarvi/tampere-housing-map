@@ -126,7 +126,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.1 | M | Colour every residential hexagon by a score from 0 to 100 that combines the criteria in use. |
 | FR-7.2 | M | Up to four destinations, set on the map and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
 | FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
-| FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type. |
+| FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
 | FR-7.5 | S | Closeness criteria: nearest green area, nearest lake, nearest grocery shop. |
 | FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, a switch to ignore it, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
 | FR-7.7 | M | Changing weights, values or switches updates the map without a new routing request. |
@@ -134,6 +134,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.9 | M | Places that lack a value for a criterion in use are drawn as "incomplete", say what is missing, and are not ranked. |
 | FR-7.10 | S | A list of the ten best places, spread out rather than adjacent; selecting one moves the map there. |
 | FR-7.11 | S | Settings and destinations survive a reload. They stay in the browser and out of the page address. |
+| FR-7.13 | S | The panel tells where each kind of data comes from, whether it is on this computer or online, and when a routing engine does not answer. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ## 5. Non-functional requirements
@@ -397,6 +398,11 @@ the dwelling size and layer opacity are not kept. See `src/urlState.ts`.
 `data/processed/` is Vite's public directory: its files are served at the site
 root and copied into production builds.
 
+**The left panel** has three sections, travel time, layers and public transport, of
+which one is open at a time. A layer's opacity, legend and selectors fold away too, one
+layer at a time, and unfold when it is switched on. Everything wraps to the panel's width,
+so it never scrolls sideways; in low windows it can still scroll up and down.
+
 ### 6.7 Area score
 
 Status: built (25 December 2026).
@@ -416,12 +422,12 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 
 | Criterion | Value | Source | Missing when |
 |---|---|---|---|
-| Public transport to a destination | Minutes for a typical arrival around the set time on a weekday, waiting included | `computeTravelTimes` with `arriveBy`, five routing requests per destination | Never: over 60 minutes gives no points |
+| Public transport to a destination | Minutes for a typical arrival around the set time on a weekday, waiting included | `computeTravelTimes` with `arriveBy`, five routing requests per destination | Never: over 90 minutes gives no points |
 | Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
 | Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, sparse woodland, meadow, heath, rock, open bog; not fields, golf courses, holiday homes, clear-cuts, power lines, reed beds or peat works | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
 | Grocery | Metres to the nearest grocery shop, shown with its name | OpenStreetMap, `shop=supermarket` or `convenience`, without duty-free shops and kiosks | Never |
-| Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area | No price in the last three years of the table, 2023 to 2025 now |
+| Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area, else an estimate | Only with estimates switched off, where none was published in the last three years of the table, 2023 to 2025 now |
 
 Distances are straight lines from the hexagon's centre times the walking detour factor
 (6.3), rounded to 10 m; the pipeline computes them. Green areas and lakes are connected
@@ -432,7 +438,27 @@ needs guesses.
 
 For rents the archived postal-code table is used, not the current one: the current
 table has one figure for each of three large parts of Tampere and none elsewhere, so
-it could hardly tell places apart. The price's period is always shown.
+it could hardly tell places apart.
+
+**Prices and estimates.** A price is the average of the last three years of the table,
+weighted by the number of sales or tenancies. This evens out single years, but it fills
+few gaps: most areas without a price have none in any year, because Statistics Finland
+withholds prices that rest on few sales. Two-room flats have a price for 3,434 of the 8,582
+hexagons, and all years since 2020 together would give only 3,787. The gaps are
+therefore estimated, by the first of these that works:
+
+| Basis | How | Error, sale prices | Error, rents |
+|---|---|---|---|
+| Other dwelling types in the area | Their averages, times how the types usually compare | 6–11 % | 4 % |
+| The municipality | Sales: its own average for flats or terraced houses (`municipal-sale.json`), times how postal areas usually compare with it. Rents: the average of its areas with a rent | 11–21 % | 6–10 % |
+| The region | Median of all areas with a price | not tested | not tested |
+
+Errors are medians over areas with a known price, estimated as if it were missing. One in
+five was off by more than 14–29 % (first row, sales) or 22–35 % (second row, sales). Areas
+that really lack a price are mostly in the countryside, where the municipality's average
+probably is too high; for Teisko it is the city's 2,700 €/m². Estimates are rounded to
+50 € or 0.5 €, and marked in the details, the hover box and the list of best places. The
+housing price layer shows published prices only.
 
 **From value to points.** Lower is better for every criterion:
 
@@ -474,7 +500,7 @@ Traffic allowance: 20 % extra; parking: 3 minutes, both to be adjusted by the us
 destination until exactly that minute, so it depends on luck: a place whose train gets in
 14 minutes early looks 14 minutes farther. The score therefore takes, for each hexagon,
 the middle of five travel times: arrivals 14 and 7 minutes before the set time, at it, and
-7 and 14 minutes after. Results over 60 minutes count as the longest. Places with few
+7 and 14 minutes after. Results over 90 minutes, the most a MOTIS server allows by default, count as the longest. Places with few
 departures still get longer times, as they should. Steps of seven minutes do not keep
 hitting the same point between departures every 10, 15 or 20 minutes. When the set time
 moves between 07:45 and 08:15, a typical hexagon's time varies by 7 minutes instead of 16;
@@ -509,13 +535,13 @@ the car is switched off.
 Minutes = drive × (1 + traffic allowance), rounded up, plus parking. Each destination has
 its own allowances. They change scores without a request, because the drive itself is
 kept. Drives do not depend on the time of day. One request per destination covers every
-residential hexagon, up to a drive of 60 minutes; longer ones get no points.
+residential hexagon, up to a drive of 90 minutes; longer ones get no points.
 
 The engine does not say why a time is missing. If a hexagon within two steps is reached
-in under 55 minutes, the drive is not too long: the hexagon's centre is by a private or
+in under 85 minutes, the drive is not too long: the hexagon's centre is by a private or
 cut-off road. A second request then tries seven points spread over each such hexagon and
 takes the middle time. Those still without one are incomplete. To Keskustori that leaves
-6 of 8,582.
+6 of 8,582 (counted when the limit was 60 minutes).
 
 **Its own panel.** The existing panel on the left gains only one button, "Find places".
 It opens a second panel on the right, about 360 px wide, that scrolls by itself. It is
@@ -523,15 +549,18 @@ not a dialog over the map: the map between the panels stays visible and usable, 
 the point of moving a slider is to see the map change. In windows narrower than 900 px
 the panel covers the left one instead. From top to bottom it holds:
 
-1. **Destinations**: name, arrival time, remove;
+1. **Data**: one line that says whether scores use only this computer, opening to a list of
+   every source with where it is and its date (`src/score/sources.ts`).
+2. **Destinations**: one card each, with name, remove, and "Travel by": public transport,
+   car, both, or not counted. Only the weight, limits and allowances of that choice show,
+   and the arrival time only for public transport;
    "Add destination", after which the next click on the map sets the place.
-2. **Criteria**: public transport and car for each destination, and the others: one row each, with a switch and a weight slider. Opening a row shows
+3. **Criteria**: green areas, lakes, shops and price: one row each, with a switch and a weight slider. Opening a row shows
    its ideal and unacceptable values and "rule out beyond this". A closed row sums them
-   up, for example "15 to 45 min". The price row also has sale or rent, and dwelling type;
-   changing either sets that choice's own starting limits. Car rows also have the traffic and
-   parking allowances. A new destination starts with public transport on and the car off.
-3. **Best places**: the ten best with their scores.
-4. **Legend**, and "Reset to starting values", which keeps the destinations.
+   up, for example "Ideal 15, unacceptable 45 min". The price row also has sale or rent, and dwelling type;
+   changing either sets that choice's own starting limits. A new destination starts with public transport on and the car off.
+4. **Best places**: the ten best with their scores.
+5. **Legend**, and "Reset to starting values", which keeps the destinations.
 
 An unacceptable value must be higher than the ideal one; otherwise the field is marked
 and the last valid values stay in use.
@@ -573,6 +602,7 @@ the car is on: those go to the local engine.
 | `transit/meta.json` | `validFrom` and `validTo` (first and last date with departures), `feedTimestamp` |
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
+| `prices/municipal-sale.json` | The same by municipality name, for flats and terraced houses, to estimate missing prices |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
 | `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `lakeM` (null when none) and `groceryM`, and `groceryName` (or null) |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
@@ -633,7 +663,8 @@ the car is on: those go to the local engine.
   say nothing of condition, age or housing company charges.
 - **Prices are missing in many areas.** Of 133 postal areas, 38 (one-room flats) to
   58 (terraced houses) have a sale price from 2023 or later, and 16 (three-room flats)
-  to 42 (one-room flats) an archived rent. With price in use, the rest are "incomplete".
+  to 42 (one-room flats) an archived rent. The score estimates the rest (6.7), roughly
+  where only the municipality's average is known.
 - **Car times ignore congestion.** The allowance is the same everywhere, while real
   queues are not.
 - **Distances are not access.** A nearby lake may have a private shore, and a straight

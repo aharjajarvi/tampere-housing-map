@@ -95,7 +95,14 @@ export function createPricePanel(
   trend.update(trendArea, view);
   const element = document.createElement('div');
   element.className = 'price-controls';
-  element.append(measureSelect, typeSelect, periodSelect, sizeLabel, legend, note, trend.element);
+  const history = document.createElement('details');
+  const historyTitle = document.createElement('summary');
+  historyTitle.textContent = strings.trendTitle;
+  history.append(historyTitle, trend.element);
+  const choices = document.createElement('div');
+  choices.className = 'price-type';
+  choices.append(typeSelect, periodSelect);
+  element.append(measureSelect, choices, sizeLabel, legend, note, history);
   return {
     element,
     get view() {

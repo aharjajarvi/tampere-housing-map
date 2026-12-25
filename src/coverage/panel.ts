@@ -25,11 +25,9 @@ export function renderCoveragePanel(
   container: HTMLElement,
   dates: DateRange,
   initial: CoverageSettings,
+  source: string,
   handlers: Handlers,
 ): CoveragePanel {
-  const title = document.createElement('h2');
-  title.textContent = strings.coverageTitle;
-
   const slider = input('range');
   slider.min = String(coverage.minTravelTimeSec / 60);
   slider.max = String(coverage.maxTravelTimeSec / 60);
@@ -58,6 +56,9 @@ export function renderCoveragePanel(
   departureFields.className = 'departure';
   departureFields.append(labelled(strings.date, date), labelled(strings.time, time));
 
+  const sourceNote = document.createElement('p');
+  sourceNote.className = 'note';
+  sourceNote.textContent = source;
   const status = document.createElement('p');
   const retry = document.createElement('button');
   retry.type = 'button';
@@ -128,12 +129,12 @@ export function renderCoveragePanel(
   }
 
   container.replaceChildren(
-    title,
     limit,
     bandsLabel,
     legend,
     direction,
     departureFields,
+    sourceNote,
     status,
     retry,
   );

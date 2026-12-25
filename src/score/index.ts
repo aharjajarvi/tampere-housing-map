@@ -12,6 +12,7 @@ import type { LayerRegistry } from '../layers/registry';
 import { hatching } from '../map/hatching';
 import type { PriceData } from '../prices';
 import type { Readout } from '../readout';
+import type { RoutingServer } from '../routing/create';
 import type { CarRoutingProvider, RoutingProvider } from '../routing/types';
 import { strings } from '../strings';
 import { finnishDate, formatDate, nextWeekday, selectableDates } from '../time';
@@ -20,7 +21,8 @@ import { bestPlaces } from './best';
 import { carMinutes, DestinationCarTimes } from './carTimes';
 import { DestinationTimes } from './destinations';
 import { createScorePanel } from './panel';
-import { recentPrice, startingLimits, tableFor, typesFor } from './price';
+import { listSources, type Fetched } from './sources';
+import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
 import {
   amenities,
   defaultCar,
@@ -39,6 +41,7 @@ import {
   describeResult,
   scorePlaces,
   scoreScale,
+  toLine,
   toShapes,
   type Criterion,
   type Place,
@@ -74,6 +77,11 @@ interface Options {
   readonly provider: RoutingProvider;
   /** Null when there is no engine for car times. */
   readonly carProvider: CarRoutingProvider | null;
+  /** Where the two get their times from. */
+  readonly server: RoutingServer;
+  readonly carServer: RoutingServer | null;
+  /** When the data files were downloaded, if known. */
+  readonly fetched: Fetched;
   readonly feed: TransitMeta;
   readonly prices: PriceData;
   readonly cells: readonly ScoreCell[];
@@ -82,11 +90,8 @@ interface Options {
 }
 
 /** Scores residential hexagons by the user's own criteria. The map's style must have loaded. */
-export function addScore(
-  map: MapLibreMap,
-  registry: LayerRegistry,
-  { container, toggle, readout, provider, carProvider, feed, prices, cells, onToggle }: Options,
-): AreaScore {
+export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Options): AreaScore {
+  const { container, toggle, readout, provider, carProvider, feed, prices, cells } = options;
   const today = finnishDate();
   const arrivalDay = nextWeekday(selectableDates(feed, today), today);
   const places = toPlaces(cells, prices);
@@ -155,6 +160,14 @@ export function addScore(
       change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
     },
     onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
+    onTravel: (id, { transit, car }) => {
+      const destination = settings.destinations.find((candidate) => candidate.id === id);
+      if (!destination) return;
+      changeDestination(id, {
+        transit: { ...destination.transit, enabled: transit },
+        car: { ...destination.car, enabled: car },
+      });
+    },
     onPriceChoice(kind, type) {
       // Limits for one kind of price make no sense for another.
       const limits = startingLimits(kind, type, prices);
@@ -247,6 +260,14 @@ export function addScore(
     });
   }
 
+  const lookups = new Map<string, ReturnType<typeof priceLookup>>();
+  function priceAt({ kind, type }: ScoreSettings['price']): ReturnType<typeof priceLookup> {
+    const key = `${kind} ${type}`;
+    const lookup = lookups.get(key) ?? priceLookup(kind, type, prices);
+    lookups.set(key, lookup);
+    return lookup;
+  }
+
   function showSettings(): void {
     panel.showSettings(settings, typesFor);
     showStatuses();
@@ -258,6 +279,26 @@ export function addScore(
       panel.showStatus(id, 'transit', status);
       if (carTimes) panel.showStatus(id, 'car', carTimes.status(id));
     }
+    showSources();
+  }
+
+  function showSources(): void {
+    const has = (by: 'transit' | 'car', status: string) =>
+      settings.destinations.some(({ id }) =>
+        by === 'transit' ? times.status(id) === status : carTimes?.status(id) === status,
+      );
+    panel.showSources(
+      listSources({
+        server: options.server,
+        carServer: options.carServer,
+        isFailing: has('transit', 'failed'),
+        isCarFailing: has('car', 'failed'),
+        feed,
+        fetched: options.fetched,
+        priceKind: settings.price.kind,
+        priceTable: tableFor(settings.price.kind, prices),
+      }),
+    );
   }
 
   /** Recalculates everything that depends on the settings and travel times. */
@@ -272,7 +313,11 @@ export function addScore(
         ...(carTimes ? [carCriterion(destination, carTimes)] : []),
       ]),
       ...amenities.map((amenity) => nearbyCriterion(amenity, settings)),
-      priceCriterion(settings, prices),
+      priceCriterion(
+        settings,
+        priceAt(settings.price),
+        priceYears(tableFor(settings.price.kind, prices)),
+      ),
     ];
     const waiting = settings.destinations.some(
       ({ id, transit, car }) =>
@@ -290,6 +335,8 @@ export function addScore(
       bestPlaces(ranked, config.bestCount, config.bestSpacingMetres).map((place) => ({
         ...place,
         name: place.areaName,
+        isEstimate:
+          settings.price.enabled && priceAt(settings.price)(place.postalCode)?.basis !== 'area',
       })),
       scale,
       waiting ? strings.scoreWaiting : scored ? null : strings.noCriteria,
@@ -337,7 +384,7 @@ export function addScore(
         ? {
             title: found.place.areaName,
             result: describeResult(found.result),
-            lines: describeParts(found, criteria),
+            parts: describeParts(found, criteria),
           }
         : null,
     );
@@ -375,7 +422,7 @@ export function addScore(
       toggle.focus();
     }
     registry.setVisible(SCORE, open);
-    onToggle();
+    options.onToggle();
   }
 
   const cellAt = ([lon, lat]: LonLat) => latLngToCell(lat, lon, coverage.h3Resolution);
@@ -419,7 +466,7 @@ export function addScore(
       found &&
       [
         `${found.place.areaName}: ${describeResult(found.result)}`,
-        ...describeParts(found, criteria),
+        ...describeParts(found, criteria).map(toLine),
       ].join('\n')
     );
   });
@@ -440,17 +487,16 @@ function isCell(cell: string | null): FilterSpecification {
 }
 
 function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
-  const names = new Map(
-    areas.features.map(({ properties: { postalCode, name, municipality } }) => [
-      postalCode,
-      strings.postalArea(postalCode, name, municipality),
-    ]),
+  const known = new Map(
+    areas.features.map(({ properties }) => [properties.postalCode, properties]),
   );
   return cells.map(({ cell, postalCode, greenM, lakeM, groceryM, groceryName }) => {
     const [lat, lon] = cellToLatLng(cell);
-    const areaName = names.get(postalCode) ?? postalCode;
+    const { name = '', municipality = '' } = known.get(postalCode) ?? {};
+    const areaName = strings.postalArea(postalCode, name, municipality);
     const metres = { green: greenM, lake: lakeM, grocery: groceryM };
-    return { cell, position: [lon, lat], postalCode, areaName, metres, groceryName };
+    const position: LonLat = [lon, lat];
+    return { cell, position, postalCode, municipality, areaName, metres, groceryName };
   });
 }
 
@@ -472,7 +518,7 @@ function transitCriterion(
     },
     describe(value) {
       if (value === null) return strings.noTravelTime;
-      if (value === Infinity) return strings.overMinutes(coverage.maxTravelTimeSec / 60);
+      if (value === Infinity) return strings.overMinutes(config.transit.maxMinutes);
       return strings.minutes(value);
     },
   };
@@ -512,27 +558,34 @@ function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion
   };
 }
 
-function priceCriterion({ price }: ScoreSettings, data: PriceData): Criterion {
-  const table = tableFor(price.kind, data);
-  const known = new Map<string, ReturnType<typeof recentPrice>>();
-  const priceIn = (postalCode: string) => {
-    let found = known.get(postalCode);
-    if (found === undefined) {
-      found = recentPrice(table, postalCode, price.type);
-      known.set(postalCode, found);
-    }
-    return found;
+function priceCriterion(
+  { price }: ScoreSettings,
+  priceAt: ReturnType<typeof priceLookup>,
+  { from, to }: ReturnType<typeof priceYears>,
+): Criterion {
+  const usable = (postalCode: string) => {
+    const found = priceAt(postalCode);
+    return found && (price.estimate || found.basis === 'area') ? found : null;
   };
   return {
     id: 'price',
     label: `${strings.scorePriceKinds[price.kind]}, ${strings.dwellingTypes[price.type].toLowerCase()}`,
     settings: price,
-    valueAt: ({ postalCode }) => priceIn(postalCode)?.price ?? null,
-    describe(value, { postalCode }) {
-      const found = priceIn(postalCode);
+    valueAt: ({ postalCode }) => usable(postalCode)?.price ?? null,
+    describe(value, { postalCode, municipality }) {
+      const found = usable(postalCode);
       if (value === null || !found) return strings.noRecentPrice;
       const text = price.kind === 'sale' ? strings.salePriceValue(value) : strings.rentValue(value);
-      return `${text} (${strings.period(found.period)})`;
+      switch (found.basis) {
+        case 'area':
+          return strings.averagePrice(text, from, to);
+        case 'types':
+          return strings.estimateFromTypes(text);
+        case 'municipality':
+          return strings.estimateFromMunicipality(text, municipality);
+        case 'region':
+          return strings.estimateFromRegion(text);
+      }
     },
   };
 }

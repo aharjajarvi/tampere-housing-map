@@ -196,6 +196,7 @@ Step C, car:
 After the acceptance check:
 
 - [x] P7-9 Added on request 2026-12-25: score the middle travel time of five arrivals around the chosen time (spec 6.7), with requests to the routing service sent one at a time.
+- [x] P7-10 Added on request 2026-12-25: three-year average prices with marked estimates for areas without one (FR-7.4); travel limits up to 90 minutes instead of 60; "Travel by" for each destination; a list of data sources in use (FR-7.13); a left panel with one section open at a time.
 
 Acceptance:
 
@@ -223,7 +224,7 @@ Acceptance:
   by 13 minutes (median of 1,319). Evened out in P7-9.
 - With the score panel closed, the page differs from today only by one button; closing the panel restores the layers that were visible.
 - Moving a weight sends no routing request and updates the map within 200 ms.
-- A place without a price is shown as incomplete, not as cheap or poor.
+- With estimates switched off, a place without a price is shown as incomplete, not as cheap or poor.
 
 Checked for step A on 2026-12-25: points of three places worked out by hand from the
 shown values (Tesoma 78, Kaukajärvi 71, Lempäälä 66) equal the app's; recalculating takes
@@ -239,4 +240,4 @@ to a destination were not yet compared with Nysse's journey planner.
 | Any time | Decided 2026-12-25: local trains M and R are drawn, with their stations, from the Digitraffic rail feed. Long-distance trains are not |
 | Phase 4 | Decided 2026-12-25: archived postal-code rents are shown, marked with their last quarter |
 | Phase 6 | Which listing sources to pursue beyond manual entry |
-| Phase 7 | Whether areas without a price should be scored on the other criteria instead of being left out |
+| Phase 7 | Decided 2026-12-25: areas without a price get a marked estimate, which can be switched off |

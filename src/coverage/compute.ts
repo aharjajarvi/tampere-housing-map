@@ -25,7 +25,11 @@ export type TravelTimes = ReadonlyMap<string, TravelTime>;
  * origin, and walking on from any reached stop (spec section 6.3). For arrivals
  * the same sums apply in reverse.
  */
-export function computeTravelTimes(origin: LonLat, stops: readonly ReachedStop[]): TravelTimes {
+export function computeTravelTimes(
+  origin: LonLat,
+  stops: readonly ReachedStop[],
+  maxTravelTimeSec: number = coverage.maxTravelTimeSec,
+): TravelTimes {
   const times = new Map<string, TravelTime>();
   const centres = new Map<string, LonLat>();
 
@@ -35,7 +39,7 @@ export function computeTravelTimes(origin: LonLat, stops: readonly ReachedStop[]
     transfers: number | null,
     maxWalkSec: number,
   ): void {
-    const limitSec = Math.min(maxWalkSec, coverage.maxTravelTimeSec - startSec);
+    const limitSec = Math.min(maxWalkSec, maxTravelTimeSec - startSec);
     if (limitSec < 0) return;
     const cell = latLngToCell(start[1], start[0], coverage.h3Resolution);
     for (const near of gridDisk(cell, ringsWithin(limitSec))) {
@@ -53,7 +57,7 @@ export function computeTravelTimes(origin: LonLat, stops: readonly ReachedStop[]
     }
   }
 
-  walkFrom(origin, 0, null, coverage.maxTravelTimeSec);
+  walkFrom(origin, 0, null, maxTravelTimeSec);
   for (const stop of stops)
     walkFrom(stop.position, stop.durationSec, stop.transfers, walking.maxEgressSec);
   return times;

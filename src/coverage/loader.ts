@@ -26,11 +26,17 @@ const MAX_CACHED = 30;
 export class CoverageLoader {
   readonly #provider: RoutingProvider;
   readonly #onState: (state: CoverageState) => void;
+  readonly #maxMinutes: number;
   readonly #cache = new Map<string, TravelTimes>();
   #departure: Departure | null = null;
   #pending: AbortController | null = null;
 
-  constructor(provider: RoutingProvider, onState: (state: CoverageState) => void) {
+  constructor(
+    provider: RoutingProvider,
+    onState: (state: CoverageState) => void,
+    maxMinutes = coverage.maxTravelTimeSec / 60,
+  ) {
+    this.#maxMinutes = maxMinutes;
     this.#provider = provider;
     this.#onState = onState;
   }
@@ -69,13 +75,13 @@ export class CoverageLoader {
   ): Promise<void> {
     try {
       // Always the maximum, so that the slider never needs another request.
-      const maxMinutes = coverage.maxTravelTimeSec / 60;
+      const maxMinutes = this.#maxMinutes;
       const stops = await this.#provider.reachableStops(
         { origin, time, arriveBy, maxMinutes },
         signal,
       );
       if (signal.aborted) return;
-      const times = computeTravelTimes(origin, stops);
+      const times = computeTravelTimes(origin, stops, maxMinutes * 60);
       this.#remember(key, times);
       this.#onState({ status: 'ready', times });
     } catch (error) {

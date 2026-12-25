@@ -66,6 +66,9 @@ It starts again with Docker, until you stop it with
 imported: when `npm run data` has downloaded newer ones, repeat steps 2 and 3, with
 `up -d --force-recreate` in the last one. For newer roads, also repeat step 1.
 
+After updating the project, repeat steps 2 and 3 as well if `routing-engine/config.yml`
+changed; otherwise car times can fail.
+
 Long-distance coaches are not in these timetables, so places by a main road can look
 farther than on the hosted service.
 

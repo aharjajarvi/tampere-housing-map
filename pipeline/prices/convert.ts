@@ -64,11 +64,11 @@ export interface JsonStat {
 }
 
 /** Which codes of a table hold what. */
-export interface TableCodes {
+export interface TableCodes<Type extends string = DwellingType> {
   readonly period: string;
   readonly area: string;
   readonly type: string;
-  readonly types: Partial<Record<DwellingType, string>>;
+  readonly types: Partial<Record<Type, string>>;
   readonly contents: string;
   readonly price: string;
   readonly count: string;
@@ -77,16 +77,19 @@ export interface TableCodes {
 }
 
 /** Suppressed and missing prices are null in the source and stay null. */
-export function buildPriceTable(source: JsonStat, codes: TableCodes): PriceTable {
+export function buildPriceTable<Type extends string = DwellingType>(
+  source: JsonStat,
+  codes: TableCodes<Type>,
+): PriceTable<Type> {
   const cells = source.size.reduce((product, size) => product * size, 1);
   if (source.value.length !== cells) {
     throw new Error(`Got ${source.value.length} of ${cells} table cells`);
   }
   const periods = categories(source, codes.period);
-  const areas: Record<string, Partial<Record<DwellingType, PriceSeries>>> = {};
+  const areas: Record<string, Partial<Record<Type, PriceSeries>>> = {};
   for (const area of categories(source, codes.area)) {
-    const series: Partial<Record<DwellingType, PriceSeries>> = {};
-    for (const [type, typeCode] of Object.entries(codes.types) as [DwellingType, string][]) {
+    const series: Partial<Record<Type, PriceSeries>> = {};
+    for (const [type, typeCode] of Object.entries(codes.types) as [Type, string][]) {
       const read = (content: string) =>
         periods.map((period) =>
           cell(source, {

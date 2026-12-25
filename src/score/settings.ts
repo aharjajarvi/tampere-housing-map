@@ -36,6 +36,8 @@ export type PriceKind = 'sale' | 'rent';
 export interface PriceSettings extends CriterionSettings {
   readonly kind: PriceKind;
   readonly type: DwellingType;
+  /** Fill in areas without a published price. Otherwise they get no score. */
+  readonly estimate: boolean;
 }
 
 export interface ScoreSettings {
@@ -49,7 +51,8 @@ export type PriceLimits = Pick<CriterionSettings, 'ideal' | 'unacceptable'>;
 const KEY = 'score-settings';
 
 export function defaultTransit(): CriterionSettings {
-  return { enabled: true, ruleOut: false, ...score.transit };
+  const { ideal, unacceptable, weight } = score.transit;
+  return { enabled: true, ruleOut: false, ideal, unacceptable, weight };
 }
 
 export function defaultCar(): CarSettings {
@@ -65,7 +68,8 @@ export function defaultNearby(): NearbySettings {
 
 export function defaultPrice(limits: PriceLimits): PriceSettings {
   const { weight } = score.price;
-  return { enabled: true, ruleOut: false, weight, kind: 'sale', type: 'flat2', ...limits };
+  const choice = { kind: 'sale', type: 'flat2', estimate: true } as const;
+  return { enabled: true, ruleOut: false, weight, ...choice, ...limits };
 }
 
 /** Kept in this browser only, since destinations can reveal a home or workplace. */
@@ -96,10 +100,12 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSe
         .filter(isDestination)
         .slice(0, score.maxDestinations)
     : [];
+  // Saved before there were estimates.
+  const price = isRecord(saved.price) ? { estimate: true, ...saved.price } : null;
   return {
     destinations,
     nearby: loadNearby(saved.nearby),
-    ...(isPrice(saved.price) ? { price: saved.price } : {}),
+    ...(isPrice(price) ? { price } : {}),
   };
 }
 
@@ -152,7 +158,7 @@ function isDestination(value: unknown): value is Destination {
     typeof time === 'string' &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
     isCriterion(transit) &&
-    transit.unacceptable <= 60 &&
+    transit.unacceptable <= score.transit.maxMinutes &&
     isCar(car)
   );
 }
@@ -173,8 +179,9 @@ export function isWholeUpTo(value: unknown, max: number): value is number {
 
 function isPrice(value: unknown): value is PriceSettings {
   if (!isRecord(value) || !isCriterion(value)) return false;
-  const { kind, type } = value as Partial<PriceSettings>;
+  const { kind, type, estimate } = value as Partial<PriceSettings>;
   return (
+    typeof estimate === 'boolean' &&
     (kind === 'sale' || (kind === 'rent' && type !== 'terraced')) &&
     dwellingTypes.some((known) => known === type)
   );

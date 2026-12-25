@@ -3,7 +3,7 @@ import { attributions, services, studyArea } from '../../src/config';
 import type { Dataset } from '../dataset';
 import { downloadIfChanged, readDownloadMeta } from '../download';
 import { writeProcessed } from '../output';
-import type { PriceTable, RentTables } from '../../src/prices/types';
+import type { BuildingType, DwellingType, PriceTable, RentTables } from '../../src/prices/types';
 import {
   buildAreaOf,
   buildPostalAreas,
@@ -29,10 +29,10 @@ const areasUrl = `${services.paavoWfsUrl}?${new URLSearchParams({
 })}`;
 
 /** A Statistics Finland table, and what is used of it. */
-interface Table {
+interface Table<Type extends string = DwellingType> {
   readonly name: string;
   readonly url: string;
-  readonly codes: TableCodes;
+  readonly codes: TableCodes<Type>;
 }
 
 const sale: Table = {
@@ -43,6 +43,21 @@ const sale: Table = {
     area: 'postinumeroalue_4_20220101',
     type: 'talotyyppi_6_20131021',
     types: { flat1: '1', flat2: '2', flat3: '3', terraced: '5' },
+    contents: 'contentscode',
+    price: 'keskihinta_aritm_nw',
+    count: 'lkm_julk20',
+  },
+};
+
+/** For estimating prices that are withheld in small areas. */
+const municipalSale: Table<BuildingType> = {
+  name: 'municipal_sale_prices',
+  url: `${services.statFinApiUrl}/StatFin/ashi/13mx.px`,
+  codes: {
+    period: 'timeperiod_y',
+    area: 'kunta_1_20150101',
+    type: 'talotyyppi_5_20111209',
+    types: { flats: '3', terraced: '1' },
     contents: 'contentscode',
     price: 'keskihinta_aritm_nw',
     count: 'lkm_julk20',
@@ -95,6 +110,10 @@ export const prices: Dataset = {
     const postalCodes = features.map(({ properties }) => properties.posti_alue);
     await fetchPostalTable(sale, postalCodes);
     await fetchPostalTable(archivedRent, postalCodes);
+    await fetchTable(
+      municipalSale,
+      studyArea.municipalities.map(({ code }) => code),
+    );
     await fetchTable(rent, rentAreaIds);
     await download(rentAreasUrl, rentAreasFile);
   },
@@ -102,6 +121,7 @@ export const prices: Dataset = {
     const source = await readJson<PostalAreaSourceCollection>(areasFile);
     const areas = buildPostalAreas(source, studyArea.municipalities);
     const salePrices = await buildTable(sale);
+    const municipal = await buildTable(municipalSale);
     const rentAreas = await readJson<ClassificationItem[]>(rentAreasFile);
     const rents: RentTables = {
       current: { ...(await buildTable(rent)), areaOf: buildAreaOf(rentAreas, rentAreaIds) },
@@ -109,6 +129,13 @@ export const prices: Dataset = {
     };
     await writeProcessed('prices/postal-areas.geojson', areas);
     await writeProcessed('prices/sale.json', salePrices);
+    await writeProcessed('prices/municipal-sale.json', {
+      ...municipal,
+      // By name, as in the postal areas.
+      areas: Object.fromEntries(
+        studyArea.municipalities.map(({ code, name }) => [name, municipal.areas[code]]),
+      ),
+    });
     await writeProcessed('prices/rent.json', rents);
     console.log(
       `  built ${areas.features.length} postal areas, ` +
@@ -118,7 +145,12 @@ export const prices: Dataset = {
     );
     const { fetchedAt } = await readDownloadMeta(rawFile(sale));
     return {
-      files: ['prices/postal-areas.geojson', 'prices/sale.json', 'prices/rent.json'],
+      files: [
+        'prices/postal-areas.geojson',
+        'prices/sale.json',
+        'prices/municipal-sale.json',
+        'prices/rent.json',
+      ],
       sourceUrl: sale.url,
       fetchedAt,
       attribution: attributions.statFin,
@@ -139,7 +171,10 @@ async function fetchPostalTable(table: Table, postalCodes: readonly string[]): P
   await fetchTable(table, values);
 }
 
-async function fetchTable(table: Table, areaIds: readonly string[]): Promise<void> {
+async function fetchTable<Type extends string>(
+  table: Table<Type>,
+  areaIds: readonly string[],
+): Promise<void> {
   const { area, contents, price, count, fixed = {} } = table.codes;
   const select = (code: string, values: readonly string[]) => ({
     code,
@@ -159,7 +194,7 @@ async function fetchTable(table: Table, areaIds: readonly string[]): Promise<voi
   );
 }
 
-async function buildTable(table: Table): Promise<PriceTable> {
+async function buildTable<Type extends string>(table: Table<Type>): Promise<PriceTable<Type>> {
   return buildPriceTable(await readJson<JsonStat>(rawFile(table)), table.codes);
 }
 

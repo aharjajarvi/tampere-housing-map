@@ -21,13 +21,16 @@ export interface PriceSeries {
   readonly count: readonly (number | null)[];
 }
 
-export interface PriceTable {
+/** The building types that prices for whole municipalities are split by. */
+export type BuildingType = 'flats' | 'terraced';
+
+export interface PriceTable<Type extends string = DwellingType> {
   /** When Statistics Finland last updated the table. */
   readonly updated: string;
   /** Years ("2025") or quarters ("2026Q3"), oldest first. */
   readonly periods: readonly string[];
   /** By area id, which is the postal code unless `areaOf` says otherwise. */
-  readonly areas: Readonly<Record<string, Partial<Record<DwellingType, PriceSeries>>>>;
+  readonly areas: Readonly<Record<string, Partial<Record<Type, PriceSeries>>>>;
   /** For tables with areas of several postal codes: the area of each code. */
   readonly areaOf?: Readonly<Record<string, { readonly id: string; readonly name: string }>>;
 }
@@ -38,3 +41,6 @@ export interface RentTables {
   /** Finer, but ended: one area per postal code. */
   readonly archived: PriceTable;
 }
+
+/** Sale prices by municipality, with the municipality's name as the area id. */
+export type MunicipalPrices = PriceTable<BuildingType>;

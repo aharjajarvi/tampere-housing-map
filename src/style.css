@@ -25,16 +25,86 @@ body {
 #panel {
   top: 10px;
   left: 10px;
-  width: 240px;
+  width: 280px;
   max-width: calc(100% - 70px);
   max-height: calc(100% - 100px);
-  overflow-y: auto;
-  padding: 12px;
+  /* Contents shrink to fit; nothing may cause a sideways scroll bar. */
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  scrollbar-width: thin;
 }
 
-#panel h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
+#panel :is(select, input, label) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#panel > details > summary {
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#panel > details {
+  border-top: 1px solid #ddd;
+}
+
+#panel > #score-toggle {
+  margin-bottom: 10px;
+}
+
+#panel > details[open] {
+  padding-bottom: 10px;
+}
+
+.layer-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.more {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a4a8f;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.layer-options {
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f5f5f6;
+}
+
+.opacity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.layer-options > * + * {
+  margin-top: 8px;
+}
+
+.price-type {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 6px;
+}
+
+.price-controls > details > summary {
+  cursor: pointer;
 }
 
 #panel p {
@@ -48,22 +118,16 @@ body {
 #coverage-panel:not(:empty),
 #transit-panel:not(:empty) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
-#panel section:not(:empty) ~ section:not(:empty) {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #ddd;
+#origin-panel {
+  margin-bottom: 10px;
 }
 
 #panel [hidden] {
   display: none;
-}
-
-#coverage-panel h2,
-#transit-panel h2 {
-  margin: 0;
 }
 
 #transit-panel input[type='text'] {
@@ -90,6 +154,7 @@ body {
 
 .price-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-top: 6px;
 }
@@ -168,7 +233,7 @@ body {
 
 .legend {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 8px;
   font-size: 12px;
 }
@@ -201,7 +266,7 @@ body {
 
 .departure {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 8px;
 }
 
@@ -278,7 +343,8 @@ body {
 
 #panel ul {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -287,6 +353,10 @@ body {
 #panel input[type='range'] {
   width: 100%;
   margin: 4px 0 0;
+}
+
+#panel .opacity input {
+  margin: 0;
 }
 
 #status {
@@ -388,6 +458,7 @@ body {
 
 .score-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
 }
@@ -399,14 +470,136 @@ body {
 
 .destination {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 6px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f5f5f6;
 }
 
-.destination input {
+.destination :is(input, select) {
   box-sizing: border-box;
   min-width: 0;
+}
+
+.destination > header input {
+  flex: 1;
+  font-weight: 600;
+}
+
+.travel {
+  display: flex;
+  gap: 8px;
+}
+
+.travel label {
+  display: grid;
+  min-width: 0;
+}
+
+.travel label:first-child {
+  flex: 1;
+}
+
+.destination .criterion {
+  padding: 0;
+}
+
+/* With one way to travel, the choice above says it already. */
+.destination:not(.has-both) .mode {
+  display: none;
+}
+
+.has-both .criterion {
+  padding-top: 8px;
+  border-top: 1px solid #ddd;
+  border-radius: 0;
+}
+
+.mode {
+  font-weight: 600;
+}
+
+.sources {
+  padding: 8px 0;
+  border-bottom: 1px solid #ddd;
+  font-size: 12px;
+}
+
+.sources summary {
+  cursor: pointer;
+}
+
+.sources.is-failing summary {
+  color: #a33000;
+  font-weight: 600;
+}
+
+.sources dl {
+  margin: 8px 0 0;
+}
+
+.sources dt {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.sources dd {
+  margin: 0 0 8px;
+  color: #666;
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #e4e4e8;
+  font-weight: normal;
+}
+
+.badge-local {
+  background: #d8eedd;
+}
+
+.badge-online {
+  background: #dbe7f8;
+}
+
+.badge-failing {
+  background: #f8dcd0;
+  color: #a33000;
+}
+
+.score-selected table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.score-selected :is(th, td) {
+  padding: 3px 8px 3px 0;
+  border-top: 1px solid #eee;
+  text-align: left;
+  vertical-align: top;
+}
+
+.score-selected th {
+  width: 34%;
+  font-weight: 600;
+}
+
+.score-selected td:last-child {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+#score-panel li small {
+  color: #666;
+  white-space: nowrap;
 }
 
 .criterion {

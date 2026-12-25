@@ -9,7 +9,7 @@ function setUp() {
   const handlers = { onShading: vi.fn(), onDeparture: vi.fn(), onRetry: vi.fn() };
   const dates = { min: '2026-12-25', max: '2027-04-11' };
   const initial = initialSettings({}, dates, '2026-12-25');
-  const panel = renderCoveragePanel(container, dates, initial, handlers);
+  const panel = renderCoveragePanel(container, dates, initial, 'From a test', handlers);
   const input = (type: string, value?: string): HTMLInputElement => {
     const found = container.querySelector<HTMLInputElement>(`input[type=${type}]`);
     if (!found) throw new Error(`no ${type} input`);

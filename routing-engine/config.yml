@@ -23,4 +23,4 @@ limits:
   # Every residential hexagon (about 8,600) fits in one car-time request.
   onetomany_max_many: 20000
   # Longer than any car trip the app asks about.
-  street_routing_max_direct_seconds: 3600
+  street_routing_max_direct_seconds: 5400

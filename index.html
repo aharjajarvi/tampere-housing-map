@@ -12,10 +12,19 @@
       <section id="score-toggle">
         <button type="button" aria-expanded="false" aria-controls="score-panel" hidden></button>
       </section>
-      <section id="origin-panel"></section>
-      <section id="coverage-panel"></section>
-      <section id="layer-panel"></section>
-      <section id="transit-panel"></section>
+      <details name="menu" open>
+        <summary id="travel-title"></summary>
+        <section id="origin-panel"></section>
+        <section id="coverage-panel"></section>
+      </details>
+      <details name="menu">
+        <summary id="layer-title"></summary>
+        <section id="layer-panel"></section>
+      </details>
+      <details name="menu">
+        <summary id="transit-title"></summary>
+        <section id="transit-panel"></section>
+      </details>
     </aside>
     <aside id="score-panel" hidden></aside>
     <div id="status" role="alert" hidden></div>

@@ -19,9 +19,6 @@ export function renderTransitPanel(
   today: string,
   onChange: (change: Partial<TransitView>) => void,
 ): TransitPanel {
-  const title = document.createElement('h2');
-  title.textContent = strings.transitTitle;
-
   const all = [...lines.values()];
   const hiddenModes = new Set<TransitMode>();
   const toggles: HTMLInputElement[] = [];
@@ -74,7 +71,7 @@ export function renderTransitPanel(
   validity.textContent = strings.feedValidity(formatDate(meta.validFrom), formatDate(meta.validTo));
   if (!isCurrent) validity.append(` ${strings.feedNotCurrent}`);
 
-  container.replaceChildren(title, modes, numbersLabel, unknown, selected, validity);
+  container.replaceChildren(modes, numbersLabel, unknown, selected, validity);
 
   const known = new Set(all.map((line) => line.shortName.toLowerCase()));
   return {

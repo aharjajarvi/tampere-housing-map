@@ -2,11 +2,13 @@
 export const strings = {
   layerPanelTitle: 'Layers',
   noLayers: 'No layers yet.',
+  layerOptions: 'Options',
+  optionsOf: (layer: string) => `Options for ${layer}`,
+  opacity: 'Opacity',
   opacityLabel: (layer: string) => `${layer} opacity`,
   baseMapFailed: 'The base map could not be loaded. Check your connection and reload the page.',
 
-  originTitle: 'Chosen place',
-  noOrigin: 'Click an empty spot on the map, or a stop, to choose one.',
+  noOrigin: 'Click an empty spot on the map, or a stop, to choose a place.',
   originAt: (lat: string, lon: string) => `${lat}, ${lon}. Drag the marker to move it.`,
   originMarker: 'Chosen place',
   clearOrigin: 'Remove',
@@ -29,6 +31,10 @@ export const strings = {
   invalidDeparture: (from: string, to: string) =>
     `Choose a time, and a date from ${from} to ${to}.`,
   coverageLoading: 'Calculating travel times…',
+  coverageSource: (host: string, isHosted: boolean) =>
+    isHosted
+      ? `Travel times: online from ${host}`
+      : `Travel times: your own routing engine (${host})`,
   coverageFailed:
     'Travel times could not be loaded. If routing runs on your own computer, check that the engine is started.',
   retry: 'Try again',
@@ -105,6 +111,7 @@ export const strings = {
   trendNoPlace: 'Choose a place on the map to see the price history of its area here.',
   trendNoPrices: 'No prices have been published for this choice.',
   trendLabel: (type: string, measure: string) => `Line chart: ${type}, ${measure}`,
+  trendTitle: 'Price history',
   trendTable: 'Show as a table',
   pricesFailed: 'Price data could not be loaded. Run "npm run data", then reload the page.',
 
@@ -118,19 +125,30 @@ export const strings = {
   cancelAdding: 'Cancel',
   clickDestination: 'Click the map where you want to go.',
   arrivalNote: (date: string) =>
-    `Places you go to often. Public transport times are typical ones for arriving around the time you give on ${date}, with the wait at the destination.`,
+    `Places you go to often. Public transport times are typical ones around your arrival time on ${date}, waiting included.`,
   maxDestinations: (count: number) => `At most ${count} destinations.`,
   newDestination: (number: number) => `Destination ${number}`,
   destinationName: 'Name of the destination',
   arrivalTime: (name: string) => `Arrive at ${name} by`,
   removeDestination: (name: string) => `Remove ${name}`,
-  criteria: 'What matters',
+  criteria: 'What matters nearby, and price',
   transitTo: (name: string) => `Public transport to ${name}`,
+  travelTo: (name: string) => `Travel to ${name} by`,
+  travelByLabel: 'Travel by',
+  travelBy: {
+    transit: 'Public transport',
+    car: 'Car',
+    both: 'Public transport and car',
+    none: 'Do not count',
+  },
+  needsEngine: (choice: string) => `${choice} (needs your own engine)`,
+  arriveAt: 'Arrive by',
   carTo: (name: string) => `Car to ${name}`,
-  carUnavailable: 'Car times need a routing engine of your own: see README.md.',
+  carUnavailable: 'Not set up. Car times need a routing engine of your own: see README.md.',
   carLoading: 'Loading car times…',
-  carFailed: 'The routing engine for car times does not answer. Start it, or switch the car off.',
-  carUnreachable: 'No homes are within an hour by car, or there is no road near the marker.',
+  carFailed:
+    'The routing engine for car times does not answer. Start it, or travel by something else.',
+  carUnreachable: 'No homes are within reach by car, or there is no road near the marker.',
   carMinutes: (minutes: number, drive: number) =>
     `${minutes} min (${drive} min drive without traffic)`,
   noCarRoute: 'no road found nearby',
@@ -156,7 +174,7 @@ export const strings = {
   ideal: 'Ideal',
   unacceptable: 'Unacceptable',
   limits: (ideal: string, unacceptable: string, unit: string, ruleOut: boolean) =>
-    `${ideal} to ${unacceptable} ${unit}${ruleOut ? ', rule out beyond' : ''}`,
+    `Ideal ${ideal}, unacceptable ${unacceptable} ${unit}${ruleOut ? ', rule out beyond' : ''}`,
   ruleOut: 'Rule out places beyond this',
   invalidLimits: 'The unacceptable value must be higher than the ideal one.',
   invalidLimitsUpTo: (max: string) =>
@@ -175,7 +193,45 @@ export const strings = {
   beyondLimit: 'beyond the limit',
   noTravelTime: 'no travel time',
   overMinutes: (minutes: number) => `over ${minutes} min`,
-  noRecentPrice: 'no recent price',
+  noRecentPrice: 'no published price',
+  averagePrice: (price: string, from: number, to: number) => `${price} (average ${from}–${to})`,
+  estimateFromTypes: (price: string) =>
+    `about ${price} (estimate from other dwelling types in the area)`,
+  estimateFromMunicipality: (price: string, municipality: string) =>
+    `about ${price} (rough estimate from all of ${municipality})`,
+  estimateFromRegion: (price: string) => `about ${price} (rough estimate from the whole region)`,
+  estimatePrices: 'Estimate where no price is published',
+  priceEstimated: 'price estimated',
+
+  sourceSummary: (isFailing: boolean, isOnline: boolean) =>
+    isFailing
+      ? 'Data: a routing engine does not answer'
+      : isOnline
+        ? 'Data: travel times online, the rest on this computer'
+        : 'Data: scores use only this computer',
+  sourcePlaces: { local: 'This computer', online: 'Online', none: 'Not in use' },
+  sourceFailing: 'Not answering',
+  sourceTransit: 'Public transport times',
+  sourceCar: 'Car times',
+  sourceOwnEngine: (host: string) =>
+    `Your own routing engine at ${host}, with the timetables it last imported`,
+  sourceOwnCarEngine: (host: string) => `Your own routing engine at ${host}`,
+  sourceHosted: (host: string) =>
+    `Transitous, a shared service at ${host}. Destinations are sent there.`,
+  downloadedOn: (date: string) => `, downloaded ${date}`,
+  sourceSale: 'Sale prices',
+  sourceRent: 'Rents',
+  sourcePriceDetail: (from: number, to: number, downloaded: string) =>
+    `Statistics Finland, averages of ${from}–${to}${downloaded}`,
+  sourceNature: 'Homes, green areas, lakes',
+  sourceNatureDetail: (downloaded: string) => `Syke, Corine land cover 2024${downloaded}`,
+  sourceShops: 'Grocery shops',
+  sourceShopsDetail: 'OpenStreetMap, saved by "npm run data"',
+  sourceLines: 'Lines and stops on the map',
+  sourceLinesDetail: (from: string, to: string, downloaded: string) =>
+    `Nysse and Fintraffic, timetable ${from} to ${to}${downloaded}`,
+  sourceBaseMap: 'Background map',
+  sourceBaseMapDetail: (host: string) => `OpenFreeMap at ${host}, loaded as you move the map`,
   deselectPlace: 'Close details',
 
   transitTitle: 'Public transport',

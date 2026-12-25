@@ -65,7 +65,7 @@ describe('MotisProvider', () => {
   });
 
   it('refuses travel times above the configured maximum without a request', async () => {
-    await expect(provider.reachableStops({ ...query, maxMinutes: 61 })).rejects.toThrow(RangeError);
+    await expect(provider.reachableStops({ ...query, maxMinutes: 91 })).rejects.toThrow(RangeError);
     await expect(provider.reachableStops({ ...query, maxMinutes: 0 })).rejects.toThrow(RangeError);
     expect(fetchMock).not.toHaveBeenCalled();
   });

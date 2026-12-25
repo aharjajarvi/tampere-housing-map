@@ -197,8 +197,8 @@ export const score = {
   minGreenM2: 20_000,
   minLakeM2: 50_000,
   weights: { min: 1, max: 5 },
-  /** Minutes. */
-  transit: { ideal: 15, unacceptable: 45, weight: 3 },
+  /** Minutes. A MOTIS server accepts no more than `maxMinutes` by default. */
+  transit: { ideal: 15, unacceptable: 45, weight: 3, maxMinutes: 90 },
   /**
    * Minutes, but for the traffic allowance. Allowances are guesses for the user to
    * adjust: the engine knows neither rush hours nor parking.
@@ -209,8 +209,8 @@ export const score = {
     weight: 3,
     trafficPercent: 20,
     parkingMinutes: 3,
-    /** Longest drive asked for, before allowances. */
-    maxMinutes: 60,
+    /** Longest drive asked for, before allowances. The engine's config.yml must allow it. */
+    maxMinutes: 90,
   },
   maxTrafficPercent: 200,
   maxParkingMinutes: 30,
@@ -227,8 +227,8 @@ export const score = {
   arrivalOffsetsMin: [-14, -7, 0, 7, 14],
   /** Price limits start at these shares of the postal areas, cheapest first. */
   price: { idealQuantile: 0.1, unacceptableQuantile: 0.9, weight: 3 },
-  /** Counting the newest year of the table as the first. */
-  maxPriceAgeYears: 3,
+  /** Prices are averaged over this many years, counting the newest of the table as the first. */
+  priceYears: 3,
   bestCount: 10,
   bestSpacingMetres: 1000,
   /** Darkest for the best. Apart from the colours of prices and travel times. */

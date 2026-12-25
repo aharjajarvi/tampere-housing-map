@@ -57,14 +57,12 @@ export function addOriginPicking(
 
 /** Fills `container` with the current origin, or how to choose one. */
 export function renderOriginPanel(container: HTMLElement, origin: Origin): void {
-  const title = document.createElement('h2');
-  title.textContent = strings.originTitle;
   const text = document.createElement('p');
   const clear = document.createElement('button');
   clear.type = 'button';
   clear.textContent = strings.clearOrigin;
   clear.addEventListener('click', () => origin.set(null));
-  container.replaceChildren(title, text, clear);
+  container.replaceChildren(text, clear);
 
   const show: Listener = (position) => {
     text.textContent = position

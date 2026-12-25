@@ -13,9 +13,10 @@ import { createMap, raiseWater } from './map/createMap';
 import { addOriginPicking, Origin, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
-import { createRoutingProvider } from './routing/create';
+import { createRoutingProvider, describeServer } from './routing/create';
 import { MotisCarProvider } from './routing/MotisCarProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
+import type { Fetched } from './score/sources';
 import { strings } from './strings';
 import { addTransit } from './transit';
 import { loadTransitData } from './transit/data';
@@ -36,6 +37,10 @@ function showStatus(message: string): void {
 const fromUrl = parseUrlState(location.hash);
 // Opening another bookmark in the same tab changes only the hash.
 window.addEventListener('hashchange', () => location.reload());
+
+element('travel-title').textContent = strings.coverageTitle;
+element('layer-title').textContent = strings.layerPanelTitle;
+element('transit-title').textContent = strings.transitTitle;
 
 const registry = new LayerRegistry(fromUrl.visibleLayers);
 renderLayerPanel(element('layer-panel'), registry);
@@ -71,6 +76,12 @@ const scoreCells = loadScoreCells().catch((error: unknown) => {
   return null;
 });
 
+// Only for showing dates, so the app works without it.
+const manifest = loadProcessed<Fetched>('manifest.json').catch((error: unknown): Fetched => {
+  console.warn(error);
+  return {};
+});
+
 const map = createMap(element('map'), fromUrl.view);
 let styleLoaded = false;
 map.on('error', ({ error }) => {
@@ -96,6 +107,7 @@ const [transit, parks, prices, cells] = await Promise.all([
 ]);
 const readout = new Readout(map);
 const provider = createRoutingProvider(routingBaseUrl);
+const server = describeServer(routingBaseUrl);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
 if (prices) addPrices(map, registry, readout, origin, prices);
@@ -112,6 +124,9 @@ if (transit && prices && cells) {
             baseUrl: carRoutingBaseUrl,
             attribution: attributions.openStreetMapRoads,
           }),
+    server,
+    carServer: carRoutingBaseUrl === null ? null : describeServer(carRoutingBaseUrl),
+    fetched: await manifest,
     feed: transit.meta,
     prices,
     cells,
@@ -126,6 +141,7 @@ if (transit) {
     origin,
     readout,
     provider,
+    source: strings.coverageSource(server.host, server.place === 'hosted'),
     feed: transit.meta,
     initial: fromUrl.settings,
     onSettings: saveSoon,

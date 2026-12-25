@@ -1,4 +1,4 @@
-import { coverage } from '../config';
+import { score } from '../config';
 import { parseReachable } from './motisResponse';
 import type { ReachedStop, ReachQuery, RoutingProvider } from './types';
 
@@ -24,7 +24,7 @@ export class MotisProvider implements RoutingProvider {
   async reachableStops(query: ReachQuery, signal?: AbortSignal): Promise<ReachedStop[]> {
     // The hosted server does not enforce a limit, and long travel times return
     // most of Europe.
-    if (!(query.maxMinutes > 0 && query.maxMinutes * 60 <= coverage.maxTravelTimeSec)) {
+    if (!(query.maxMinutes > 0 && query.maxMinutes <= score.transit.maxMinutes)) {
       throw new RangeError(`Travel time out of range: ${query.maxMinutes} minutes`);
     }
     const [lon, lat] = query.origin;

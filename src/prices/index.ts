@@ -10,7 +10,13 @@ import { strings } from '../strings';
 import { areaAt, latestPrices, type LatestPrices } from './lookup';
 import { rentMeasures, saleMeasure } from './measures';
 import { createPricePanel } from './panel';
-import type { PostalAreaCollection, PostalAreaProperties, PriceTable, RentTables } from './types';
+import type {
+  MunicipalPrices,
+  PostalAreaCollection,
+  PostalAreaProperties,
+  PriceTable,
+  RentTables,
+} from './types';
 import { describeArea, shadeAreas } from './view';
 
 const PRICES = 'prices';
@@ -20,15 +26,17 @@ export interface PriceData {
   readonly areas: PostalAreaCollection;
   readonly sale: PriceTable;
   readonly rent: RentTables;
+  readonly municipalSale: MunicipalPrices;
 }
 
 export async function loadPriceData(): Promise<PriceData> {
-  const [areas, sale, rent] = await Promise.all([
+  const [areas, sale, rent, municipalSale] = await Promise.all([
     loadProcessed<PostalAreaCollection>('prices/postal-areas.geojson'),
     loadProcessed<PriceTable>('prices/sale.json'),
     loadProcessed<RentTables>('prices/rent.json'),
+    loadProcessed<MunicipalPrices>('prices/municipal-sale.json'),
   ]);
-  return { areas, sale, rent };
+  return { areas, sale, rent, municipalSale };
 }
 
 /** What is known about prices at a position, for annotating listings. */

@@ -86,12 +86,16 @@ export class DestinationTimes {
       times: null,
       loaders: states.map(
         (_, index) =>
-          new CoverageLoader(this.#provider, (state) => {
-            states[index] = state;
-            const ready = states.flatMap((s) => (s.status === 'ready' ? [s.times] : []));
-            entry.times = ready.length === states.length ? middleTimes(ready) : null;
-            this.#onChange();
-          }),
+          new CoverageLoader(
+            this.#provider,
+            (state) => {
+              states[index] = state;
+              const ready = states.flatMap((s) => (s.status === 'ready' ? [s.times] : []));
+              entry.times = ready.length === states.length ? middleTimes(ready) : null;
+              this.#onChange();
+            },
+            config.transit.maxMinutes,
+          ),
       ),
     };
     this.#entries.set(id, entry);

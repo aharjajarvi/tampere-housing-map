@@ -13,11 +13,13 @@ import type {
   ReachedStop,
   RoutingProvider,
 } from '../src/routing/types';
+import { describeServer } from '../src/routing/create';
 import { bestPlaces } from '../src/score/best';
 import { carMinutes, DestinationCarTimes, requestCarTimes } from '../src/score/carTimes';
 import { DestinationTimes, middleTimes } from '../src/score/destinations';
 import { createScorePanel } from '../src/score/panel';
-import { recentPrice, startingLimits, typesFor } from '../src/score/price';
+import { averagePrice, priceLookup, startingLimits, typesFor } from '../src/score/price';
+import { listSources } from '../src/score/sources';
 import { pointsFor, scorePlace, type CriterionSettings } from '../src/score/scoring';
 import {
   defaultCar,
@@ -117,10 +119,45 @@ describe('prices for the score', () => {
     d: [null, null, null, null, 3020],
   });
 
-  it('uses the newest price of the last three years', () => {
-    expect(recentPrice(sale, 'b', 'flat2')).toMatchObject({ price: 2000, period: '2023' });
-    expect(recentPrice(sale, 'c', 'flat2')).toBeNull();
-    expect(recentPrice(sale, 'unknown', 'flat2')).toBeNull();
+  it('averages the last three years, each sale counting once', () => {
+    const series = { price: [9000, 9000, 1000, null, 2000], count: [5, 5, 30, 4, 10] };
+    expect(averagePrice(sale, series)).toEqual({ price: 1250, count: 40 });
+    expect(averagePrice(sale, sale.areas.b?.flat2)?.price).toBe(2000);
+    expect(averagePrice(sale, sale.areas.c?.flat2)).toBeNull();
+    expect(averagePrice(sale, undefined)).toBeNull();
+  });
+
+  it('estimates from other types first, then the municipality, then the region', () => {
+    const area = (postalCode: string, municipality: string) => ({
+      type: 'Feature' as const,
+      properties: { postalCode, name: '', municipality },
+      geometry: { type: 'Polygon' as const, coordinates: [] },
+    });
+    const one = (price: number) => ({ price: [price], count: [10] });
+    const data: PriceData = {
+      areas: {
+        type: 'FeatureCollection',
+        features: [area('a', 'X'), area('b', 'X'), area('c', 'X'), area('d', 'Y'), area('e', 'Z')],
+      },
+      sale: {
+        updated: '',
+        periods: ['2025'],
+        areas: { a: { flat1: one(3000), flat2: one(2000) }, b: { flat1: one(1500) }, c: {} },
+      },
+      municipalSale: {
+        updated: '',
+        periods: ['2025'],
+        // Flats of X are at the level of area a; Y has a price for terraced houses only.
+        areas: { X: { flats: one(2000), terraced: one(4000) }, Y: { terraced: one(1000) } },
+      },
+      rent: {} as PriceData['rent'],
+    };
+    const priceAt = priceLookup('sale', 'flat2', data);
+    expect(priceAt('a')).toEqual({ price: 2000, basis: 'area', count: 10 });
+    expect(priceAt('b')).toEqual({ price: 1000, basis: 'types', count: null });
+    expect(priceAt('c')).toMatchObject({ price: 2000, basis: 'municipality' });
+    expect(priceAt('d')).toMatchObject({ price: 500, basis: 'municipality' });
+    expect(priceAt('e')).toMatchObject({ price: 2000, basis: 'region' });
   });
 
   it('starts with limits between the cheapest and dearest areas, without old prices', () => {
@@ -171,6 +208,23 @@ describe('score settings', () => {
     const old = { ...settings, destinations: [{ ...work, car: undefined }] };
     const loaded = loadSettings({ getItem: () => JSON.stringify(old) });
     expect(loaded.destinations).toEqual([{ ...work, car: defaultCar() }]);
+  });
+
+  it('estimate prices when saved before that was a choice', () => {
+    const old = { ...settings, price: { ...settings.price, estimate: undefined } };
+    const loaded = loadSettings({ getItem: () => JSON.stringify(old) });
+    expect(loaded.price?.estimate).toBe(true);
+  });
+
+  it('accept travel limits up to 90 minutes', () => {
+    const [work] = settings.destinations;
+    const withLimit = (unacceptable: number) => {
+      const limits = { ...defaultTransit(), unacceptable };
+      const saved = { ...settings, destinations: [{ ...work, transit: limits }] };
+      return loadSettings({ getItem: () => JSON.stringify(saved) }).destinations;
+    };
+    expect(withLimit(90)).toHaveLength(1);
+    expect(withLimit(91)).toEqual([]);
   });
 
   it('leave out damaged parts', () => {
@@ -328,9 +382,9 @@ describe('car times', () => {
         : 600,
     );
     expect((await request(noRoad))?.get(middle)).toBeNull();
-    // Everything around it takes nearly the whole hour.
+    // Everything around it takes nearly the whole limit.
     const far = engine(({ origins }, index) =>
-      (origins[index] && asCell(origins[index])) === middle ? null : 3550,
+      (origins[index] && asCell(origins[index])) === middle ? null : 5350,
     );
     expect((await request(far))?.get(middle)).toBe(Infinity);
     expect(far.carTimes).toHaveBeenCalledTimes(1);
@@ -388,6 +442,7 @@ describe('createScorePanel', () => {
       onAdding: vi.fn(),
       onRemove: vi.fn(),
       onDestination: vi.fn(),
+      onTravel: vi.fn(),
       onTransit: vi.fn(),
       onCar: vi.fn(),
       onNearby: vi.fn(),
@@ -423,7 +478,7 @@ describe('createScorePanel', () => {
     type(ideal, '2500');
     expect(handlers.onPrice).toHaveBeenCalledWith({ ideal: 2500, unacceptable: 4000 });
     expect(problem.hidden).toBe(true);
-    expect(row?.querySelector('summary')?.textContent).toBe('2,500 to 4,000 €/m²');
+    expect(row?.querySelector('summary')?.textContent).toBe('Ideal 2,500, unacceptable 4,000 €/m²');
   });
 
   it('stops offering destinations at the maximum', () => {
@@ -440,8 +495,7 @@ describe('createScorePanel', () => {
       ({ textContent }) => textContent === 'Add destination',
     );
     expect(add?.disabled).toBe(true);
-    // Public transport and car for each destination, three things nearby, and the price.
-    expect(container.querySelectorAll('.criterion')).toHaveLength(2 * config.maxDestinations + 4);
+    expect(container.querySelectorAll('.destination')).toHaveLength(config.maxDestinations);
   });
 
   const work = {
@@ -455,7 +509,9 @@ describe('createScorePanel', () => {
 
   it('passes on whole allowances within range only', () => {
     const { container, handlers } = open({ ...settings, destinations: [work] });
-    const [traffic, parking] = container.querySelectorAll('.criterion:nth-child(2) .limits input');
+    const [traffic, parking] = container.querySelectorAll(
+      '.destination .criterion:last-child .limits input',
+    );
     type(traffic, '-5');
     type(parking, '2.5');
     expect(handlers.onCar).not.toHaveBeenCalled();
@@ -464,12 +520,75 @@ describe('createScorePanel', () => {
     expect(handlers.onCar).toHaveBeenCalledWith('1', { trafficPercent: 35 });
   });
 
-  it('shows cars as unavailable without an engine, also when they were in use', () => {
+  /** Whether the settings for public transport, for the car and the arrival time show. */
+  const shown = (container: HTMLElement) =>
+    ['.criterion:nth-child(3)', '.criterion:nth-child(4)', '.travel label:nth-child(2)'].map(
+      (part) => !container.querySelector<HTMLElement>(`.destination ${part}`)?.hidden,
+    );
+
+  it('shows only the settings of the chosen way to travel', () => {
+    const { container, handlers } = open({ ...settings, destinations: [work] });
+    const travel = container.querySelector<HTMLSelectElement>('.travel select');
+    if (!travel) throw new Error('no travel choice');
+    expect(travel.value).toBe('both');
+    expect(shown(container)).toEqual([true, true, true]);
+    const choose = (value: string) => {
+      travel.value = value;
+      travel.dispatchEvent(new Event('input'));
+    };
+    choose('car');
+    expect(handlers.onTravel).toHaveBeenLastCalledWith('1', { transit: false, car: true });
+    expect(shown(container)).toEqual([false, true, false]);
+    choose('transit');
+    expect(shown(container)).toEqual([true, false, true]);
+    choose('none');
+    expect(handlers.onTravel).toHaveBeenLastCalledWith('1', { transit: false, car: false });
+    expect(shown(container)).toEqual([false, false, false]);
+  });
+
+  it('does not offer the car without an engine, also when it was in use', () => {
     const { container } = open({ ...settings, destinations: [work] }, false);
-    const input = container.querySelector<HTMLInputElement>('.criterion:nth-child(2) input');
-    expect(input?.disabled).toBe(true);
-    expect(input?.checked).toBe(false);
-    expect(container.textContent).toContain('Car times need a routing engine of your own');
+    const travel = container.querySelector<HTMLSelectElement>('.travel select');
+    expect(travel?.value).toBe('transit');
+    expect([...(travel?.options ?? [])].map(({ disabled }) => disabled)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+    expect(travel?.options[1]?.textContent).toBe('Car (needs your own engine)');
+  });
+});
+
+describe('listSources', () => {
+  const base = {
+    server: describeServer('https://api.transitous.org'),
+    carServer: null,
+    isFailing: false,
+    isCarFailing: false,
+    feed: { validFrom: '2026-12-13', validTo: '2027-04-11', feedTimestamp: null },
+    fetched: { prices: { fetchedAt: '2026-12-25T14:07:18.366Z' } },
+    priceKind: 'sale',
+    priceTable: table(['2023', '2024', '2025'], {}),
+  } as const;
+
+  it('tells the online service from an engine of one’s own', () => {
+    const [transit, car] = listSources(base);
+    expect(transit).toMatchObject({ place: 'online' });
+    expect(transit?.detail).toContain('api.transitous.org');
+    expect(car?.place).toBe('none');
+    const own = describeServer('http://localhost:8080');
+    const [ownTransit, ownCar] = listSources({ ...base, server: own, carServer: own });
+    expect([ownTransit?.place, ownCar?.place]).toEqual(['local', 'local']);
+    expect(ownCar?.detail).toContain('localhost:8080');
+    expect(describeServer('https://motis.example.com').place).toBe('elsewhere');
+  });
+
+  it('dates the price data, also without a download date', () => {
+    const detail = (used: Parameters<typeof listSources>[0]) =>
+      listSources(used).find(({ what }) => what === 'Sale prices')?.detail;
+    expect(detail(base)).toBe('Statistics Finland, averages of 2023–2025, downloaded 25 Dec 2026');
+    expect(detail({ ...base, fetched: {} })).toBe('Statistics Finland, averages of 2023–2025');
   });
 });
 

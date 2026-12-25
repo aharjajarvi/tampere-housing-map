@@ -17,7 +17,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `index.html` | Page the app is mounted in |
 | `vite.config.ts`, `tsconfig.json` | Build, test and TypeScript settings |
 | `eslint.config.js`, `.prettierrc.json`, `.prettierignore` | Linting and formatting |
-| `routing-engine/` | The local routing engine for car times: Docker Compose file and MOTIS settings. Commands in the README |
+| `routing-engine/` | The local routing engine for car times and public transport: Docker Compose file and MOTIS settings. Commands in the README |
 | `.claude/launch.json` | Dev server definition for Claude Code's browser preview |
 
 ## Application (`src/`)

@@ -32,8 +32,9 @@ Then open http://localhost:5173. Other commands are listed in
 
 ## Your own routing engine
 
-Only car times in "Find places" need this; everything else works without it. The
-engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
+Car times in "Find places" need this. Public transport can use it too: it is faster, does
+not load the community service, and covers the whole timetable, which the hosted service
+did not (checked 25 December 2026: nothing after mid-March). The engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
 `routing-engine/`. It needs the timetables from `npm run data`, about 2 GB of disk
 and, when running, about 0.5 GB of memory.
 
@@ -52,11 +53,21 @@ and, when running, about 0.5 GB of memory.
    docker compose -f routing-engine/compose.yaml up -d
    ```
 
-4. Add `VITE_CAR_ROUTING_BASE_URL=http://localhost:8080` to `.env.local`, and restart
-   `npm run dev`.
+4. Add these to `.env.local`, and restart `npm run dev`. Leave the first one out to keep
+   public transport on the hosted service:
 
-Stop it with `docker compose -f routing-engine/compose.yaml stop`. For newer roads or
-timetables, repeat steps 1 to 3 with `up -d --force-recreate` in the last one.
+   ```
+   VITE_ROUTING_BASE_URL=http://localhost:8080
+   VITE_CAR_ROUTING_BASE_URL=http://localhost:8080
+   ```
+
+It starts again with Docker, until you stop it with
+`docker compose -f routing-engine/compose.yaml stop`. The engine keeps the timetables it
+imported: when `npm run data` has downloaded newer ones, repeat steps 2 and 3, with
+`up -d --force-recreate` in the last one. For newer roads, also repeat step 1.
+
+Long-distance coaches are not in these timetables, so places by a main road can look
+farther than on the hosted service.
 
 ## Documentation
 
@@ -70,7 +81,8 @@ timetables, repeat steps 1 to 3 with `up -d --force-recreate` in the last one.
 
 ## Requirements
 
-Node.js 22.12 or newer and git. Docker is needed only for car times.
+Node.js 22.12 or newer and git. Docker is needed only for the routing engine
+of your own.
 
 ## Licence
 

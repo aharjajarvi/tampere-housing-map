@@ -72,7 +72,7 @@ list again for the current feed.
 | Source | Endpoint | Key | Verified | Result |
 |---|---|---|---|---|
 | Transitous (hosted MOTIS) | `https://api.transitous.org/api/v6/one-to-all` | No | 2026-12-25 | 200 with `Access-Control-Allow-Origin: *`; server reports MOTIS v2.11.4. Usage policy: see above. Details below. |
-| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | 2026-12-25 | Image `ghcr.io/motis-project/motis:2.11.4` runs in Docker with the settings in `routing-engine/`. Import 24 s, 0.9 GB on disk, 0.5 GB of memory. Used for car times. |
+| MOTIS (self-hosted) | `https://github.com/motis-project/motis` | n/a | 2026-12-25 | Image `ghcr.io/motis-project/motis:2.11.4` runs in Docker with the settings in `routing-engine/`. Import 24 s, 0.9 GB on disk, 0.5 GB of memory. Used for car times and, when set in `.env.local`, public transport. Twenty simultaneous `one-to-all` requests took 0.2 s. |
 | Geofabrik, OpenStreetMap extract of Finland | `https://download.geofabrik.de/europe/finland-latest.osm.pbf` | No | 2026-12-25 | 782 MB, matches the published `.md5`. © OpenStreetMap contributors, ODbL. Downloaded by hand. |
 | OpenTripPlanner Travel Time API | `/otp/traveltime/isochrone` | n/a | Not run | Documented as an unsupported sandbox feature; the docs page under `/en/latest/` returned 404 on 2026-12-25. Rejected. |
 
@@ -108,6 +108,8 @@ Response: `{ one, all: [{ place, duration, k }] }`.
   Never send large values.
 - **Several requests at once are partly refused**, without CORS headers, so a browser
   sees only a network error (five at once, 2026-12-25). One after another they all worked.
+- **The hosted timetable for Nysse ended between 1 and 15 March 2027** when tried on
+  2026-12-25; the feed itself runs to 11 April.
 - **Dates outside the timetable are not an error.** A 2028 date returned 200 with
   only the 165 stops within walking distance. A place with no stops nearby gives an
   empty list.
@@ -125,8 +127,9 @@ Tried on 2026-12-25 for departures from Keskustori and arrivals in Hervanta on a
 Monday at 08:00, over the residential hexagons. With default options the local engine
 is slower for about a fifth of them, by up to 28 minutes, because it misses walks
 between nearby stops when changing. With `useRoutedTransfers=true` sent to both, 95 %
-differ by about a minute or less, at most 3.5. Turn it on when moving public
-transport to the local engine (P5-2).
+differ by about a minute or less, at most 3.5. The app turns it on for a local engine (P5-2). What
+remains: the hosted service also has long-distance coaches from the national feed, and it
+missed some changes on foot that Nysse's planner and the local engine find.
 
 ### MOTIS `one-to-many` (car times)
 

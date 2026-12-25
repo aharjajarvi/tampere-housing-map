@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRoutingProvider } from '../src/routing/create';
 import { FixtureProvider } from '../src/routing/FixtureProvider';
 import { MotisCarProvider } from '../src/routing/MotisCarProvider';
 import { MotisProvider } from '../src/routing/MotisProvider';
@@ -153,5 +154,37 @@ describe('QueuedProvider', () => {
     answers[1]?.resolve();
     expect(await third).toEqual([]);
     expect(reachableStops).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('createRoutingProvider', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const pending = () => new Promise<Response>(() => undefined);
+  beforeEach(() => {
+    fetchMock.mockReset().mockImplementation(pending);
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function send(baseUrl: string) {
+    const provider = createRoutingProvider(baseUrl);
+    for (let i = 0; i < 2; i++) void provider.reachableStops(query);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const { searchParams } = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    return { provider, atOnce: fetchMock.mock.calls.length, searchParams };
+  }
+
+  it('sends one request at a time to the hosted service, and credits it', async () => {
+    const { provider, atOnce, searchParams } = await send('https://api.transitous.org');
+    expect(atOnce).toBe(1);
+    expect(searchParams.has('useRoutedTransfers')).toBe(false);
+    expect(provider.attribution).toContain('transitous.org');
+  });
+
+  it("asks a server of one's own for changes along streets, without waiting", async () => {
+    const { provider, atOnce, searchParams } = await send('http://localhost:8080');
+    expect(atOnce).toBe(2);
+    expect(searchParams.get('useRoutedTransfers')).toBe('true');
+    expect(provider.attribution).not.toContain('transitous.org');
   });
 });

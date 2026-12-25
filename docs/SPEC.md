@@ -207,7 +207,10 @@ Implementations:
    times above the configured maximum, because the hosted server does not. The
    base URL comes from `VITE_ROUTING_BASE_URL`. Pointing it at the community
    Transitous instance is the prototype setup; pointing it at a local MOTIS server
-   is the Phase 5 setup. The same class serves both.
+   is the Phase 5 setup. The same class serves both. `createRoutingProvider` tells them
+   apart by the address: the hosted service gets one request at a time, and a server of
+   one's own is asked for changes along streets (`useRoutedTransfers`), without which it
+   misses walks between nearby stops.
 2. `FixtureProvider`: returns a recorded response, for tests and offline work. It
    ignores the origin and time.
 
@@ -249,7 +252,7 @@ that lacks these layers (`baseMap` in `src/config.ts`), lakes would be shaded.
 
 Requests: changes within 300 ms are merged, a superseded request is cancelled, and
 the last 30 results are kept in memory by origin and departure. `QueuedProvider` sends
-requests one at a time, since the hosted service refuses some that arrive together. A request that
+requests to the hosted service one at a time, since it refuses some that arrive together. A request that
 fails or takes over 15 s shows an error with a retry button. Shading for the
 previous departure is removed as soon as a new one starts loading.
 
@@ -611,6 +614,11 @@ the car is on: those go to the local engine.
   non-commercial use: at most 720 routing requests per 24 hours, and published
   open-source code for anything beyond light prototyping. It may change or become
   unavailable. See `DATA_SOURCES.md`.
+- **The hosted timetable ends before Nysse's.** Dates after it can still be chosen and then
+  show only walking, without an error (found 25 December 2026: nothing after mid-March, while
+  Nysse's feed runs to 11 April). An engine of one's own covers the whole feed.
+- **An engine of one's own can fall behind.** It keeps the timetables it imported, while the
+  dates on offer follow the latest `npm run data`. P5-3 addresses that.
 - **MOTIS API stability.** The API has changed between versions; pin the version
   when self-hosting and keep all calls inside `MotisProvider`.
 - **Rents are coarse.** Statistics Finland's current rent table has only three

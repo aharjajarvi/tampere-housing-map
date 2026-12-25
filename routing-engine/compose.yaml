@@ -13,6 +13,8 @@ x-motis: &motis
 services:
   motis:
     <<: *motis
+    # Comes back with Docker, until stopped by hand.
+    restart: unless-stopped
     ports:
       # Reachable from this computer only.
       - 127.0.0.1:8080:8080

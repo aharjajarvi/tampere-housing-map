@@ -13,9 +13,8 @@ import { createMap, raiseWater } from './map/createMap';
 import { addOriginPicking, Origin, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
+import { createRoutingProvider } from './routing/create';
 import { MotisCarProvider } from './routing/MotisCarProvider';
-import { MotisProvider } from './routing/MotisProvider';
-import { QueuedProvider } from './routing/QueuedProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import { strings } from './strings';
 import { addTransit } from './transit';
@@ -96,9 +95,7 @@ const [transit, parks, prices, cells] = await Promise.all([
   scoreCells,
 ]);
 const readout = new Readout(map);
-const provider = new QueuedProvider(
-  new MotisProvider({ baseUrl: routingBaseUrl, attribution: attributions.transitous }),
-);
+const provider = createRoutingProvider(routingBaseUrl);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
 if (prices) addPrices(map, registry, readout, origin, prices);

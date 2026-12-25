@@ -9,9 +9,15 @@ export class MotisProvider implements RoutingProvider {
   readonly id = 'motis';
   readonly attribution: string;
   readonly #endpoint: string;
+  readonly #hasRoutedTransfers: boolean;
 
-  constructor(options: { baseUrl: string; attribution: string }) {
+  /**
+   * With `hasRoutedTransfers`, changes on foot follow streets. A server that imports only
+   * the timetables used here needs it: the timetables alone list too few such walks.
+   */
+  constructor(options: { baseUrl: string; attribution: string; hasRoutedTransfers?: boolean }) {
     this.attribution = options.attribution;
+    this.#hasRoutedTransfers = options.hasRoutedTransfers ?? false;
     this.#endpoint = `${options.baseUrl.replace(/\/+$/, '')}/api/v6/one-to-all`;
   }
 
@@ -29,6 +35,7 @@ export class MotisProvider implements RoutingProvider {
       arriveBy: String(query.arriveBy ?? false),
       // Plan from the timetable, not from today's delays and cancellations.
       realtimeMode: 'OFF',
+      ...(this.#hasRoutedTransfers ? { useRoutedTransfers: 'true' } : {}),
     });
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const response = await fetch(`${this.#endpoint}?${parameters}`, {

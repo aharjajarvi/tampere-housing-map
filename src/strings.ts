@@ -29,7 +29,8 @@ export const strings = {
   invalidDeparture: (from: string, to: string) =>
     `Choose a time, and a date from ${from} to ${to}.`,
   coverageLoading: 'Calculating travel times…',
-  coverageFailed: 'Travel times could not be loaded from the routing service.',
+  coverageFailed:
+    'Travel times could not be loaded. If routing runs on your own computer, check that the engine is started.',
   retry: 'Try again',
 
   landCover: 'Nature and farmland (region)',

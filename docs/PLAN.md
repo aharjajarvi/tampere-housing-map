@@ -124,13 +124,36 @@ the app shows, including which ones are withheld or missing. Rents were not comp
 Outcome: coverage no longer depends on a community service, walking follows the street network, and departure windows work.
 
 - [x] P5-1 (done 2026-12-25; settings in `routing-engine/`, import 24 s) Run MOTIS locally in Docker with the Nysse GTFS, the Digitraffic rail GTFS and a Finland OpenStreetMap extract; pin the version; document the commands in `README.md`.
-- [ ] P5-2 Point `VITE_ROUTING_BASE_URL` at the local server; confirm results match the hosted service for the Phase 2 acceptance cases. Found 2026-12-25: send `useRoutedTransfers=true`, or changes between nearby stops are missed; see `DATA_SOURCES.md`.
+- [x] P5-2 Point `VITE_ROUTING_BASE_URL` at the local server; confirm results match the hosted service for the Phase 2 acceptance cases (results below).
 - [ ] P5-3 Script to refresh the engine's data when the timetable feed changes.
 - [ ] P5-4 Replace straight-line walking with street-network walking, using what P2-1 found the engine offers.
 - [ ] P5-5 Departure-window mode: sample several departures, show the median per cell (FR-3.8).
 - [ ] P5-6 Optional: two origins with an intersection view (FR-3.10).
 
 Acceptance: with the routing URL set to the local server, coverage works for a fresh origin and the browser makes no request to the hosted routing service; lakeshore cells no longer show unrealistic walking reach.
+
+P5-2, checked 2026-12-25. The Phase 2 trips, leaving Keskustori on 12 January 2027 at
+08:00, in minutes:
+
+| Destination | Nysse | Hosted | Own engine |
+|---|---|---|---|
+| Hervanta | 30 | 32.5 | 31.7 |
+| Lentävänniemi | 31 | 30.4 | 30.4 |
+| TAYS | 21 | 20.9 | 19.9 |
+| Pirkkala | 43 | 39.9 | 42.3 |
+| Nokia | 46 | 36.4 | 39.2 |
+
+At 03:00 both give the same. Where they differed most for arrivals at 08:00 on 28
+December, Nysse's planner was nearer to the own engine. Minutes from leaving to 08:00:
+
+| From | Nysse | Hosted | Own engine |
+|---|---|---|---|
+| Siitamantie, 61.5390, 24.0557 | 62 | 44, by a coach outside Nysse's network | 57 |
+| Kaukajärventie, 61.4748, 23.9139 | 40 | 59 | 36 |
+| Toivionkatu, 61.4570, 23.7114 | 48 | 58 | 44 |
+
+The browser made no request to the hosted service. Walking from the last stop is still a
+straight-line estimate (P5-4).
 
 ## Phase 6: Listings
 

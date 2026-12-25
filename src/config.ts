@@ -101,6 +101,8 @@ export const attributions = {
   /** Transitous asks for its link, and a way to contact the app's maker, in a visible place. */
   transitous:
     'Routing: <a href="https://transitous.org/sources/">Transitous</a> | <a href="https://github.com/aharjajarvi/tampere-housing-map">Source code and contact</a>',
+  ownRouting:
+    'Routing: own <a href="https://github.com/motis-project/motis">MOTIS</a> server with timetables from <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs">Nysse</a> and <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), streets © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   openStreetMapRoads:
     'Car times: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 } as const;

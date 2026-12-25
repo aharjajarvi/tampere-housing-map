@@ -66,7 +66,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | [docs/SPEC.md](docs/SPEC.md) | Requirements, architecture, data model, extension points |
 | [docs/PLAN.md](docs/PLAN.md) | Phases, tasks, acceptance criteria, open decisions |
 | [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | External endpoints, what they return, when last verified |
-| `docs/images/` | Pictures used in the documents |
+| `docs/images/` | Pictures used in the README and the documents. Homes in them are made up; the green cover layer must not appear (licence unconfirmed) |
 
 ## Data (`data/`)
 

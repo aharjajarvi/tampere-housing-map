@@ -1,41 +1,97 @@
 # Tampere housing map
 
 A personal tool for finding housing in the Tampere region. It puts the things
-that matter for choosing where to live on one interactive map:
+that matter for choosing where to live on one interactive map, and ranks areas and
+single homes by what matters to you. It runs on your own computer, with open data.
 
-- every Nysse bus and tram line and the local trains, with stops
-- travel-time coverage from any spot by public transport and walking, for a
-  chosen travel time and departure time (including night schedules)
-- green space
-- area-level housing prices
+![Residential areas around Tampere coloured by score, with a card listing one area's travel times, walks and price](docs/images/find-places.jpg)
 
-Housing ads from listing sites are planned as a later extension.
+## What it does
 
-## Status
+### Find the best places to live
 
-The map shows every Nysse line and stop and the local trains M and R, with filters, and the area reachable from
-a chosen spot within a chosen time and departure, Tampere's green cover and
-parks, forests and farmland across the region, and sale prices and rents by area. "Find places" scores
-residential areas by travel time to your own destinations, by public transport or car, walking distance to nature, lakes and grocery shops, and price, weighted as you choose. See the [plan](docs/PLAN.md) for
-what comes next.
+"Find places" gives every residential area a score from 0 to 100. Set the places you go
+to often, and choose how much each thing counts and what is ideal or unacceptable:
+
+- travel time to each destination, by public transport, car or both
+- the walk to a green area, a forest, a lake and a grocery shop
+- price or rent, estimated where none is published
+- availability: how many homes are sold or rented in the area
+
+Point at an area to see its strengths and weaknesses at a glance.
+
+### Compare homes
+
+Copy a page of rental ads and paste it in. The homes are ranked by the same criteria, each
+with its own rent, and shown as numbered markers.
+
+![Twelve homes ranked in a list and as numbered markers on the map](docs/images/homes.jpg)
+
+The table adds the price per square metre, the difference from the average of the area, and
+every criterion. Click a title to sort.
+
+![The same homes in a sortable table](docs/images/homes-table.jpg)
+
+The homes in these pictures are made up.
+
+### See how far you get
+
+The area within reach of any spot by public transport and walking, for a chosen date, time
+and longest trip, leaving or arriving. Night schedules work too.
+
+![Area within 45 minutes of the centre of Tampere, coloured by travel time](docs/images/travel-time.jpg)
+
+### Explore the map
+
+Sale prices and rents by postal code, dwelling type and year, with the price history of an
+area and a total for the size you want:
+
+![Sale prices of one-room flats by postal code](docs/images/prices.jpg)
+
+Every Nysse bus and tram line, the local trains M and R, and their stops, with filters, along
+with parks, and forests and farmland across the region:
+
+![Tram, bus and train lines on top of parks](docs/images/transit.jpg)
 
 ## Getting started
 
+You need Node.js 22.12 or newer and git.
+
 ```
+git clone https://github.com/aharjajarvi/tampere-housing-map.git
+cd tampere-housing-map
 npm install
 npm run data
 npm run dev
 ```
 
-Then open http://localhost:5173. Other commands are listed in
+Then open http://localhost:5173. `npm run data` downloads the timetables, prices and nature
+data; run it again now and then to update them. Other commands are listed in
 [AGENTS.md](AGENTS.md).
 
-## Comparing homes
+Some things need [a routing engine of your own](#your-own-routing-engine), run in Docker:
 
-Open "Find places", then Homes and "Add homes from copied ads". Select and copy everything on a
-page of rental ads on Vuokraovi or Oikotie, paste it and press "Add homes"; repeat for more pages. The homes are ranked by your own
-criteria and shown as numbered markers, and can be compared in a sortable table. They are saved only in your browser. The app fetches
-no ads itself; check that the site's terms allow what you do with them.
+| | Without your own engine | With it |
+|---|---|---|
+| Public transport times | From the hosted Transitous service | Yes, faster and for the whole timetable |
+| Car times | No | Yes |
+| Homes from ads | Set each on the map by hand | Addresses are found for you |
+| Everything else | Yes | Yes |
+
+## Adding homes from ads
+
+Open "Find places", then Homes and "Add homes from copied ads". Select and copy everything on
+a page of rental ads on Vuokraovi or Oikotie, paste it and press "Add homes"; repeat for more
+pages. A home that is on both sites is added once.
+
+The app fetches no ads itself; check that the site's terms allow what you do with them.
+
+## Privacy
+
+Your destinations, criteria and homes are saved only in your browser. Without an engine of
+your own, the places you measure travel times from or to are sent to Transitous. Addresses
+of homes are only ever looked up on your own engine. The background map is loaded from
+OpenFreeMap, and the nature and green cover layers from Syke and the City of Tampere.
 
 ## Your own routing engine
 
@@ -85,25 +141,24 @@ farther than on the hosted service.
 |---|---|
 | [INDEX.md](INDEX.md) | Map of the repository |
 | [docs/SPEC.md](docs/SPEC.md) | Requirements and architecture |
-| [docs/PLAN.md](docs/PLAN.md) | Phased work plan |
+| [docs/PLAN.md](docs/PLAN.md) | Phased work plan, and what comes next |
 | [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | External data sources and their verified status |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents and contributors |
-
-## Requirements
-
-Node.js 22.12 or newer and git. Docker is needed only for the routing engine
-of your own.
 
 ## Licence
 
 The code and documentation are under the [MIT licence](LICENSE). Third-party data
 is not: it keeps its own licence, listed in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
-Two files in this repository contain such data:
+These files in the repository contain such data:
 
 | File | Source and licence |
 |---|---|
 | `src/routing/fixtures/keskustori-2027-01-12T0600Z.json` | Response recorded from [Transitous](https://transitous.org/sources/). Timetables and stops: Nysse, and Fintraffic / digitraffic.fi, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Street data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL |
 | `docs/images/green-comparison.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Land cover: Corine 2024, [Syke](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured |
+| `docs/images/find-places.jpg`, `homes.jpg`, `homes-table.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Shops and roads: © OpenStreetMap contributors, ODbL. Homes and nature: Corine 2024, [Syke](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms). Prices and postal areas: [Statistics Finland](https://stat.fi/en/statistics/ashi). Timetables: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/). All three [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
+| `docs/images/travel-time.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Timetables: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
+| `docs/images/prices.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Prices and postal areas: [Statistics Finland](https://stat.fi/en/statistics/ashi), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
+| `docs/images/transit.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Lines: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/). Parks: [City of Tampere](https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat). Both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 
 The app calls the community-run Transitous service by default, which allows only
 light, non-commercial use. If you run your own copy, read its

@@ -1,0 +1,100 @@
+import { coverage } from '../config';
+import type { LonLat } from '../geo';
+import type { RoutingProvider } from '../routing/types';
+import { computeTravelTimes, type TravelTimes } from './compute';
+
+/** What travel times are computed for. */
+export interface Departure {
+  readonly origin: LonLat;
+  /** Departure, or arrival when `arriveBy` is true. */
+  readonly time: Date;
+  readonly arriveBy: boolean;
+}
+
+export type CoverageState =
+  | { readonly status: 'idle' | 'loading' | 'failed' }
+  | { readonly status: 'ready'; readonly times: TravelTimes };
+
+const DEBOUNCE_MS = 300;
+const MAX_CACHED = 30;
+
+/**
+ * Turns departures into travel times, with as few routing requests as possible:
+ * quick changes are merged, results are cached, and a request that is no longer
+ * needed is cancelled.
+ */
+export class CoverageLoader {
+  readonly #provider: RoutingProvider;
+  readonly #onState: (state: CoverageState) => void;
+  readonly #cache = new Map<string, TravelTimes>();
+  #departure: Departure | null = null;
+  #pending: AbortController | null = null;
+
+  constructor(provider: RoutingProvider, onState: (state: CoverageState) => void) {
+    this.#provider = provider;
+    this.#onState = onState;
+  }
+
+  /** Null clears the coverage. */
+  load(departure: Departure | null): void {
+    this.#pending?.abort();
+    this.#pending = null;
+    this.#departure = departure;
+    if (!departure) {
+      this.#onState({ status: 'idle' });
+      return;
+    }
+    const key = cacheKey(departure);
+    const cached = this.#cache.get(key);
+    if (cached) {
+      this.#remember(key, cached);
+      this.#onState({ status: 'ready', times: cached });
+      return;
+    }
+    const pending = new AbortController();
+    this.#pending = pending;
+    this.#onState({ status: 'loading' });
+    const timer = setTimeout(() => void this.#request(departure, key, pending.signal), DEBOUNCE_MS);
+    pending.signal.addEventListener('abort', () => clearTimeout(timer));
+  }
+
+  retry(): void {
+    this.load(this.#departure);
+  }
+
+  async #request(
+    { origin, time, arriveBy }: Departure,
+    key: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      // Always the maximum, so that the slider never needs another request.
+      const maxMinutes = coverage.maxTravelTimeSec / 60;
+      const stops = await this.#provider.reachableStops(
+        { origin, time, arriveBy, maxMinutes },
+        signal,
+      );
+      if (signal.aborted) return;
+      const times = computeTravelTimes(origin, stops);
+      this.#remember(key, times);
+      this.#onState({ status: 'ready', times });
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      this.#onState({ status: 'failed' });
+    }
+  }
+
+  /** Keeps the most recently used results. */
+  #remember(key: string, times: TravelTimes): void {
+    this.#cache.delete(key);
+    this.#cache.set(key, times);
+    const [oldest] = this.#cache.keys();
+    if (this.#cache.size > MAX_CACHED && oldest !== undefined) this.#cache.delete(oldest);
+  }
+}
+
+/** Five decimals is about a metre, which is also what the provider sends. */
+function cacheKey({ origin, time, arriveBy }: Departure): string {
+  return [...origin.map((value) => value.toFixed(5)), time.toISOString(), arriveBy].join(' ');
+}

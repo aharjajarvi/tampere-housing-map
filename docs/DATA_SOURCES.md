@@ -19,7 +19,7 @@ Read on 2026-12-25 (plan item P0-6). Check again before publishing anything.
 | Statistics Finland Paavo and postal areas | CC BY 4.0 | For example "Postal code area boundaries, Statistics Finland", with download date and licence. | Same page |
 | OpenFreeMap | Free, no key, no request limit; no warranty. No automated collection of tiles beyond its offline-download limits. | OpenMapTiles and OpenStreetMap credits are required; MapLibre adds them automatically. | [Terms](https://openfreemap.org/tos/), [FAQ](https://openfreemap.org/) |
 | Transitous | Non-commercial, light use, best effort. Source code must be published under an open-source licence; "light prototype testing before that is fine". Contact them first above 720 `/plan`, `/one-to-many` or `/one-to-all` requests per 24 h. | Visible link to https://transitous.org/sources/ plus OpenStreetMap credit. Browser apps are identified by `Referer` and should show contact information on the page. | [API usage policy](https://transitous.org/api/) |
-| Digitraffic rail GTFS (Phase 5) | CC BY 4.0 | "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY". | [Terms](https://www.digitraffic.fi/en/terms-of-service/) |
+| Digitraffic rail GTFS | CC BY 4.0 | "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY". | [Terms](https://www.digitraffic.fi/en/terms-of-service/) |
 
 Consequence for Phase 2: the hosted Transitous service suits prototyping, but
 regular use needs either a published open-source repository or the self-hosted
@@ -32,7 +32,7 @@ engine from Phase 5. The repository is published for this reason.
 | Nysse GTFS timetable feed | `https://data.itsfactory.fi/journeys/files/gtfs/latest/gtfs_tampere.zip` | No | 2026-12-25 | 200, 17.3 MB zip, last modified 2026-12-17. Sends `ETag` and `Last-Modified`, and answers 304 to a conditional request. Contents: see below. |
 | Nysse Journeys API | `https://data.itsfactory.fi/journeys/api/1/` | No | 2026-12-25 | `lines`: 102 lines. `stop-points`: 3,435 stops with name, code, location, fare zone, municipality. `routes?lineId=3`: 8 routes with encoded geometry. `municipalities`: 11. |
 | Nysse GTFS-RT vehicle positions | `https://data.itsfactory.fi/journeys/api/1/gtfs-rt/vehicle-positions/pb` | No | 2026-12-25 | 404. Not needed; correct URL unknown. |
-| Digitraffic rail GTFS | `https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger.zip` | No | 2026-12-25 (headers only) | 200, 5.0 MB. For self-hosted routing. |
+| Digitraffic rail GTFS | `https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger.zip` | No | 2026-12-25 | 200, 5.0 MB zip, but 406 without `Accept-Encoding: gzip`. No `ETag` or `Last-Modified`; republished daily. Contents: see below. Also for self-hosted routing. |
 | Digitransit Waltti routing (GraphQL) | `https://api.digitransit.fi/routing/v2/waltti/gtfs/v1` | Yes, header `digitransit-subscription-key` | 2026-12-25 | 401 without key, as documented. Not used: no isochrone support found in its docs. |
 
 ### Contents of the Nysse GTFS feed
@@ -169,6 +169,18 @@ Neither shows gardens and street trees.
 Chosen on 2026-12-25: Corine, for its even coverage across municipalities, which is what
 comparing places to live needs, and because it makes FR-4.4 easy. The difference is
 small, so OpenStreetMap remains a sound fallback.
+
+### Contents of the Digitraffic rail feed
+
+Inspected 2026-12-25; service dates to 2027-12-31. The whole of Finland, 625 routes.
+
+- `route_type` 109 is local trains, whose short name is the line letter; 102 is
+  long-distance trains, with a route for every train number.
+- Local trains in the study area are M (Toijala–Tampere–Nokia) and R
+  (Helsinki–Tampere, some to Nokia). There is one route per pair of end stations.
+- `stop_times.txt` also lists stations passed without stopping, marked with
+  `pickup_type` and `drop_off_type` both 1. Sääksjärvi is one of them.
+- Stops are platforms with a `parent_station`; the station is the point to show.
 
 ## Prices and areas
 

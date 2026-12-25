@@ -141,7 +141,12 @@ body {
 
 .modes {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.modes label {
+  white-space: nowrap;
 }
 
 .swatch {

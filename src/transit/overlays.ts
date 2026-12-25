@@ -7,6 +7,7 @@ import type { applyView } from './view';
 
 export const LINES = 'transit-lines';
 export const STOPS = 'transit-stops';
+const STATIONS = 'transit-stations';
 const SELECTED_STOPS = 'transit-stops-selected';
 
 type ModeColors = Readonly<Record<TransitMode, string>>;
@@ -46,6 +47,7 @@ function lineWidth(extra: number): ExpressionSpecification {
 const stopOpacity: ExpressionSpecification = ['match', ['get', 'emphasis'], 'dimmed', 0.15, 1];
 
 const isSelected: ExpressionSpecification = ['==', ['get', 'emphasis'], 'selected'];
+const isStation: ExpressionSpecification = ['in', 'train', ['get', 'modes']];
 
 const stopPaint = {
   'circle-color': '#fff',
@@ -60,7 +62,7 @@ export function linesOverlay(lines: Shown['lines'], onClick: ClickHandler): Over
   return {
     id: LINES,
     label: strings.transitLines,
-    attribution: attributions.nysse,
+    attribution: `${attributions.nysse} | ${attributions.rail}`,
     sources: { [LINES]: { type: 'geojson', data: lines } },
     layers: [
       // A white edge keeps lines readable on top of coloured areas.
@@ -97,7 +99,7 @@ export function stopsOverlay(stops: Shown['stops'], onClick: ClickHandler): Over
   return {
     id: STOPS,
     label: strings.transitStops,
-    attribution: attributions.nysse,
+    attribution: `${attributions.nysse} | ${attributions.rail}`,
     sources: { [STOPS]: { type: 'geojson', data: stops } },
     layers: [
       {
@@ -105,10 +107,25 @@ export function stopsOverlay(stops: Shown['stops'], onClick: ClickHandler): Over
         type: 'circle',
         source: STOPS,
         minzoom: transitStyle.stopMinZoom,
-        filter: ['!', isSelected],
+        filter: ['!', ['any', isSelected, isStation]],
         paint: {
           ...stopPaint,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 2.5, 16, 6],
+          'circle-opacity': stopOpacity,
+          'circle-stroke-opacity': stopOpacity,
+        },
+      },
+      // The few train stations show at every zoom level.
+      {
+        id: STATIONS,
+        type: 'circle',
+        source: STOPS,
+        filter: ['all', isStation, ['!', isSelected]],
+        paint: {
+          ...stopPaint,
+          'circle-stroke-color': transitStyle.modeColors.train,
+          'circle-stroke-width': 2.5,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 13, 5, 16, 8],
           'circle-opacity': stopOpacity,
           'circle-stroke-opacity': stopOpacity,
         },

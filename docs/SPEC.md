@@ -60,7 +60,7 @@ Priority: **M** must, **S** should, **C** could.
 
 | ID | Pri | Requirement |
 |---|---|---|
-| FR-2.1 | M | Draw every line in the current Nysse timetable feed, coloured by mode (tram, bus, train). |
+| FR-2.1 | M | Draw every line in the current Nysse timetable feed, and the local trains M and R, coloured by mode (tram, bus, train). |
 | FR-2.2 | M | Draw every stop; stops appear from a zoom level where they do not clutter the map. |
 | FR-2.3 | M | Selecting a stop shows its name, code, fare zone and the lines that serve it. |
 | FR-2.4 | M | Selecting a line highlights its route and stops and dims the rest. |
@@ -341,7 +341,7 @@ details appear on hover instead: the area, its price, and the number of sales or
 tenancies; withheld prices are told apart from missing ones. The hover box
 (`src/readout.ts`) is shared with travel times.
 
-Transit registers two overlays, lines and stops. Filtering and highlighting
+Transit registers two overlays, lines and stops, which include trains and stations. Filtering and highlighting
 (FR-2.3 to FR-2.5) are computed in `src/transit/view.ts` and handed to the map as
 new source data, so the registry needs no notion of either. Where several lines
 share the clicked street, a popup asks which one to highlight.
@@ -362,6 +362,8 @@ root and copied into production builds.
 | `manifest.json` | Datasets present, with their files, source, fetch time and attribution |
 | `transit/lines.geojson` | One feature per line, direction and shape: `routeId`, `shortName`, `longName`, `mode`, `color` (the feed's own; the map colours by mode) |
 | `transit/stops.geojson` | One point per stop: `stopId`, `code`, `name`, `zone`, `modes`, `lines` (`routeId` of every line that calls there on any day in the feed) |
+| `transit/train-lines.geojson` | Tracks of the local trains, cut at the edge of the study area; same properties as `lines.geojson`, with one `routeId` per letter |
+| `transit/stations.geojson` | Stations where those trains stop; same properties as `stops.geojson`, with `zone` null |
 | `transit/meta.json` | `validFrom` and `validTo` (first and last date with departures), `feedTimestamp` |
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
@@ -392,7 +394,9 @@ root and copied into production builds.
   Observed error: 5 minutes too fast for one last walk in Nokia (see the Phase 2
   acceptance check in `PLAN.md`).
 - **Trains count as public transport.** Coverage includes VR trains, which Nysse's
-  own journey planner may not offer.
+  own journey planner may not offer. Only local trains (M and R) are drawn;
+  long-distance trains also stop at Nokia, Tesoma, Lempäälä and Orivesi, and count in
+  coverage without being shown.
 - **Single-departure coverage is noisy.** Addressed by FR-3.8 in Phase 5.
 - **Timetable horizon.** Coverage is only available for dates inside the feed.
 - **Hosted routing is a community service.** Its policy allows light,
@@ -417,8 +421,6 @@ root and copied into production builds.
 2. Resolved: the region-wide green source is Corine Land Cover 2024 (decision D9).
 3. Resolved: archived postal-code rents (to 2025Q4) are shown as a separate choice
    beside the current coarse rents, marked with their last quarter.
-4. Should local trains be drawn as lines? They are in the routing results (checked
-   25 Dec 2026: trains from Tampere reach Nokia, Tesoma, Lempäälä, Viiala and
-   Toijala), so coverage includes them. The Nysse feed has none, so drawing them
-   would need the Digitraffic rail feed as a second pipeline source.
+4. Resolved: local trains M and R are drawn, with their stations from Nokia to
+   Toijala, from the Digitraffic rail feed (decided 25 Dec 2026).
 5. Geocoding service for Phase 6.

@@ -133,7 +133,7 @@ function readRoutes(read: ReadFeedFile): Map<string, LineProperties> {
   return routes;
 }
 
-function readShapes(read: ReadFeedFile): Map<string, Position[]> {
+export function readShapes(read: ReadFeedFile): Map<string, Position[]> {
   const points = new Map<string, { sequence: number; position: Position }[]>();
   const columns = ['shape_id', 'shape_pt_sequence', 'shape_pt_lon', 'shape_pt_lat'] as const;
   for (const [shapeId, sequence, lon, lat] of readColumns(read('shapes.txt'), columns)) {
@@ -151,7 +151,7 @@ function readShapes(read: ReadFeedFile): Map<string, Position[]> {
 }
 
 /** Five decimals is about one metre. */
-function toPosition(lon: string, lat: string): Position {
+export function toPosition(lon: string, lat: string): Position {
   const position = [Number(lon), Number(lat)].map((value) => Math.round(value * 1e5) / 1e5);
   if (!lon || !lat || position.some(Number.isNaN)) {
     throw new Error(`Bad coordinates "${lon}", "${lat}"`);

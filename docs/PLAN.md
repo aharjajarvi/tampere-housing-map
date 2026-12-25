@@ -145,6 +145,6 @@ Acceptance: a listing added by hand appears at the right address with a travel t
 |---|---|
 | Before regular use of Phase 2 | Decided: the code is public under MIT at https://github.com/aharjajarvi/tampere-housing-map, as Transitous expects beyond light prototyping. The routing credit on the map links to it as contact information |
 | Phase 3 | Ask the City of Tampere to confirm the land-cover layer's licence |
-| Any time | Whether to draw local train lines, using the Digitraffic rail feed (spec open question 4) |
+| Any time | Decided 2026-12-25: local trains M and R are drawn, with their stations, from the Digitraffic rail feed. Long-distance trains are not |
 | Phase 4 | Decided 2026-12-25: archived postal-code rents are shown, marked with their last quarter |
 | Phase 6 | Which listing sources to pursue beyond manual entry |

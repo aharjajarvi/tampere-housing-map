@@ -50,6 +50,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/simplify.ts` | Outline simplification |
 | `pipeline/green/` | Parks: joining, naming and simplification |
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
+| `pipeline/rail/` | Local train lines and stations from the national rail feed |
 | `pipeline/transit/` | Nysse timetable feed: inspection and conversion to GeoJSON |
 | `tests/` | Unit tests |
 

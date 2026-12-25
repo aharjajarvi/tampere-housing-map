@@ -16,13 +16,14 @@ export interface StopProperties {
   readonly stopId: string;
   readonly code: string;
   readonly name: string;
-  readonly zone: string;
+  /** Nysse fare zone, or null for train stations. */
+  readonly zone: string | null;
   readonly modes: readonly TransitMode[];
   /** `routeId` of every line with a trip that calls here, in line-number order. */
   readonly lines: readonly string[];
 }
 
-/** One feature per line, direction and shape. */
+/** One feature per line and shape, and for Nysse lines per direction. */
 export type LineCollection = FeatureCollection<LineString, LineProperties>;
 export type StopCollection = FeatureCollection<Point, StopProperties>;
 

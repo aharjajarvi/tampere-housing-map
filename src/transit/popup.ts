@@ -11,7 +11,8 @@ export function stopPopup(
   onStartHere: () => void,
 ): HTMLElement {
   const details = document.createElement('p');
-  details.textContent = strings.stopDetails(stop.code, stop.zone);
+  details.textContent =
+    stop.zone === null ? strings.trainStation : strings.stopDetails(stop.code, stop.zone);
   const start = document.createElement('button');
   start.type = 'button';
   start.className = 'start-here';

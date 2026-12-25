@@ -3,7 +3,7 @@
 A personal tool for finding housing in the Tampere region. It puts the things
 that matter for choosing where to live on one interactive map:
 
-- every Nysse bus and tram line, with stops
+- every Nysse bus and tram line and the local trains, with stops
 - travel-time coverage from any spot by public transport and walking, for a
   chosen travel time and departure time (including night schedules)
 - green space
@@ -13,7 +13,7 @@ Housing ads from listing sites are planned as a later extension.
 
 ## Status
 
-The map shows every Nysse line and stop, with filters, and the area reachable from
+The map shows every Nysse line and stop and the local trains M and R, with filters, and the area reachable from
 a chosen spot within a chosen time and departure, Tampere's green cover and
 parks, forests and farmland across the region, and sale prices and rents by area. See the [plan](docs/PLAN.md) for
 what comes next.

@@ -4,8 +4,10 @@
  */
 import type { LonLat } from './geo';
 
-/** Municipalities that have Nysse stops, with their official three-digit codes. */
+/** Municipalities that have Nysse stops, with their official three-digit codes, and their extent. */
 export const studyArea = {
+  /** West, south, east, north: every Nysse stop with a margin. */
+  bounds: [23.17, 61.1, 25.23, 61.91],
   municipalities: [
     { code: '837', name: 'Tampere' },
     { code: '211', name: 'Kangasala' },
@@ -69,6 +71,7 @@ export const services = {
   /** Default only; the app reads the effective value from `env.ts`. */
   defaultRoutingBaseUrl: 'https://api.transitous.org',
   nysseGtfsUrl: 'https://data.itsfactory.fi/journeys/files/gtfs/latest/gtfs_tampere.zip',
+  railGtfsUrl: 'https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger.zip',
   tampereGeoserverUrl: 'https://geodata.tampere.fi/geoserver',
   sykeLandCoverWmsUrl: 'https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms',
   statFinApiUrl: 'https://pxdata.stat.fi/PxWeb/api/v1/en',
@@ -81,6 +84,7 @@ export const services = {
 export const attributions = {
   nysse:
     'Transit data: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs">Nysse</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
+  rail: 'Trains: <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic / digitraffic.fi</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   tampereParks:
     'Parks: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat">City of Tampere</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified)',
   corine:
@@ -97,7 +101,7 @@ export const transitStyle = {
   modeColors: { tram: '#da2128', bus: '#1a4a8f', train: '#7b2d8b' },
   /** Used while another line is selected. */
   dimmedModeColors: { tram: '#f0c9cb', bus: '#ccd5e3', train: '#dfcbe3' },
-  /** Stops appear from this zoom level (FR-2.2). */
+  /** Stops, other than train stations, appear from this zoom level (FR-2.2). */
   stopMinZoom: 13,
 } as const;
 
@@ -123,8 +127,7 @@ export const greenCover = {
 /** Corine Land Cover 2024 for the whole study area. */
 export const landCover = {
   layer: 'LC.LandCoverRaster.2024',
-  /** West, south, east, north: every Nysse stop with a margin. */
-  bounds: [23.17, 61.1, 25.23, 61.91],
+  bounds: studyArea.bounds,
   /** Finer tiles would only repeat the data's 20 m squares. */
   maxTileZoom: 14,
   /** Source colours come from the server's legend; other classes are not shown. */

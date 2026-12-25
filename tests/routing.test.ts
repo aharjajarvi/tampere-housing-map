@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FixtureProvider } from '../src/routing/FixtureProvider';
 import { MotisCarProvider } from '../src/routing/MotisCarProvider';
 import { MotisProvider } from '../src/routing/MotisProvider';
-import type { ReachQuery } from '../src/routing/types';
+import { QueuedProvider } from '../src/routing/QueuedProvider';
+import type { ReachedStop, ReachQuery, RoutingProvider } from '../src/routing/types';
 
 const query: ReachQuery = {
   origin: [23.761, 61.4981],
@@ -125,5 +126,32 @@ describe('MotisCarProvider', () => {
     await expect(provider.carTimes(query)).rejects.toThrow('422');
     fetchMock.mockResolvedValueOnce(Response.json([{ duration: 781 }]));
     await expect(provider.carTimes(query)).rejects.toThrow(/Unexpected response/);
+  });
+});
+
+describe('QueuedProvider', () => {
+  it('sends one query at a time, skips cancelled ones and carries on after a failure', async () => {
+    const answers: { resolve: () => void; reject: () => void }[] = [];
+    const reachableStops = vi.fn<RoutingProvider['reachableStops']>(
+      () =>
+        new Promise<ReachedStop[]>((resolve, reject) =>
+          answers.push({ resolve: () => resolve([]), reject: () => reject(new Error('refused')) }),
+        ),
+    );
+    const queue = new QueuedProvider({ id: 'x', attribution: '', reachableStops });
+    const cancelled = new AbortController();
+    const first = queue.reachableStops(query);
+    const second = queue.reachableStops(query, cancelled.signal);
+    const third = queue.reachableStops(query);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+    cancelled.abort();
+    answers[0]?.reject();
+    await expect(first).rejects.toThrow('refused');
+    await expect(second).rejects.toThrow();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.resolve();
+    expect(await third).toEqual([]);
+    expect(reachableStops).toHaveBeenCalledTimes(2);
   });
 });

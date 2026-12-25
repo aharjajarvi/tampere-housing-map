@@ -41,7 +41,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
 | `src/origin.ts` | Starting point: picking, marker, panel |
-| `src/routing/` | `RoutingProvider` and `CarRoutingProvider` interfaces, `MotisProvider`, `MotisCarProvider`, `FixtureProvider` with its recorded response |
+| `src/routing/` | `RoutingProvider` and `CarRoutingProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `FixtureProvider` with its recorded response |
 | `src/transit/` | Lines and stops: loading, filtering, overlays, popups, controls |
 
 ## Pipeline and tests

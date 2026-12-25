@@ -117,7 +117,7 @@ export const strings = {
   cancelAdding: 'Cancel',
   clickDestination: 'Click the map where you want to go.',
   arrivalNote: (date: string) =>
-    `Places you go to often. Public transport times are arrivals on ${date}.`,
+    `Places you go to often. Public transport times are typical ones for arriving around the time you give on ${date}, with the wait at the destination.`,
   maxDestinations: (count: number) => `At most ${count} destinations.`,
   newDestination: (number: number) => `Destination ${number}`,
   destinationName: 'Name of the destination',

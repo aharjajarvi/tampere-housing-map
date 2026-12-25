@@ -1,7 +1,7 @@
 # Plan
 
 Status: draft 1, 25 December 2026. Phases 0 to 4 are done, except for
-the optional P3-5. Phase 7 is built and waits for its acceptance checks.
+the optional P3-5. Phase 7 is built; its travel times are checked, with open points under its acceptance.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -170,6 +170,10 @@ Step C, car:
 - [x] P7-7 On the local server from P5-1, raise `onetomany_max_many` and measure how long car times for all residential hexagons take. Report to the user before building on it. All 8,582 in about 0.4 s; the user asked for P7-8 in the same go.
 - [x] P7-8 `carTimes` in `MotisCarProvider`, with a base URL of its own; car criterion with traffic and parking allowance; "unavailable" state without a local engine (FR-7.3).
 
+After the acceptance check:
+
+- [x] P7-9 Added on request 2026-12-25: score the middle travel time of five arrivals around the chosen time (spec 6.7), with requests to the routing service sent one at a time.
+
 Acceptance:
 
 - For three places, points worked out by hand from the shown values equal the score on the map.
@@ -178,7 +182,22 @@ Acceptance:
   Hervanta 13 min against 16, Nokia 16.5 against 21 to 22, Lempäälä 20.5 against 26.
   **Not met for Lempäälä, borderline for Nokia:** the engine drives about a fifth
   faster. With the starting allowance of 20 %, all three are within about 2 minutes.
-  Public transport is still to be compared.
+  Public transport, checked 2026-12-25 against Nysse's planner, arriving at Keskustori by
+  08:00 on Monday 28 December, from five hexagon centres:
+
+  | From | App | Leave at, app / planner | Trip in the planner |
+  |---|---|---|---|
+  | Tesoma | 24 min | 07:36 / 07:35 | 22 min, there at 07:57 |
+  | Kaukajärvi | 28 min | 07:32 / 07:34 | 21 min, there at 07:55 |
+  | Lempäälä | 40 min | 07:20 / 07:19 | 26 min, there at 07:46 |
+  | Hervanta | 30 min | 07:30 / 07:27 | 28 min, there at 07:55 |
+  | Lentävänniemi | 28 min | 07:32 / 07:31 | 27 min, there at 07:59 |
+
+  **Met for when to leave (within 3 minutes), not for the length of the trip:** the app
+  also counts the wait at the destination until the arrival time, 7 minutes too much for
+  Kaukajärvi and 14 for Lempäälä. The result therefore hangs on the exact arrival time:
+  over arrivals from 07:40 to 08:10, five minutes apart, a typical hexagon's time varies
+  by 13 minutes (median of 1,319). Evened out in P7-9.
 - With the score panel closed, the page differs from today only by one button; closing the panel restores the layers that were visible.
 - Moving a weight sends no routing request and updates the map within 200 ms.
 - A place without a price is shown as incomplete, not as cheap or poor.

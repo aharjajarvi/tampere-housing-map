@@ -248,7 +248,8 @@ anything that reads times by position must check for water itself. With a base m
 that lacks these layers (`baseMap` in `src/config.ts`), lakes would be shaded.
 
 Requests: changes within 300 ms are merged, a superseded request is cancelled, and
-the last 30 results are kept in memory by origin and departure. A request that
+the last 30 results are kept in memory by origin and departure. `QueuedProvider` sends
+requests one at a time, since the hosted service refuses some that arrive together. A request that
 fails or takes over 15 s shows an error with a retry button. Shading for the
 previous departure is removed as soon as a new one starts loading.
 
@@ -412,7 +413,7 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 
 | Criterion | Value | Source | Missing when |
 |---|---|---|---|
-| Public transport to a destination | Minutes, arriving by the set time on a weekday | `computeTravelTimes` with `arriveBy`, one routing request per destination | Never: over 60 minutes gives no points |
+| Public transport to a destination | Minutes for a typical arrival around the set time on a weekday, waiting included | `computeTravelTimes` with `arriveBy`, five routing requests per destination | Never: over 60 minutes gives no points |
 | Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
 | Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, sparse woodland, meadow, heath, rock, open bog; not fields, golf courses, holiday homes, clear-cuts, power lines, reed beds or peat works | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
@@ -465,6 +466,17 @@ would give nearly every place full points.
 Traffic allowance: 20 % extra; parking: 3 minutes, both to be adjusted by the user. The
 20 % matches light traffic in three trips compared with Google Maps (see
 `PLAN.md`); rush hour needs more. Parking is a guess. All "rule out" switches start off.
+
+**Typical public transport times.** The time for one arrival includes the wait at the
+destination until exactly that minute, so it depends on luck: a place whose train gets in
+14 minutes early looks 14 minutes farther. The score therefore takes, for each hexagon,
+the middle of five travel times: arrivals 14 and 7 minutes before the set time, at it, and
+7 and 14 minutes after. Results over 60 minutes count as the longest. Places with few
+departures still get longer times, as they should. Steps of seven minutes do not keep
+hitting the same point between departures every 10, 15 or 20 minutes. When the set time
+moves between 07:45 and 08:15, a typical hexagon's time varies by 7 minutes instead of 16;
+seven arrivals would give 6 (tested for two destinations on the local engine). The
+reachable area (6.3) still shows one departure or arrival.
 
 **Car times.** They have an interface of their own, apart from `RoutingProvider`, so that
 public transport can stay on the hosted service and works when no local engine runs:
@@ -592,7 +604,8 @@ the car is on: those go to the local engine.
   own journey planner may not offer. Only local trains (M and R) are drawn;
   long-distance trains also stop at Nokia, Tesoma, Lempäälä and Orivesi, and count in
   coverage without being shown.
-- **Single-departure coverage is noisy.** Addressed by FR-3.8 in Phase 5.
+- **Single-departure coverage is noisy.** Addressed by FR-3.8 in Phase 5. The same goes for
+  the arrival time of a destination in the area score, where it is evened out (6.7).
 - **Timetable horizon.** Coverage is only available for dates inside the feed.
 - **Hosted routing is a community service.** Its policy allows light,
   non-commercial use: at most 720 routing requests per 24 hours, and published

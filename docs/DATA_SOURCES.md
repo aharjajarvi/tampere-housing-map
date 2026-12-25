@@ -106,6 +106,8 @@ Response: `{ one, all: [{ place, duration, k }] }`.
 - **No travel-time limit on the hosted server.** The documentation mentions a
   server-side maximum, but `maxTravelTime=1000` was accepted and returned 102 MB.
   Never send large values.
+- **Several requests at once are partly refused**, without CORS headers, so a browser
+  sees only a network error (five at once, 2026-12-25). One after another they all worked.
 - **Dates outside the timetable are not an error.** A 2028 date returned 200 with
   only the 165 stops within walking distance. A place with no stops nearby gives an
   empty list.

@@ -15,7 +15,7 @@ import type {
 } from '../src/routing/types';
 import { bestPlaces } from '../src/score/best';
 import { carMinutes, DestinationCarTimes, requestCarTimes } from '../src/score/carTimes';
-import { DestinationTimes } from '../src/score/destinations';
+import { DestinationTimes, middleTimes } from '../src/score/destinations';
 import { createScorePanel } from '../src/score/panel';
 import { recentPrice, startingLimits, typesFor } from '../src/score/price';
 import { pointsFor, scorePlace, type CriterionSettings } from '../src/score/scoring';
@@ -194,7 +194,59 @@ describe('score settings', () => {
 });
 
 describe('DestinationTimes', () => {
-  it('sends one request per place and time, not for weights or names', async () => {
+  const arrivals = config.arrivalOffsetsMin.length;
+
+  it('takes the middle time of every cell, counting missing ones as long', () => {
+    const results = [600, 1500, 900].map(
+      (seconds, index) =>
+        new Map([
+          ['a', { seconds, transfers: index }],
+          ...(index < 2 ? [['b', { seconds, transfers: 0 }] as const] : []),
+          ...(index < 1 ? [['c', { seconds, transfers: 0 }] as const] : []),
+        ]),
+    );
+    expect([...middleTimes(results)]).toEqual([
+      ['a', { seconds: 900, transfers: 2 }],
+      ['b', { seconds: 1500, transfers: 0 }],
+    ]);
+  });
+
+  it('asks again only for arrivals that failed', async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const reachableStops = vi
+        .fn<() => Promise<ReachedStop[]>>()
+        .mockRejectedValueOnce(new Error('off'))
+        .mockResolvedValue([]);
+      const provider: RoutingProvider = { id: 'test', attribution: '', reachableStops };
+      const times = new DestinationTimes(provider, '2026-12-28', () => undefined);
+      times.update([
+        {
+          id: '1',
+          name: 'Work',
+          position: [23.7, 61.5],
+          time: '08:00',
+          transit: defaultTransit(),
+          car: defaultCar(),
+        },
+      ]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(times.status('1')).toBe('failed');
+      expect(times.times('1')).toBeNull();
+      times.retry('1');
+      expect(times.status('1')).toBe('loading');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(times.status('1')).toBe('ready');
+      expect(times.times('1')?.size).toBeGreaterThan(0);
+      expect(reachableStops).toHaveBeenCalledTimes(arrivals + 1);
+    } finally {
+      error.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends its requests once per place and time, not for weights or names', async () => {
     vi.useFakeTimers();
     try {
       const reachableStops = vi.fn<() => Promise<ReachedStop[]>>().mockResolvedValue([]);
@@ -215,15 +267,16 @@ describe('DestinationTimes', () => {
 
       times.update([{ ...work, name: 'Office', transit: { ...work.transit, weight: 5 } }]);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(reachableStops).toHaveBeenCalledTimes(1);
-      expect(reachableStops).toHaveBeenCalledWith(
-        expect.objectContaining({ arriveBy: true, time: new Date('2026-12-28T06:00:00Z') }),
-        expect.anything(),
-      );
+      expect(reachableStops).toHaveBeenCalledTimes(arrivals);
+      for (const time of ['05:46', '06:00', '06:14'])
+        expect(reachableStops).toHaveBeenCalledWith(
+          expect.objectContaining({ arriveBy: true, time: new Date(`2026-12-28T${time}:00Z`) }),
+          expect.anything(),
+        );
 
       times.update([{ ...work, time: '09:00' }]);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(reachableStops).toHaveBeenCalledTimes(2);
+      expect(reachableStops).toHaveBeenCalledTimes(2 * arrivals);
 
       times.update([]);
       expect(times.times('1')).toBeNull();

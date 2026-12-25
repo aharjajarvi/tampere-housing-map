@@ -217,6 +217,12 @@ export const score = {
   lake: { ideal: 300, unacceptable: 2000, weight: 1 },
   grocery: { ideal: 400, unacceptable: 1500, weight: 2 },
   initialArrivalTime: '08:00',
+  /**
+   * Arrivals around the chosen time, in minutes; their middle travel time counts. Seven
+   * minutes apart, because steps of 5 or 10 would keep hitting the same point between
+   * departures that run every 10, 15 or 20 minutes. An odd number has a middle one.
+   */
+  arrivalOffsetsMin: [-14, -7, 0, 7, 14],
   /** Price limits start at these shares of the postal areas, cheapest first. */
   price: { idealQuantile: 0.1, unacceptableQuantile: 0.9, weight: 3 },
   /** Counting the newest year of the table as the first. */

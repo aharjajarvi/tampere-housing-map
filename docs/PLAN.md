@@ -1,7 +1,7 @@
 # Plan
 
 Status: draft 1, 25 December 2026. Phases 0 to 4 are done, except for
-the optional P3-5. Of Phase 7, step A is done.
+the optional P3-5. Phase 7 is built and waits for its acceptance checks.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -148,7 +148,7 @@ Acceptance: a listing added by hand appears at the right address with a travel t
 
 ## Phase 7: Area score
 
-Status: steps A and C built 2026-12-25. Design in spec section 6.7.
+Status: all steps built 2026-12-25; acceptance is open. Design in spec section 6.7.
 
 Outcome: the map shows which residential areas best fit the user's own weighting of
 travel time, nature, shops and price, and why.
@@ -163,7 +163,7 @@ Step A, from data the app already has plus the land cover:
 
 Step B, nature and shops:
 
-- [ ] P7-6 Add distances to green areas, lakes and grocery shops to `score/cells.json`, after choosing the source of shops; add the three criteria (FR-7.5). The land-cover data also allows the green share of P3-5.
+- [x] P7-6 Add distances to green areas, lakes and grocery shops to `score/cells.json`, after choosing the source of shops (one Overpass query); add the three criteria (FR-7.5). The land-cover data also allows the green share of P3-5. Estimated walks to shops against routed ones, 292 hexagons on 2026-12-25: median 3 % too short, one in twenty too short by more than a third.
 
 Step C, car:
 

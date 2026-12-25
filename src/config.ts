@@ -78,6 +78,7 @@ export const services = {
   statFinApiUrl: 'https://pxdata.stat.fi/PxWeb/api/v1/en',
   statFinClassificationUrl:
     'https://api.stat.fi/classificationservice/open/api/classifications/v2/classifications',
+  overpassUrl: 'https://overpass-api.de/api/interpreter',
   paavoWfsUrl: 'https://geo.stat.fi/geoserver/postialue/wfs',
 } as const;
 
@@ -91,7 +92,9 @@ export const attributions = {
   corine:
     'Land cover: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured)',
   corineHomes:
-    'Residential areas: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
+    'Homes, green areas and lakes: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
+  openStreetMapShops:
+    'Grocery shops: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   statFin:
     'Housing prices and postal areas: <a href="https://stat.fi/en/statistics/ashi">Statistics Finland</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   tampereLandCover: 'Green cover: City of Tampere, land cover 2025',
@@ -188,6 +191,9 @@ export const score = {
   /** Hexagons with less of their surface under homes are left out. */
   minResidentialShare: 0.05,
   maxDestinations: 4,
+  /** Smaller patches do not count, in square metres. */
+  minGreenM2: 20_000,
+  minLakeM2: 50_000,
   weights: { min: 1, max: 5 },
   /** Minutes. */
   transit: { ideal: 15, unacceptable: 45, weight: 3 },
@@ -206,6 +212,10 @@ export const score = {
   },
   maxTrafficPercent: 200,
   maxParkingMinutes: 30,
+  /** Metres of walking. Green is near almost everywhere, so its limits are the tightest. */
+  green: { ideal: 100, unacceptable: 500, weight: 2 },
+  lake: { ideal: 300, unacceptable: 2000, weight: 1 },
+  grocery: { ideal: 400, unacceptable: 1500, weight: 2 },
   initialArrivalTime: '08:00',
   /** Price limits start at these shares of the postal areas, cheapest first. */
   price: { idealQuantile: 0.1, unacceptableQuantile: 0.9, weight: 3 },

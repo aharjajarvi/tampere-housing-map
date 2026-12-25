@@ -8,6 +8,8 @@ import type { CriterionSettings } from './scoring';
 import {
   areValidLimits,
   isWholeUpTo,
+  amenities,
+  type Amenity,
   type CarSettings,
   type Destination,
   type PriceKind,
@@ -41,6 +43,7 @@ interface Handlers {
   onDestination(id: string, change: Partial<Pick<Destination, 'name' | 'time'>>): void;
   onTransit(id: string, change: Partial<CriterionSettings>): void;
   onCar(id: string, change: Partial<CarSettings>): void;
+  onNearby(amenity: Amenity, change: Partial<CriterionSettings>): void;
   onPrice(change: Partial<CriterionSettings>): void;
   onPriceChoice(kind: PriceKind, type: DwellingType): void;
   onRetry(id: string, by: TravelMode): void;
@@ -146,6 +149,17 @@ export function createScorePanel(
           });
           return [transitRow, carRow];
         }),
+        ...amenities.map((amenity) =>
+          criterionRow({
+            id: amenity,
+            label: strings.amenities[amenity],
+            settings: settings.nearby[amenity],
+            unit: strings.metresUnit,
+            step: 50,
+            extra: [],
+            onChange: (change) => handlers.onNearby(amenity, change),
+          }),
+        ),
         criterionRow({
           id: 'price',
           label: strings.scorePrice,
@@ -155,7 +169,10 @@ export function createScorePanel(
           extra: [priceChoice(settings.price, typesFor, handlers.onPriceChoice)],
           onChange: handlers.onPrice,
         }),
-        ...(hasCarTimes || settings.destinations.length === 0 ? [] : [carNote()]),
+        note(strings.walkNote),
+        ...(hasCarTimes || settings.destinations.length === 0
+          ? []
+          : [note(strings.carUnavailable)]),
       );
     },
     showAdding(adding) {
@@ -350,10 +367,10 @@ function criterionRow({
   return row;
 }
 
-function carNote(): HTMLElement {
-  const note = element('p', 'note');
-  note.textContent = strings.carUnavailable;
-  return note;
+function note(text: string): HTMLElement {
+  const created = element('p', 'note');
+  created.textContent = text;
+  return created;
 }
 
 function statusText(by: TravelMode, status: RequestStatus): string | null {

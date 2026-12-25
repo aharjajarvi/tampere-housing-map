@@ -5,4 +5,10 @@ export interface ScoreCell {
   readonly postalCode: string;
   /** Part of the hexagon covered by homes and their yards, from 0 to 1. */
   readonly residentialShare: number;
+  /** Walking distances in metres, estimated from straight lines. Null when there is none. */
+  readonly greenM: number | null;
+  readonly lakeM: number | null;
+  readonly groceryM: number;
+  /** Null when the source has no name for it. */
+  readonly groceryName: string | null;
 }

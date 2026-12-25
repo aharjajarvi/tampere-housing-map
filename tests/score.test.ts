@@ -1,6 +1,8 @@
 import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildScoreCells } from '../pipeline/score/convert';
+import { nearestPatch } from '../pipeline/score/nearby';
+import { nearestShop, parseShops } from '../pipeline/score/shops';
 import { readTiff, type Raster } from '../pipeline/tiff';
 import { score as config } from '../src/config';
 import type { PriceData } from '../src/prices';
@@ -19,6 +21,7 @@ import { recentPrice, startingLimits, typesFor } from '../src/score/price';
 import { pointsFor, scorePlace, type CriterionSettings } from '../src/score/scoring';
 import {
   defaultCar,
+  defaultNearby,
   defaultPrice,
   defaultTransit,
   loadSettings,
@@ -138,6 +141,7 @@ describe('score settings', () => {
         car: { ...defaultCar(), enabled: true },
       },
     ],
+    nearby: defaultNearby(),
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
   };
   const storage = () => {
@@ -153,6 +157,13 @@ describe('score settings', () => {
     expect(loadSettings(store)).toEqual({});
     saveSettings(store, settings);
     expect(loadSettings(store)).toEqual(settings);
+  });
+
+  it('start nearby criteria afresh when missing or damaged, and keep the others', () => {
+    const lake = criterion(100, 900, 5);
+    const saved = { ...settings, nearby: { lake, green: { ...lake, weight: 99 } } };
+    const loaded = loadSettings({ getItem: () => JSON.stringify(saved) });
+    expect(loaded.nearby).toEqual({ ...defaultNearby(), lake });
   });
 
   it('gain car settings when saved before there were any', () => {
@@ -174,7 +185,10 @@ describe('score settings', () => {
       price: { ...settings.price, kind: 'rent', type: 'terraced' },
     };
     const getItem = () => JSON.stringify(damaged);
-    expect(loadSettings({ getItem })).toEqual({ destinations: [work] });
+    expect(loadSettings({ getItem })).toEqual({
+      destinations: [work],
+      nearby: defaultNearby(),
+    });
     expect(loadSettings({ getItem: () => '{oops' })).toEqual({});
   });
 });
@@ -323,6 +337,7 @@ describe('createScorePanel', () => {
       onDestination: vi.fn(),
       onTransit: vi.fn(),
       onCar: vi.fn(),
+      onNearby: vi.fn(),
       onPrice: vi.fn(),
       onPriceChoice: vi.fn(),
       onRetry: vi.fn(),
@@ -335,6 +350,7 @@ describe('createScorePanel', () => {
   }
   const settings: ScoreSettings = {
     destinations: [],
+    nearby: defaultNearby(),
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
   };
 
@@ -345,15 +361,16 @@ describe('createScorePanel', () => {
 
   it('passes on valid limits only, and says what is wrong with others', () => {
     const { container, handlers } = open(settings);
-    const [ideal] = container.querySelectorAll('.limits input');
-    const problem = container.querySelector('.criterion .warning') as HTMLElement;
+    const row = container.querySelector('.criterion:last-of-type');
+    const [ideal] = row?.querySelectorAll('.limits input') ?? [];
+    const problem = row?.querySelector('.warning') as HTMLElement;
     type(ideal, '5000');
     expect(handlers.onPrice).not.toHaveBeenCalled();
     expect(problem.hidden).toBe(false);
     type(ideal, '2500');
     expect(handlers.onPrice).toHaveBeenCalledWith({ ideal: 2500, unacceptable: 4000 });
     expect(problem.hidden).toBe(true);
-    expect(container.querySelector('summary')?.textContent).toBe('2,500 to 4,000 €/m²');
+    expect(row?.querySelector('summary')?.textContent).toBe('2,500 to 4,000 €/m²');
   });
 
   it('stops offering destinations at the maximum', () => {
@@ -370,8 +387,8 @@ describe('createScorePanel', () => {
       ({ textContent }) => textContent === 'Add destination',
     );
     expect(add?.disabled).toBe(true);
-    // Public transport and car for each destination, and the price.
-    expect(container.querySelectorAll('.criterion')).toHaveLength(2 * config.maxDestinations + 1);
+    // Public transport and car for each destination, three things nearby, and the price.
+    expect(container.querySelectorAll('.criterion')).toHaveLength(2 * config.maxDestinations + 4);
   });
 
   const work = {
@@ -426,6 +443,7 @@ describe('buildScoreCells', () => {
       },
     ],
   };
+  const shops = [{ name: 'Near', position: [lon, lat + 0.01] as [number, number] }];
   /** A square of about 22 m pixels around the hexagon, with homes in its first rows. */
   const raster = (homeRows: number, code: number): Raster => ({
     width: 100,
@@ -438,16 +456,77 @@ describe('buildScoreCells', () => {
   });
 
   it('keeps hexagons with enough homes, with their postal code', () => {
-    const cells = buildScoreCells(raster(60, 1121), areas);
+    const cells = buildScoreCells(raster(60, 1121), areas, shops);
     const middle = cells.find(({ cell }) => cell === latLngToCell(lat, lon, 9));
-    expect(middle).toMatchObject({ postalCode: '33720' });
+    // 1,112 m to the shop, with a detour of 30 %; no green areas or lakes at all.
+    expect(middle).toMatchObject({
+      postalCode: '33720',
+      greenM: null,
+      lakeM: null,
+      groceryM: 1450,
+      groceryName: 'Near',
+    });
     expect(middle?.residentialShare).toBeGreaterThan(0.95);
     expect(cells.every(({ residentialShare }) => residentialShare >= 0.05)).toBe(true);
   });
 
   it('leaves out other land, and places outside the study area', () => {
-    expect(buildScoreCells(raster(60, 1211), areas)).toEqual([]);
-    expect(buildScoreCells(raster(60, 1121), { ...areas, features: [] })).toEqual([]);
+    expect(buildScoreCells(raster(60, 1211), areas, shops)).toEqual([]);
+    expect(buildScoreCells(raster(60, 1121), { ...areas, features: [] }, shops)).toEqual([]);
+  });
+});
+
+describe('nearestPatch', () => {
+  /** One letter per pixel; pixels are about 111 m high and 53 m wide. */
+  const map = (rows: string[]): Raster => ({
+    width: rows[0]?.length ?? 0,
+    height: rows.length,
+    west: 23,
+    north: 61.5,
+    stepLon: 0.001,
+    stepLat: 0.001,
+    valueAt: (column, row) => (rows[row]?.[column] === 'g' ? 1411 : 2111),
+  });
+  const green = new Set([1411]);
+  const at = (column: number, row: number): [number, number] => [
+    23 + (column + 0.5) * 0.001,
+    61.5 - (row + 0.5) * 0.001,
+  ];
+
+  it('skips patches that are too small, however near', () => {
+    // A pixel is about 5,900 square metres. Pixels touching at a corner are not connected.
+    const raster = map(['.g......', 'g.....gg', '......gg']);
+    expect(nearestPatch(raster, green, 5000)(at(2, 1))).toBeCloseTo(106.1, 0);
+    expect(nearestPatch(raster, green, 20_000)(at(2, 1))).toBeCloseTo(212.3, 0);
+    expect(nearestPatch(raster, green, 30_000)(at(2, 1))).toBeNull();
+  });
+
+  it('finds the nearest one although pixels are not square', () => {
+    // Two columns away is nearer than one row away.
+    const raster = map(['..g..', '.....', '....g']);
+    expect(nearestPatch(raster, green, 0)(at(2, 2))).toBeCloseTo(106.1, 0);
+    expect(nearestPatch(raster, green, 0)(at(4, 2))).toBe(0);
+  });
+});
+
+describe('grocery shops', () => {
+  it('reads points and buildings, without duty-free shops and kiosks', () => {
+    const shops = parseShops({
+      elements: [
+        { lat: 61.5, lon: 23.7, tags: { name: 'Sale' } },
+        { center: { lat: 61.6, lon: 23.8 }, tags: { brand: 'Lidl' } },
+        { lat: 61.4, lon: 23.6, tags: { name: 'Duty Free Shop' } },
+        { lat: 61.4, lon: 23.6, tags: { name: 'Kesäkioski' } },
+        { lat: 61.7, lon: 23.9, tags: {} },
+      ],
+    });
+    expect(shops.map(({ name }) => name)).toEqual(['Sale', 'Lidl', null]);
+    expect(nearestShop(shops, [23.8, 61.59])).toMatchObject({ name: 'Lidl' });
+  });
+
+  it('fails when the answer is empty or cut off', () => {
+    expect(() => parseShops({ elements: [] })).toThrow('no shops');
+    expect(() => parseShops({ elements: [], remark: 'Query timed out' })).toThrow('timed out');
   });
 });
 

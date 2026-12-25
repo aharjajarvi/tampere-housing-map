@@ -6,8 +6,11 @@ import { downloadIfChanged, readDownloadMeta } from '../download';
 import { writeProcessed } from '../output';
 import { readTiff } from '../tiff';
 import { buildScoreCells } from './convert';
+import { parseShops, shopQuery } from './shops';
 
 const rawFile = 'data/raw/corine_2024.tif';
+const shopsFile = 'data/raw/osm_shops.json';
+const shopsUrl = `${services.overpassUrl}?${new URLSearchParams({ data: shopQuery })}`;
 const WGS84 = 'http://www.opengis.net/def/crs/EPSG/0/4326';
 const [west, south, east, north] = studyArea.bounds;
 
@@ -31,21 +34,25 @@ export const score: Dataset = {
     // 60 MB, and one edition does not change.
     const result = await downloadIfChanged(url, rawFile, { keepForDays: 365 });
     console.log(`  ${rawFile}: ${result}`);
+    // A free community service, and shops change slowly.
+    const shops = await downloadIfChanged(shopsUrl, shopsFile, { keepForDays: 30 });
+    console.log(`  ${shopsFile}: ${shops}`);
   },
   async build() {
     const areas = JSON.parse(
       await readFile('data/processed/prices/postal-areas.geojson', 'utf8'),
     ) as PostalAreaCollection;
-    const cells = buildScoreCells(readTiff(await readFile(rawFile)), areas);
+    const shops = parseShops(JSON.parse(await readFile(shopsFile, 'utf8')));
+    const cells = buildScoreCells(readTiff(await readFile(rawFile)), areas, shops);
     if (cells.length === 0) throw new Error('No residential hexagons found');
     await writeProcessed('score/cells.json', cells);
-    console.log(`  built ${cells.length} residential hexagons`);
+    console.log(`  built ${cells.length} residential hexagons, ${shops.length} grocery shops`);
     const { fetchedAt } = await readDownloadMeta(rawFile);
     return {
       files: ['score/cells.json'],
       sourceUrl: url,
       fetchedAt,
-      attribution: attributions.corineHomes,
+      attribution: `${attributions.corineHomes} | ${attributions.openStreetMapShops}`,
     };
   },
 };

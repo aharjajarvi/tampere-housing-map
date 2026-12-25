@@ -110,7 +110,8 @@ export const strings = {
   findPlaces: 'Find places',
   scoreTitle: 'Find places',
   closeScore: 'Close',
-  scoreFailed: 'Data for finding places is missing. Run "npm run data", then reload the page.',
+  scoreFailed:
+    'Data for finding places is missing or out of date. Run "npm run data", then reload the page.',
   destinations: 'Destinations',
   addDestination: 'Add destination',
   cancelAdding: 'Cancel',
@@ -134,6 +135,17 @@ export const strings = {
   noCarRoute: 'no road found nearby',
   trafficPercent: 'Traffic, extra %',
   parkingMinutes: 'Parking, min',
+  amenities: {
+    green: 'Walk to a green area',
+    lake: 'Walk to a lake',
+    grocery: 'Walk to a grocery shop',
+  },
+  walkNote:
+    'Walks are estimated from straight lines. Around roads, railways and water they can be longer.',
+  metresUnit: 'm',
+  walkMetres: (metres: number) => `${metres.toLocaleString('en-GB')} m`,
+  noneNearby: 'none in the region',
+  unnamedShop: 'shop without a name in the data',
   scorePrice: 'Price',
   scorePriceKinds: { sale: 'Sale price', rent: 'Rent (archived)' },
   priceUnit: (kind: 'sale' | 'rent') => (kind === 'sale' ? '€/m²' : '€/m² a month'),

@@ -23,6 +23,13 @@ export interface Destination {
   readonly car: CarSettings;
 }
 
+/** Things that are good to have near home. */
+export const amenities = ['green', 'lake', 'grocery'] as const;
+export type Amenity = (typeof amenities)[number];
+
+/** Limits are in metres of walking. */
+export type NearbySettings = Readonly<Record<Amenity, CriterionSettings>>;
+
 export type PriceKind = 'sale' | 'rent';
 
 /** Limits are in euros per square metre. */
@@ -33,6 +40,7 @@ export interface PriceSettings extends CriterionSettings {
 
 export interface ScoreSettings {
   readonly destinations: readonly Destination[];
+  readonly nearby: NearbySettings;
   readonly price: PriceSettings;
 }
 
@@ -48,6 +56,11 @@ export function defaultCar(): CarSettings {
   const { ideal, unacceptable, weight, trafficPercent, parkingMinutes } = score.car;
   const limits = { ideal, unacceptable, weight, trafficPercent, parkingMinutes };
   return { enabled: false, ruleOut: false, ...limits };
+}
+
+export function defaultNearby(): NearbySettings {
+  const start = (amenity: Amenity) => ({ enabled: true, ruleOut: false, ...score[amenity] });
+  return { green: start('green'), lake: start('lake'), grocery: start('grocery') };
 }
 
 export function defaultPrice(limits: PriceLimits): PriceSettings {
@@ -83,7 +96,22 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSe
         .filter(isDestination)
         .slice(0, score.maxDestinations)
     : [];
-  return { destinations, ...(isPrice(saved.price) ? { price: saved.price } : {}) };
+  return {
+    destinations,
+    nearby: loadNearby(saved.nearby),
+    ...(isPrice(saved.price) ? { price: saved.price } : {}),
+  };
+}
+
+/** Starting values stand in for whatever is missing or damaged. */
+function loadNearby(saved: unknown): NearbySettings {
+  const nearby = { ...defaultNearby() };
+  if (!isRecord(saved)) return nearby;
+  for (const amenity of amenities) {
+    const criterion = saved[amenity];
+    if (isCriterion(criterion)) nearby[amenity] = criterion;
+  }
+  return nearby;
 }
 
 /** Whether limits can be used: both are given, and the ideal is the lower one. */

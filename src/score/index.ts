@@ -22,11 +22,14 @@ import { DestinationTimes } from './destinations';
 import { createScorePanel } from './panel';
 import { recentPrice, startingLimits, tableFor, typesFor } from './price';
 import {
+  amenities,
   defaultCar,
+  defaultNearby,
   defaultPrice,
   defaultTransit,
   loadSettings,
   saveSettings,
+  type Amenity,
   type Destination,
   type ScoreSettings,
 } from './settings';
@@ -48,7 +51,13 @@ const SELECTED = `${SCORE}-selected`;
 /** Their colours would mix with the score's. */
 const HIDDEN_WHILE_OPEN = ['prices', 'coverage'];
 
-export const loadScoreCells = () => loadProcessed<ScoreCell[]>('score/cells.json');
+export async function loadScoreCells(): Promise<ScoreCell[]> {
+  const cells = await loadProcessed<ScoreCell[]>('score/cells.json');
+  // Data built by an earlier version would make every place look far from everything.
+  if (cells.some(({ groceryM }) => typeof groceryM !== 'number'))
+    throw new Error('score/cells.json is from an earlier version');
+  return cells;
+}
 
 export interface AreaScore {
   readonly isOpen: boolean;
@@ -85,6 +94,7 @@ export function addScore(
 
   let settings: ScoreSettings = {
     destinations: [],
+    nearby: defaultNearby(),
     price: initialPrice(),
     ...loadSettings(localStorage),
   };
@@ -118,6 +128,7 @@ export function addScore(
           transit: defaultTransit(),
           car: defaultCar(),
         })),
+        nearby: defaultNearby(),
         price: initialPrice(),
       });
       showSettings();
@@ -138,6 +149,10 @@ export function addScore(
     onCar(id, next) {
       const destination = settings.destinations.find((candidate) => candidate.id === id);
       if (destination) changeDestination(id, { car: { ...destination.car, ...next } });
+    },
+    onNearby(amenity, next) {
+      const { nearby } = settings;
+      change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
     },
     onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
     onPriceChoice(kind, type) {
@@ -163,7 +178,12 @@ export function addScore(
   registry.register({
     id: SCORE,
     label: strings.scoreTitle,
-    attribution: [attributions.corineHomes, attributions.statFin, provider.attribution]
+    attribution: [
+      attributions.corineHomes,
+      attributions.openStreetMapShops,
+      attributions.statFin,
+      provider.attribution,
+    ]
       .concat(carProvider?.attribution ?? [])
       .join(' | '),
     beforeId: baseMap.waterLayerId,
@@ -251,6 +271,7 @@ export function addScore(
         transitCriterion(destination, times),
         ...(carTimes ? [carCriterion(destination, carTimes)] : []),
       ]),
+      ...amenities.map((amenity) => nearbyCriterion(amenity, settings)),
       priceCriterion(settings, prices),
     ];
     const waiting = settings.destinations.some(
@@ -272,7 +293,9 @@ export function addScore(
       })),
       scale,
       waiting ? strings.scoreWaiting : scored ? null : strings.noCriteria,
-      settings.destinations.some(({ transit, car }) => transit.enabled || (carTimes && car.enabled))
+      settings.destinations.some(
+        ({ transit, car }) => transit.enabled || (carTimes && car.enabled),
+      ) || amenities.some((amenity) => settings.nearby[amenity].enabled)
         ? null
         : strings.onlyPrice,
     );
@@ -423,10 +446,11 @@ function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
       strings.postalArea(postalCode, name, municipality),
     ]),
   );
-  return cells.map(({ cell, postalCode }) => {
+  return cells.map(({ cell, postalCode, greenM, lakeM, groceryM, groceryName }) => {
     const [lat, lon] = cellToLatLng(cell);
     const areaName = names.get(postalCode) ?? postalCode;
-    return { cell, position: [lon, lat], postalCode, areaName };
+    const metres = { green: greenM, lake: lakeM, grocery: groceryM };
+    return { cell, position: [lon, lat], postalCode, areaName, metres, groceryName };
   });
 }
 
@@ -469,6 +493,21 @@ function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTi
       if (value === Infinity) return strings.overMinutes(config.car.maxMinutes);
       const drive = Math.ceil((times?.get(cell) ?? 0) / 60);
       return value === drive ? strings.minutes(value) : strings.carMinutes(value, drive);
+    },
+  };
+}
+
+function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion {
+  return {
+    id: amenity,
+    label: strings.amenities[amenity],
+    settings: nearby[amenity],
+    // Without any in the whole study area, it is too far away.
+    valueAt: ({ metres }) => metres[amenity] ?? Infinity,
+    describe(value, { groceryName }) {
+      if (value === null || value === Infinity) return strings.noneNearby;
+      const walk = strings.walkMetres(value);
+      return amenity === 'grocery' ? `${walk} (${groceryName ?? strings.unnamedShop})` : walk;
     },
   };
 }

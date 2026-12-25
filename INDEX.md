@@ -54,7 +54,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/green/` | Parks: joining, naming and simplification |
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
 | `pipeline/rail/` | Local train lines and stations from the national rail feed |
-| `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, and its reader |
+| `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, with distances to green areas, lakes and OpenStreetMap grocery shops, and the raster's reader |
 | `pipeline/transit/` | Nysse timetable feed: inspection and conversion to GeoJSON |
 | `tests/` | Unit tests |
 

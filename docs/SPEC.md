@@ -1,8 +1,8 @@
 # Specification
 
 Status: draft 1, 25 December 2026. Phases 0 to 4 are implemented, except for the optional FR-4.4.
-Of the area score (FR-7, section 6.7), the panel, the public transport, car and price criteria
-and the best places are built; nature and shops are not.
+Of the area score (FR-7, section 6.7), the panel, travel time, price,
+closeness to nature and shops, and the best places are built.
 
 ## 1. Purpose
 
@@ -395,8 +395,7 @@ root and copied into production builds.
 
 ### 6.7 Area score
 
-Status: steps A and C of Phase 7 are built (25 December 2026). Green, lake and grocery
-below are plans.
+Status: built (25 December 2026).
 
 **Why a weighted score and not a ratio.** A ratio such as euros per minute saved
 lets one extreme value win: a very cheap place far away beats every balanced one.
@@ -415,12 +414,17 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 |---|---|---|---|
 | Public transport to a destination | Minutes, arriving by the set time on a weekday | `computeTravelTimes` with `arriveBy`, one routing request per destination | Never: over 60 minutes gives no points |
 | Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
-| Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, open nature; not fields, golf courses or holiday homes | Never |
+| Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, sparse woodland, meadow, heath, rock, open bog; not fields, golf courses, holiday homes, clear-cuts, power lines, reed beds or peat works | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
-| Grocery | Metres to the nearest grocery shop | OpenStreetMap, `shop=supermarket` or `convenience` | Never |
+| Grocery | Metres to the nearest grocery shop, shown with its name | OpenStreetMap, `shop=supermarket` or `convenience`, without duty-free shops and kiosks | Never |
 | Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area | No price in the last three years of the table, 2023 to 2025 now |
 
-Distances are straight lines times the walking detour factor (6.3).
+Distances are straight lines from the hexagon's centre times the walking detour factor
+(6.3), rounded to 10 m; the pipeline computes them. Green areas and lakes are connected
+patches of 20 m land-cover pixels, cut at the edge of the study area. Small lakes and
+parks below the size limits do not count, and rivers are not lakes. Specialist food shops
+do count: they stand next to ordinary ones, and telling them apart from village shops
+needs guesses.
 
 For rents the archived postal-code table is used, not the current one: the current
 table has one figure for each of three large parts of Tampere and none elsewhere, so
@@ -450,10 +454,13 @@ The score is (210 + 150 + 60) / 7 = 60.
 |---|---|---|---|
 | Public transport | 15 min | 45 min | 3 |
 | Car | 10 min | 30 min | 3 |
-| Green | 200 m | 1,000 m | 2 |
+| Green | 100 m | 500 m | 2 |
 | Lake | 300 m | 2,000 m | 1 |
 | Grocery | 400 m | 1,500 m | 2 |
 | Price | 10th percentile of areas | 90th percentile | 3 |
+
+Green areas are within 260 m of 90 % of the hexagons, so their limits are tight; wider ones
+would give nearly every place full points.
 
 Traffic allowance: 20 % extra; parking: 3 minutes, both to be adjusted by the user. The
 20 % matches light traffic in three trips compared with Google Maps (see
@@ -552,7 +559,7 @@ the car is on: those go to the local engine.
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
-| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`. Planned: `greenM`, `lakeM`, `groceryM` |
+| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `lakeM` (null when none) and `groceryM`, and `groceryName` (or null) |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 
 ## 8. Decisions
@@ -624,5 +631,3 @@ the car is on: those go to the local engine.
 5. Geocoding service for Phase 6.
 6. Phase 7: are the starting values and weights in 6.7 right for the user?
 7. Phase 7: which shops matter besides grocery shops, if any?
-8. Phase 7: source of shops, a single small Overpass query or the Finland extract that
-   self-hosted routing needs anyway (settled in P7-6).

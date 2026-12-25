@@ -1,16 +1,32 @@
 import { cellArea, cellToLatLng, latLngToCell, UNITS } from 'h3-js';
-import { coverage, score } from '../../src/config';
+import { coverage, score, walking } from '../../src/config';
 import { areaAt } from '../../src/prices/lookup';
 import type { PostalAreaCollection } from '../../src/prices/types';
 import type { ScoreCell } from '../../src/score/types';
 import type { Raster } from '../tiff';
+import { nearestPatch } from './nearby';
+import { nearestShop, type Shop } from './shops';
 
 /** Corine 2024 level 4: blocks of flats, and small houses. */
 const RESIDENTIAL = new Set([1111, 1121]);
+/**
+ * Parks; forest; sparse woodland; meadow, heath, rock and open bog. Without clear-cuts
+ * (3241), power lines (3246), reed beds (411x) and peat works (4122), and without farmland,
+ * golf courses and holiday homes.
+ */
+const GREEN = new Set([
+  1411, 3111, 3112, 3121, 3122, 3123, 3131, 3132, 3133, 3242, 3243, 3244, 3211, 3221, 3321, 3331,
+  4121,
+]);
+const LAKE = new Set([5121]);
 const METRES_PER_DEGREE = 111_195;
 
-/** Hexagons of the travel-time grid with enough homes, and their postal areas. */
-export function buildScoreCells(raster: Raster, areas: PostalAreaCollection): ScoreCell[] {
+/** Hexagons of the travel-time grid with enough homes, and what is near them. */
+export function buildScoreCells(
+  raster: Raster,
+  areas: PostalAreaCollection,
+  shops: readonly Shop[],
+): ScoreCell[] {
   const homesM2 = new Map<string, number>();
   for (let row = 0; row < raster.height; row++) {
     const lat = raster.north - (row + 0.5) * raster.stepLat;
@@ -23,6 +39,8 @@ export function buildScoreCells(raster: Raster, areas: PostalAreaCollection): Sc
       homesM2.set(cell, (homesM2.get(cell) ?? 0) + pixelM2);
     }
   }
+  const toGreen = nearestPatch(raster, GREEN, score.minGreenM2);
+  const toLake = nearestPatch(raster, LAKE, score.minLakeM2);
   return [...homesM2]
     .map(([cell, m2]) => {
       const [lat, lon] = cellToLatLng(cell);
@@ -33,7 +51,26 @@ export function buildScoreCells(raster: Raster, areas: PostalAreaCollection): Sc
       const area = areaAt(areas, [...position]);
       // Pixels along edges can add up to slightly more than the hexagon.
       const residentialShare = Math.min(1, Math.round(share * 100) / 100);
-      return area ? [{ cell, postalCode: area.postalCode, residentialShare }] : [];
+      if (!area) return [];
+      const shop = nearestShop(shops, [...position]);
+      return [
+        {
+          cell,
+          postalCode: area.postalCode,
+          residentialShare,
+          greenM: walk(toGreen([...position])),
+          lakeM: walk(toLake([...position])),
+          groceryM: walk(shop.metres),
+          groceryName: shop.name,
+        },
+      ];
     })
     .sort((a, b) => (a.cell < b.cell ? -1 : 1));
+}
+
+/** To ten metres; hexagons are too large for more. */
+function walk(metres: number): number;
+function walk(metres: number | null): number | null;
+function walk(metres: number | null): number | null {
+  return metres === null ? null : Math.round((metres * walking.detourFactor) / 10) * 10;
 }

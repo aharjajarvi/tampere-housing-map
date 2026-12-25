@@ -27,7 +27,8 @@ export async function downloadIfChanged(
   const ageMs = previous ? Date.now() - Date.parse(previous.fetchedAt) : Infinity;
   if (ageMs < keepForDays * 24 * 60 * 60 * 1000) return 'unchanged';
 
-  const headers = new Headers();
+  // Overpass turns away clients without a name of their own.
+  const headers = new Headers({ 'User-Agent': 'map-data-pipeline/1.0' });
   if (previous?.etag) headers.set('If-None-Match', previous.etag);
   if (previous?.lastModified) headers.set('If-Modified-Since', previous.lastModified);
 

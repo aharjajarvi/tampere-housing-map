@@ -41,6 +41,8 @@ export interface PriceSettings extends CriterionSettings {
 }
 
 export interface ScoreSettings {
+  /** Day of the public transport timetable, YYYY-MM-DD. Null for the next normal weekday. */
+  readonly date: string | null;
   readonly destinations: readonly Destination[];
   readonly nearby: NearbySettings;
   readonly price: PriceSettings;
@@ -103,6 +105,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSe
   // Saved before there were estimates.
   const price = isRecord(saved.price) ? { estimate: true, ...saved.price } : null;
   return {
+    date: isDate(saved.date) ? saved.date : null,
     destinations,
     nearby: loadNearby(saved.nearby),
     ...(isPrice(price) ? { price } : {}),
@@ -129,6 +132,12 @@ export function areValidLimits({ ideal, unacceptable }: PriceLimits): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function isDate(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value))
+  );
 }
 
 function isCriterion(value: unknown): value is CriterionSettings {

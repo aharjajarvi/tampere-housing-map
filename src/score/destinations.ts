@@ -13,29 +13,40 @@ interface Entry {
   readonly loaders: readonly CoverageLoader[];
   readonly states: CoverageState[];
   /** Combined from all arrivals; null until they are ready. */
-  times: TravelTimes | null;
+  times: TripTimes | null;
 }
 
+/** The best trip from one place. */
+export interface TripTime extends TravelTime {
+  /** From getting there to the chosen time, to within the step between arrivals. */
+  readonly waitMinutes: number;
+}
+
+export type TripTimes = ReadonlyMap<string, TripTime>;
+
 /**
- * Typical travel times to every destination, each requested only when its place or
- * time changes. A single arrival would count the wait until exactly that minute, so
- * several arrivals around it are requested and the middle time of each place is used.
+ * The best trip to every destination, requested only when its place, time or date changes.
+ * The engine counts the wait until exactly the time of arrival, so several arrivals in the
+ * hour before the chosen time are requested to find trips without it.
  */
 export class DestinationTimes {
   readonly #provider: RoutingProvider;
-  readonly #date: string;
+  /** Minutes before the chosen time, latest arrival first. */
+  readonly #offsets: readonly number[];
   readonly #onChange: () => void;
   readonly #entries = new Map<string, Entry>();
 
-  /** Arrivals are on `date`, a day with a timetable. */
-  constructor(provider: RoutingProvider, date: string, onChange: () => void) {
+  constructor(provider: RoutingProvider, stepMin: number, onChange: () => void) {
     this.#provider = provider;
-    this.#date = date;
+    this.#offsets = arrivalOffsets(stepMin);
     this.#onChange = onChange;
   }
 
-  /** Requests what is new and forgets destinations that are gone or switched off. */
-  update(destinations: readonly Destination[]): void {
+  /**
+   * Requests what is new and forgets destinations that are gone or switched off. Arrivals
+   * are on `date`, a day with a timetable.
+   */
+  update(destinations: readonly Destination[], date: string): void {
     const used = destinations.filter(({ transit }) => transit.enabled);
     const ids = new Set(used.map(({ id }) => id));
     for (const [id, { loaders }] of this.#entries) {
@@ -44,15 +55,15 @@ export class DestinationTimes {
       for (const loader of loaders) loader.load(null);
     }
     for (const { id, position, time } of used) {
-      const key = `${position.join()} ${time}`;
+      const key = `${position.join()} ${date} ${time}`;
       const entry = this.#entries.get(id) ?? this.#create(id);
       if (entry.key === key) continue;
       entry.key = key;
-      const arrival = finnishTimeToInstant(this.#date, time).getTime();
-      for (const [index, minutes] of config.arrivalOffsetsMin.entries()) {
+      const arrival = finnishTimeToInstant(date, time).getTime();
+      for (const [index, minutes] of this.#offsets.entries()) {
         entry.loaders[index]?.load({
           origin: position,
-          time: new Date(arrival + minutes * 60_000),
+          time: new Date(arrival - minutes * 60_000),
           arriveBy: true,
         });
       }
@@ -67,7 +78,7 @@ export class DestinationTimes {
   }
 
   /** Null until the travel times are there. */
-  times(id: string): TravelTimes | null {
+  times(id: string): TripTimes | null {
     return this.#entries.get(id)?.times ?? null;
   }
 
@@ -79,7 +90,7 @@ export class DestinationTimes {
   }
 
   #create(id: string): Entry {
-    const states: CoverageState[] = config.arrivalOffsetsMin.map(() => ({ status: 'idle' }));
+    const states: CoverageState[] = this.#offsets.map(() => ({ status: 'idle' }));
     const entry: Entry = {
       key: '',
       states,
@@ -89,10 +100,12 @@ export class DestinationTimes {
           new CoverageLoader(
             this.#provider,
             (state) => {
+              const before = this.status(id);
               states[index] = state;
               const ready = states.flatMap((s) => (s.status === 'ready' ? [s.times] : []));
-              entry.times = ready.length === states.length ? middleTimes(ready) : null;
-              this.#onChange();
+              entry.times = ready.length === states.length ? bestTrips(ready, this.#offsets) : null;
+              // Not for every one of the arrivals: whoever listens recalculates everything.
+              if (this.status(id) !== before) this.#onChange();
             },
             config.transit.maxMinutes,
           ),
@@ -103,24 +116,29 @@ export class DestinationTimes {
   }
 }
 
+export function arrivalOffsets(stepMin: number): number[] {
+  const count = Math.floor(config.arrivals.windowMin / stepMin) + 1;
+  return Array.from({ length: count }, (_, index) => index * stepMin);
+}
+
 /**
- * The middle time of every cell. A cell missing from a result is beyond the maximum
- * there; one that is missing from most of them is left out.
+ * The best trip of every cell: the latest one that takes hardly longer than the shortest.
+ * `results` are for arrivals `offsets` minutes before the chosen time, the latest first.
  */
-export function middleTimes(results: readonly TravelTimes[]): TravelTimes {
-  const byCell = new Map<string, TravelTime[]>();
+export function bestTrips(
+  results: readonly TravelTimes[],
+  offsets: readonly number[],
+): Map<string, TripTime> {
+  const shortest = new Map<string, number>();
   for (const times of results)
+    for (const [cell, { seconds }] of times)
+      if (seconds < (shortest.get(cell) ?? Infinity)) shortest.set(cell, seconds);
+  const best = new Map<string, TripTime>();
+  for (const [index, times] of results.entries())
     for (const [cell, time] of times) {
-      const known = byCell.get(cell);
-      if (known) known.push(time);
-      else byCell.set(cell, [time]);
+      const limit = (shortest.get(cell) ?? 0) + config.arrivals.toleranceMin * 60;
+      if (best.has(cell) || time.seconds > limit) continue;
+      best.set(cell, { ...time, waitMinutes: offsets[index] ?? 0 });
     }
-  const middle = new Map<string, TravelTime>();
-  for (const [cell, known] of byCell) {
-    known.sort((a, b) => a.seconds - b.seconds);
-    // Missing times sort last, so the position holds without filling them in.
-    const time = known[Math.floor(results.length / 2)];
-    if (time) middle.set(cell, time);
-  }
-  return middle;
+  return best;
 }

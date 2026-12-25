@@ -28,5 +28,17 @@ it('starts from the next weekday inside the range', () => {
   expect(nextWeekday(range, '2026-12-25')).toBe('2026-12-28'); // Friday to Monday
   expect(nextWeekday(range, '2026-12-28')).toBe('2026-12-29');
   expect(nextWeekday(range, '2027-04-09')).toBe('2027-04-11'); // clamped
-  expect(nextWeekday(range, '2026-11-02')).toBe('2026-12-25');
+  expect(nextWeekday(range, '2026-11-02')).toBe('2026-12-28'); // not Christmas Day
+});
+
+it.each([
+  ['2026-12-31', '2027-01-04'], // New Year's Day, then a weekend
+  ['2027-01-05', '2027-01-07'], // Epiphany
+  ['2027-03-25', '2027-03-30'], // Easter, on 28 March
+  ['2027-05-05', '2027-05-07'], // Ascension Day
+  ['2027-06-24', '2027-06-28'], // Midsummer Eve
+  ['2028-04-13', '2028-04-18'], // Easter, on 16 April
+  ['2028-12-05', '2028-12-07'], // Independence Day
+])('passes over Finnish holidays after %s', (today, next) => {
+  expect(nextWeekday({ min: '2026-01-01', max: '2029-12-31' }, today)).toBe(next);
 });

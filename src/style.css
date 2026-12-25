@@ -260,6 +260,84 @@ body {
   pointer-events: none;
 }
 
+.readout:has(.score-card) {
+  padding: 8px 10px;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 35%);
+  color: #222;
+}
+
+.score-card {
+  width: 350px;
+  white-space: normal;
+}
+
+.score-card-name {
+  overflow: hidden;
+  color: #555;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score-card-top {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.score-card-top strong {
+  font-size: 16px;
+}
+
+.score-card-top .legend-swatch {
+  align-self: center;
+  height: 14px;
+  margin: 0;
+}
+
+.score-card-top .legend-swatch[hidden] {
+  display: none;
+}
+
+.score-card-rank {
+  margin-left: auto;
+}
+
+.score-card-rows {
+  display: grid;
+  /* Fixed, so that bars of different places can be compared. */
+  grid-template-columns: 124px minmax(0, 1fr) 106px;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.score-card-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e8e4e7;
+}
+
+.score-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #a02f80;
+}
+
+.score-bar.is-missing {
+  box-sizing: border-box;
+  border: 1px dashed #999;
+  background: none;
+}
+
 .readout[hidden] {
   display: none;
 }
@@ -485,6 +563,16 @@ body {
 .destination > header input {
   flex: 1;
   font-weight: 600;
+}
+
+.timetable-date {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.timetable-date input[aria-invalid='true'] {
+  outline: 2px solid #a33000;
 }
 
 .travel {

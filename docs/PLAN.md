@@ -197,6 +197,9 @@ After the acceptance check:
 
 - [x] P7-9 Added on request 2026-12-25: score the middle travel time of five arrivals around the chosen time (spec 6.7), with requests to the routing service sent one at a time.
 - [x] P7-10 Added on request 2026-12-25: three-year average prices with marked estimates for areas without one (FR-7.4); travel limits up to 90 minutes instead of 60; "Travel by" for each destination; a list of data sources in use (FR-7.13); a left panel with one section open at a time.
+- [x] P7-11 Added on request 2026-12-25: a timetable date for "Find places", starting on the next weekday that is not a public holiday.
+- [x] P7-12 Added on request 2026-12-25: score the best trip in the hour before arrival instead of the middle of five arrivals (P7-9), and show the wait after it (spec 6.7).
+- [x] P7-13 Added on request 2026-12-25: a hover card with a bar for each criterion.
 
 Acceptance:
 

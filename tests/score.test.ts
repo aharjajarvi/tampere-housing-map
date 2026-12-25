@@ -15,8 +15,9 @@ import type {
 } from '../src/routing/types';
 import { describeServer } from '../src/routing/create';
 import { bestPlaces } from '../src/score/best';
+import { scoreCard } from '../src/score/card';
 import { carMinutes, DestinationCarTimes, requestCarTimes } from '../src/score/carTimes';
-import { DestinationTimes, middleTimes } from '../src/score/destinations';
+import { arrivalOffsets, bestTrips, DestinationTimes } from '../src/score/destinations';
 import { createScorePanel } from '../src/score/panel';
 import { averagePrice, priceLookup, startingLimits, typesFor } from '../src/score/price';
 import { listSources } from '../src/score/sources';
@@ -168,6 +169,7 @@ describe('prices for the score', () => {
 
 describe('score settings', () => {
   const settings: ScoreSettings = {
+    date: null,
     destinations: [
       {
         id: '1',
@@ -227,6 +229,13 @@ describe('score settings', () => {
     expect(withLimit(91)).toEqual([]);
   });
 
+  it('keep a chosen date, but not a damaged one', () => {
+    const load = (date: unknown) =>
+      loadSettings({ getItem: () => JSON.stringify({ ...settings, date }) }).date;
+    expect(load('2027-01-12')).toBe('2027-01-12');
+    for (const damaged of ['2027-13-40', 'soon', 5, undefined]) expect(load(damaged)).toBeNull();
+  });
+
   it('leave out damaged parts', () => {
     const [work] = settings.destinations;
     const damaged = {
@@ -240,6 +249,7 @@ describe('score settings', () => {
     };
     const getItem = () => JSON.stringify(damaged);
     expect(loadSettings({ getItem })).toEqual({
+      date: null,
       destinations: [work],
       nearby: defaultNearby(),
     });
@@ -248,20 +258,34 @@ describe('score settings', () => {
 });
 
 describe('DestinationTimes', () => {
-  const arrivals = config.arrivalOffsetsMin.length;
+  const step = 15;
+  const arrivals = 5;
 
-  it('takes the middle time of every cell, counting missing ones as long', () => {
-    const results = [600, 1500, 900].map(
-      (seconds, index) =>
-        new Map([
-          ['a', { seconds, transfers: index }],
-          ...(index < 2 ? [['b', { seconds, transfers: 0 }] as const] : []),
-          ...(index < 1 ? [['c', { seconds, transfers: 0 }] as const] : []),
-        ]),
-    );
-    expect([...middleTimes(results)]).toEqual([
-      ['a', { seconds: 900, transfers: 2 }],
-      ['b', { seconds: 1500, transfers: 0 }],
+  it('looks through the hour before the chosen time', () => {
+    expect(arrivalOffsets(step)).toEqual([0, 15, 30, 45, 60]);
+    expect(arrivalOffsets(9).at(-1)).toBe(54);
+  });
+
+  it('takes the shortest trip, or a later one that is hardly longer', () => {
+    const at = (minutes: Record<string, number>) =>
+      new Map(
+        Object.entries(minutes).map(([cell, m]) => [cell, { seconds: m * 60, transfers: 0 }]),
+      );
+    const results = [
+      at({ train: 39, tram: 22, walk: 10 }),
+      at({ train: 24, tram: 20, walk: 10 }),
+      at({ train: 60, tram: 21, walk: 10, early: 50 }),
+    ];
+    const trips = [...bestTrips(results, [0, 15, 30])].map(([cell, trip]) => [
+      cell,
+      trip.seconds / 60,
+      trip.waitMinutes,
+    ]);
+    expect(trips).toEqual([
+      ['tram', 22, 0],
+      ['walk', 10, 0],
+      ['train', 24, 15],
+      ['early', 50, 30],
     ]);
   });
 
@@ -274,17 +298,20 @@ describe('DestinationTimes', () => {
         .mockRejectedValueOnce(new Error('off'))
         .mockResolvedValue([]);
       const provider: RoutingProvider = { id: 'test', attribution: '', reachableStops };
-      const times = new DestinationTimes(provider, '2026-12-28', () => undefined);
-      times.update([
-        {
-          id: '1',
-          name: 'Work',
-          position: [23.7, 61.5],
-          time: '08:00',
-          transit: defaultTransit(),
-          car: defaultCar(),
-        },
-      ]);
+      const times = new DestinationTimes(provider, step, () => undefined);
+      times.update(
+        [
+          {
+            id: '1',
+            name: 'Work',
+            position: [23.7, 61.5],
+            time: '08:00',
+            transit: defaultTransit(),
+            car: defaultCar(),
+          },
+        ],
+        '2026-12-28',
+      );
       await vi.advanceTimersByTimeAsync(1000);
       expect(times.status('1')).toBe('failed');
       expect(times.times('1')).toBeNull();
@@ -305,7 +332,7 @@ describe('DestinationTimes', () => {
     try {
       const reachableStops = vi.fn<() => Promise<ReachedStop[]>>().mockResolvedValue([]);
       const provider: RoutingProvider = { id: 'test', attribution: '', reachableStops };
-      const times = new DestinationTimes(provider, '2026-12-28', () => undefined);
+      const times = new DestinationTimes(provider, step, () => undefined);
       const work = {
         id: '1',
         name: 'Work',
@@ -314,25 +341,36 @@ describe('DestinationTimes', () => {
         transit: defaultTransit(),
         car: defaultCar(),
       };
-      times.update([work]);
+      times.update([work], '2026-12-28');
       expect(times.status('1')).toBe('loading');
       await vi.advanceTimersByTimeAsync(1000);
       expect(times.times('1')?.size).toBeGreaterThan(0);
 
-      times.update([{ ...work, name: 'Office', transit: { ...work.transit, weight: 5 } }]);
+      times.update(
+        [{ ...work, name: 'Office', transit: { ...work.transit, weight: 5 } }],
+        '2026-12-28',
+      );
       await vi.advanceTimersByTimeAsync(1000);
       expect(reachableStops).toHaveBeenCalledTimes(arrivals);
-      for (const time of ['05:46', '06:00', '06:14'])
+      for (const time of ['05:00', '05:30', '06:00'])
         expect(reachableStops).toHaveBeenCalledWith(
           expect.objectContaining({ arriveBy: true, time: new Date(`2026-12-28T${time}:00Z`) }),
           expect.anything(),
         );
 
-      times.update([{ ...work, time: '09:00' }]);
+      times.update([{ ...work, time: '09:00' }], '2026-12-28');
       await vi.advanceTimersByTimeAsync(1000);
       expect(reachableStops).toHaveBeenCalledTimes(2 * arrivals);
 
-      times.update([]);
+      times.update([{ ...work, time: '09:00' }], '2027-01-12');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(reachableStops).toHaveBeenCalledTimes(3 * arrivals);
+      expect(reachableStops).toHaveBeenCalledWith(
+        expect.objectContaining({ time: new Date('2027-01-12T07:00:00Z') }),
+        expect.anything(),
+      );
+
+      times.update([], '2026-12-28');
       expect(times.times('1')).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -436,10 +474,12 @@ describe('car times', () => {
 describe('createScorePanel', () => {
   function open(settings: ScoreSettings, hasCarTimes = true) {
     const container = document.createElement('div');
+    const dates = { min: '2026-12-25', max: '2027-04-11' };
     const handlers = {
       onClose: vi.fn(),
       onReset: vi.fn(),
       onAdding: vi.fn(),
+      onDate: vi.fn(),
       onRemove: vi.fn(),
       onDestination: vi.fn(),
       onTravel: vi.fn(),
@@ -452,11 +492,12 @@ describe('createScorePanel', () => {
       onBest: vi.fn(),
       onDeselect: vi.fn(),
     };
-    const panel = createScorePanel(container, '28 Dec 2026', hasCarTimes, handlers);
-    panel.showSettings(settings, typesFor);
+    const panel = createScorePanel(container, dates, hasCarTimes, handlers);
+    panel.showSettings(settings, '2026-12-28', typesFor);
     return { container, handlers, panel };
   }
   const settings: ScoreSettings = {
+    date: null,
     destinations: [],
     nearby: defaultNearby(),
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
@@ -479,6 +520,19 @@ describe('createScorePanel', () => {
     expect(handlers.onPrice).toHaveBeenCalledWith({ ideal: 2500, unacceptable: 4000 });
     expect(problem.hidden).toBe(true);
     expect(row?.querySelector('summary')?.textContent).toBe('Ideal 2,500, unacceptable 4,000 €/m²');
+  });
+
+  it('passes on dates within the timetable only, and names the weekday', () => {
+    const { container, handlers } = open(settings);
+    const date = container.querySelector<HTMLInputElement>('.timetable-date input');
+    expect(date?.value).toBe('2026-12-28');
+    expect(container.textContent).toContain('Monday');
+    type(date ?? undefined, '2027-04-12');
+    expect(handlers.onDate).not.toHaveBeenCalled();
+    expect(date?.getAttribute('aria-invalid')).toBe('true');
+    type(date ?? undefined, '2027-01-12');
+    expect(handlers.onDate).toHaveBeenCalledExactlyOnceWith('2027-01-12');
+    expect(container.textContent).toContain('Tuesday');
   });
 
   it('stops offering destinations at the maximum', () => {
@@ -557,6 +611,55 @@ describe('createScorePanel', () => {
       false,
     ]);
     expect(travel?.options[1]?.textContent).toBe('Car (needs your own engine)');
+  });
+});
+
+describe('scoreCard', () => {
+  const place = {
+    cell: 'x',
+    position: [23.7, 61.5] as [number, number],
+    postalCode: '33720',
+    municipality: 'Tampere',
+    areaName: '33720 Hervanta, Tampere',
+    metres: { green: 100, lake: 900, grocery: 400 },
+    groceryName: null,
+  };
+  const inUse = (id: string, more: Partial<CriterionSettings> = {}) => ({
+    id,
+    label: id,
+    brief: `brief ${id}`,
+    settings: criterion(0, 100, 1, more),
+    valueAt: () => null,
+    describe: () => '',
+    summarize: (value: number | null) => (value === null ? 'not known' : `${value} m`),
+  });
+  const show = (values: Record<string, number | null>, more?: Partial<CriterionSettings>) => {
+    const criteria = Object.keys(values).map((id) => inUse(id, more));
+    const result = scorePlace(criteria.map((c) => ({ ...c, value: values[c.id] ?? null })));
+    if (!result) throw new Error('no score');
+    return scoreCard({ place, result }, criteria, { color: '#123456', topShare: 0.034 });
+  };
+  const bars = (card: HTMLElement) =>
+    [...card.querySelectorAll<HTMLElement>('.score-bar')].map((bar) =>
+      bar.classList.contains('is-missing')
+        ? 'missing'
+        : (bar.firstElementChild as HTMLElement).style.width,
+    );
+
+  it('shows points as bars, with the values and the rank', () => {
+    const card = show({ lake: 25, shop: 100 });
+    expect(bars(card)).toEqual(['75%', '0%']);
+    expect(card.textContent).toContain('Score 38');
+    expect(card.textContent).toContain('Top 4 %');
+    expect(card.textContent).toContain('brief lake25 m');
+  });
+
+  it('tells a missing value from a poor one, and marks what rules a place out', () => {
+    const missing = show({ lake: null, shop: 100 });
+    expect(bars(missing)).toEqual(['missing', '0%']);
+    expect(missing.textContent).toContain('not known');
+    const ruledOut = show({ lake: 101, shop: 10 }, { ruleOut: true });
+    expect([...ruledOut.querySelectorAll('.warning')].map((e) => e.textContent)).toEqual(['101 m']);
   });
 });
 

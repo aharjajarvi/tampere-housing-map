@@ -1,13 +1,15 @@
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { baseMap } from './config';
 
-/** The text for a spot on the map, or null for none. */
-type Describe = (event: MapMouseEvent) => string | null;
+/** The text or element for a spot on the map, or null for none. */
+type Describe = (event: MapMouseEvent) => string | HTMLElement | null;
 
 /** A box next to the pointer, with one paragraph from each source that has something to say. */
 export class Readout {
   readonly #box = document.createElement('div');
   readonly #sources: Describe[] = [];
+  /** Something on the right of the map that the box must not go under. */
+  panel: HTMLElement | null = null;
 
   constructor(map: MapLibreMap) {
     const box = this.#box;
@@ -17,16 +19,25 @@ export class Readout {
 
     map.on('mousemove', (event) => {
       const { point } = event;
-      const texts = this.#sources.map((source) => source(event)).filter((text) => text !== null);
+      const parts = this.#sources.map((source) => source(event)).filter((part) => part !== null);
       // Lakes have travel times and postal codes too, but nobody can live there.
-      box.hidden = texts.length === 0 || isWater(map, event);
+      box.hidden = parts.length === 0 || isWater(map, event);
       if (box.hidden) return;
-      box.textContent = texts.join('\n');
+      box.replaceChildren(
+        ...parts.map((part) => {
+          if (typeof part !== 'string') return part;
+          const text = document.createElement('div');
+          text.textContent = part;
+          return text;
+        }),
+      );
       // Keep clear of the pointer, and inside the map near its edges.
       const { clientWidth, clientHeight } = map.getContainer();
-      const x = point.x + 14 + box.offsetWidth > clientWidth ? -14 - box.offsetWidth : 14;
+      const { left } = map.getContainer().getBoundingClientRect();
+      const right = this.panel ? this.panel.getBoundingClientRect().left - left : clientWidth;
+      const x = point.x + 14 + box.offsetWidth > right ? -14 - box.offsetWidth : 14;
       const y = point.y + 14 + box.offsetHeight > clientHeight ? -14 - box.offsetHeight : 14;
-      box.style.transform = `translate(${point.x + x}px, ${point.y + y}px)`;
+      box.style.transform = `translate(${Math.max(0, point.x + x)}px, ${Math.max(0, point.y + y)}px)`;
     });
     map.on('mouseout', () => this.hide());
     map.on('movestart', () => this.hide());

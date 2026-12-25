@@ -3,6 +3,7 @@ import { colorLegend } from '../layers/legend';
 import { hatchingCss } from '../map/hatching';
 import type { ColorScale } from '../quantiles';
 import { strings } from '../strings';
+import { formatDate, isInRange, weekdayName, type DateRange } from '../time';
 import type { CarStatus } from './carTimes';
 import type { CriterionSettings } from './scoring';
 import {
@@ -44,6 +45,8 @@ interface Handlers {
   onReset(): void;
   /** Start or stop waiting for a click on the map. */
   onAdding(adding: boolean): void;
+  /** Only days within the range are passed on. */
+  onDate(date: string): void;
   onRemove(id: string): void;
   onDestination(id: string, change: Partial<Pick<Destination, 'name' | 'time'>>): void;
   /** Which ways of getting there count. */
@@ -62,6 +65,8 @@ export interface ScorePanel {
   /** Rebuilds destinations and criteria. Loses focus, so not for every change. */
   showSettings(
     settings: ScoreSettings,
+    /** The timetable's day in use. */
+    date: string,
     typesFor: (kind: PriceKind) => readonly DwellingType[],
   ): void;
   showAdding(adding: boolean): void;
@@ -80,12 +85,34 @@ export interface ScorePanel {
 /** Fills `container` with the controls and results of the area score. */
 export function createScorePanel(
   container: HTMLElement,
-  arrivalDay: string,
+  dates: DateRange,
   hasCarTimes: boolean,
   handlers: Handlers,
 ): ScorePanel {
   const destinations = element('div', 'score-list');
   const destinationNote = element('p', 'note');
+  const dateInput = document.createElement('input');
+  dateInput.type = 'date';
+  dateInput.required = true;
+  dateInput.min = dates.min;
+  dateInput.max = dates.max;
+  const weekday = element('span', 'note');
+  const dateLabel = labelled(strings.timetableDate, dateInput);
+  dateLabel.className = 'timetable-date';
+  dateLabel.append(weekday);
+  const dateProblem = element('p', 'warning');
+  dateProblem.textContent = strings.invalidDate(formatDate(dates.min), formatDate(dates.max));
+  function showDate(): void {
+    // Typing can bypass the date field's own limits.
+    const isValid = isInRange(dateInput.value, dates);
+    dateProblem.hidden = isValid;
+    dateInput.setAttribute('aria-invalid', String(!isValid));
+    weekday.textContent = isValid ? weekdayName(dateInput.value) : '';
+  }
+  dateInput.addEventListener('input', () => {
+    showDate();
+    if (dateProblem.hidden) handlers.onDate(dateInput.value);
+  });
   const add = button('', () => handlers.onAdding(!isAdding));
   const criteria = element('div', 'score-list');
   const results = element('div', 'score-list');
@@ -111,7 +138,7 @@ export function createScorePanel(
   const body = element('div', 'score-body');
   body.append(
     sources,
-    section(strings.destinations, destinations, destinationNote, add),
+    section(strings.destinations, destinations, dateLabel, dateProblem, destinationNote, add),
     section(strings.criteria, criteria, button(strings.resetScore, handlers.onReset)),
     section(strings.bestPlaces, results),
   );
@@ -124,11 +151,13 @@ export function createScorePanel(
       ? strings.clickDestination
       : isFull
         ? strings.maxDestinations(config.maxDestinations)
-        : strings.arrivalNote(arrivalDay);
+        : strings.arrivalNote;
   }
 
   return {
-    showSettings(settings, typesFor) {
+    showSettings(settings, date, typesFor) {
+      dateInput.value = date;
+      showDate();
       isFull = settings.destinations.length >= config.maxDestinations;
       showAdd();
       statuses.clear();

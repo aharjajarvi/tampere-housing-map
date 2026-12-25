@@ -124,8 +124,11 @@ export const strings = {
   addDestination: 'Add destination',
   cancelAdding: 'Cancel',
   clickDestination: 'Click the map where you want to go.',
-  arrivalNote: (date: string) =>
-    `Places you go to often. Public transport times are typical ones around your arrival time on ${date}, waiting included.`,
+  arrivalNote:
+    'Places you go to often. Public transport times are for the best trip that gets you there within the hour before your arrival time on this day. The wait after it is shown, but does not affect the score.',
+  timetableDate: 'Timetable of',
+  invalidDate: (from: string, to: string) =>
+    `Choose a date from ${from} to ${to}. The last valid one stays in use.`,
   maxDestinations: (count: number) => `At most ${count} destinations.`,
   newDestination: (number: number) => `Destination ${number}`,
   destinationName: 'Name of the destination',
@@ -133,6 +136,8 @@ export const strings = {
   removeDestination: (name: string) => `Remove ${name}`,
   criteria: 'What matters nearby, and price',
   transitTo: (name: string) => `Public transport to ${name}`,
+  tripAndWait: (minutes: number, wait: number, arrival: string) =>
+    `${minutes} min, then about ${wait} min wait until ${arrival}`,
   travelTo: (name: string) => `Travel to ${name} by`,
   travelByLabel: 'Travel by',
   travelBy: {
@@ -185,6 +190,15 @@ export const strings = {
   onlyPrice:
     'Only price counts now, and it is the same across a postal area. Add a destination to tell places apart.',
   scoreWaiting: 'Scores appear when all travel times are there.',
+  topShare: (percent: number) => `Top ${percent} % of places`,
+  briefTransit: (name: string) => `Transit · ${name}`,
+  briefCar: (name: string) => `Car · ${name}`,
+  briefAmenities: { green: 'Green area', lake: 'Lake', grocery: 'Grocery shop' },
+  briefPrice: { sale: 'Price', rent: 'Rent' },
+  briefWait: (minutes: number, wait: number) => `${minutes} min + ${wait} wait`,
+  briefRent: (rent: number) => `${rent.toFixed(2)} €/m²`,
+  approximately: (value: string) => `≈ ${value}`,
+  unknown: 'not known',
   scoreValue: (score: number) => `Score ${score}`,
   scoreRuledOut: 'Ruled out',
   scoreIncomplete: 'Incomplete',

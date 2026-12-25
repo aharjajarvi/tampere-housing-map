@@ -31,7 +31,6 @@ export function computeTravelTimes(
   maxTravelTimeSec: number = coverage.maxTravelTimeSec,
 ): TravelTimes {
   const times = new Map<string, TravelTime>();
-  const centres = new Map<string, LonLat>();
 
   function walkFrom(
     start: LonLat,
@@ -42,13 +41,7 @@ export function computeTravelTimes(
     const limitSec = Math.min(maxWalkSec, maxTravelTimeSec - startSec);
     if (limitSec < 0) return;
     const cell = latLngToCell(start[1], start[0], coverage.h3Resolution);
-    for (const near of gridDisk(cell, ringsWithin(limitSec))) {
-      let centre = centres.get(near);
-      if (!centre) {
-        const [lat, lon] = cellToLatLng(near);
-        centre = [lon, lat];
-        centres.set(near, centre);
-      }
+    for (const [near, centre] of cellsAround(cell, ringsWithin(limitSec))) {
       const walkSec =
         (distanceMetres(start, centre) * walking.detourFactor) / walking.speedMetresPerSec;
       if (walkSec > limitSec) continue;
@@ -61,6 +54,31 @@ export function computeTravelTimes(
   for (const stop of stops)
     walkFrom(stop.position, stop.durationSec, stop.transfers, walking.maxEgressSec);
   return times;
+}
+
+type CellCentre = readonly [cell: string, centre: LonLat];
+
+/** Kept, because the area score computes many arrivals from the same stops. */
+const centres = new Map<string, CellCentre>();
+const disks = new Map<string, readonly CellCentre[]>();
+
+/** Cells with their centres. Most requests start from the same few thousand stops. */
+function cellsAround(cell: string, rings: number): readonly CellCentre[] {
+  const key = `${cell} ${rings}`;
+  let disk = disks.get(key);
+  if (!disk) {
+    disk = gridDisk(cell, rings).map((near) => {
+      let entry = centres.get(near);
+      if (!entry) {
+        const [lat, lon] = cellToLatLng(near);
+        entry = [near, [lon, lat]];
+        centres.set(near, entry);
+      }
+      return entry;
+    });
+    disks.set(key, disk);
+  }
+  return disk;
 }
 
 /** Travel time of the cell a position is in, or null if it has none. */

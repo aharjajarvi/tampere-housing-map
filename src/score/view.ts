@@ -25,10 +25,14 @@ export interface Place {
 export interface Criterion {
   readonly id: string;
   readonly label: string;
+  /** A label of a word or two, for the hover box. */
+  readonly brief: string;
   readonly settings: CriterionSettings;
   valueAt(place: Place): number | null;
   /** The value with its unit, and anything else worth knowing about it. */
   describe(value: number | null, place: Place): string;
+  /** The value with its unit only. */
+  summarize(value: number | null, place: Place): string;
 }
 
 export interface ScoredPlace {
@@ -102,7 +106,7 @@ export function describeResult(result: Score): string {
   }
 }
 
-/** One criterion in words, for a table or a line of text. */
+/** One criterion in words. */
 export interface PartText {
   readonly label: string;
   readonly value: string;
@@ -126,8 +130,4 @@ export function describeParts(
 function points({ points, rulesOut }: Part): string {
   if (rulesOut) return strings.beyondLimit;
   return points === null ? '' : strings.points(Math.round(points));
-}
-
-export function toLine({ label, value, points }: PartText): string {
-  return `${label}: ${value}${points && `, ${points}`}`;
 }

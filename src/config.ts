@@ -220,11 +220,18 @@ export const score = {
   grocery: { ideal: 400, unacceptable: 1500, weight: 2 },
   initialArrivalTime: '08:00',
   /**
-   * Arrivals around the chosen time, in minutes; their middle travel time counts. Seven
-   * minutes apart, because steps of 5 or 10 would keep hitting the same point between
-   * departures that run every 10, 15 or 20 minutes. An odd number has a middle one.
+   * The best trip that arrives within this many minutes before the chosen time counts. It is
+   * found by asking for arrivals `step` minutes apart, so it can look up to a step longer
+   * than it is. The hosted service gets fewer requests; nine minutes, unlike ten, does not
+   * keep hitting the same point between departures every 10 or 20 minutes.
    */
-  arrivalOffsetsMin: [-14, -7, 0, 7, 14],
+  arrivals: {
+    windowMin: 60,
+    ownStepMin: 3,
+    hostedStepMin: 9,
+    /** A trip this much longer than the best one is as good when it arrives later. */
+    toleranceMin: 3,
+  },
   /** Price limits start at these shares of the postal areas, cheapest first. */
   price: { idealQuantile: 0.1, unacceptableQuantile: 0.9, weight: 3 },
   /** Prices are averaged over this many years, counting the newest of the table as the first. */

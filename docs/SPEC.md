@@ -268,7 +268,7 @@ full 60 minutes whatever the slider says, and is hidden over water.
 `addCoverage` returns `travelTimeAt(position)`, for annotating listings.
 
 Departure dates run from today to the end of the loaded feed; the default is 08:00
-on the next weekday.
+on the next weekday that is not a public holiday.
 
 The parameters in steps 2 and 4 live in one configuration module.
 
@@ -422,7 +422,7 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 
 | Criterion | Value | Source | Missing when |
 |---|---|---|---|
-| Public transport to a destination | Minutes for a typical arrival around the set time on a weekday, waiting included | `computeTravelTimes` with `arriveBy`, five routing requests per destination | Never: over 90 minutes gives no points |
+| Public transport to a destination | Minutes of the best trip that arrives in the hour before the set time on the chosen day, without the wait after it | `computeTravelTimes` with `arriveBy`, 21 routing requests per destination, 7 on the hosted service | Never: over 90 minutes gives no points |
 | Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
 | Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, sparse woodland, meadow, heath, rock, open bog; not fields, golf courses, holiday homes, clear-cuts, power lines, reed beds or peat works | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
@@ -496,16 +496,26 @@ Traffic allowance: 20 % extra; parking: 3 minutes, both to be adjusted by the us
 20 % matches light traffic in three trips compared with Google Maps (see
 `PLAN.md`); rush hour needs more. Parking is a guess. All "rule out" switches start off.
 
-**Typical public transport times.** The time for one arrival includes the wait at the
-destination until exactly that minute, so it depends on luck: a place whose train gets in
-14 minutes early looks 14 minutes farther. The score therefore takes, for each hexagon,
-the middle of five travel times: arrivals 14 and 7 minutes before the set time, at it, and
-7 and 14 minutes after. Results over 90 minutes, the most a MOTIS server allows by default, count as the longest. Places with few
-departures still get longer times, as they should. Steps of seven minutes do not keep
-hitting the same point between departures every 10, 15 or 20 minutes. When the set time
-moves between 07:45 and 08:15, a typical hexagon's time varies by 7 minutes instead of 16;
-seven arrivals would give 6 (tested for two destinations on the local engine). The
-reachable area (6.3) still shows one departure or arrival.
+**Public transport times.** The engine's time for one arrival includes the wait at the
+destination until exactly that minute. A place whose train gets in 25 minutes early would
+look 25 minutes farther. The score therefore takes the best trip that arrives within the
+hour before the set time, from leaving home to getting there. A trip up to 3 minutes longer
+than the shortest is preferred when it arrives later. The wait from then to the set time is
+shown in the details and the hover box, but does not affect the score. So a place with one
+good train an hour can score the same as one with a tram every few minutes; only the wait
+tells them apart.
+
+Trips are found by asking for arrivals 0, 3, 6 … 60 minutes before the set time, 21 requests
+per destination, on an engine of one's own. On the hosted service they are 9 minutes apart,
+7 requests. A trip can look longer than it is by up to the step, and its wait as much
+shorter. Over 90 minutes, the most a MOTIS server allows by default, there are no points.
+The reachable area (6.3) still shows one departure or arrival, waits included.
+
+The day is chosen in the panel, one for all destinations, within the timetable's validity.
+It starts on the next weekday that is not a Finnish public holiday (Christmas Eve and
+Midsummer Eve count as such), and returns to that when a chosen day has passed. School
+holidays are not known. The calendar is the browser's own, which also decides the first day
+of the week.
 
 **Car times.** They have an interface of their own, apart from `RoutingProvider`, so that
 public transport can stay on the hosted service and works when no local engine runs:
@@ -554,7 +564,7 @@ the panel covers the left one instead. From top to bottom it holds:
 2. **Destinations**: one card each, with name, remove, and "Travel by": public transport,
    car, both, or not counted. Only the weight, limits and allowances of that choice show,
    and the arrival time only for public transport;
-   "Add destination", after which the next click on the map sets the place.
+   "Add destination", after which the next click on the map sets the place. Below the cards, the day of the timetable;
 3. **Criteria**: green areas, lakes, shops and price: one row each, with a switch and a weight slider. Opening a row shows
    its ideal and unacceptable values and "rule out beyond this". A closed row sums them
    up, for example "Ideal 15, unacceptable 45 min". The price row also has sale or rent, and dwelling type;
@@ -576,6 +586,13 @@ fixed scores: the darkest marks the best 3 % of the ranked places, the next ones
 10, 20, 35 and 60 %. With equal classes, one colour covered most of the city. While travel
 times load, or if they fail, no scores are drawn. Ruled-out places are grey and incomplete
 ones hatched. The palette must differ from those of prices and travel times.
+
+**Hover box.** A card with the area, its score and colour, and how it ranks ("Top 4 %"),
+then one line per criterion in use: a short name, a bar for its points from 0 to 100, and
+the value. The order is always that of the panel, so that places can be compared by shape. All
+bars have one colour, since their length says it. A missing value has a dashed, empty bar;
+a value that rules the place out is in the warning colour. "≈" marks estimated prices.
+Where they come from, and other details, are in the panel after a click (`src/score/card.ts`).
 
 **Best places.** Take the highest score, skip everything within 1 km of it, and
 repeat until there are ten. Each is named by its postal area.

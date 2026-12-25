@@ -11,15 +11,17 @@ import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
 import { hatching } from '../map/hatching';
 import type { PriceData } from '../prices';
+import { colorOf, type ColorScale } from '../quantiles';
 import type { Readout } from '../readout';
 import type { RoutingServer } from '../routing/create';
 import type { CarRoutingProvider, RoutingProvider } from '../routing/types';
 import { strings } from '../strings';
-import { finnishDate, formatDate, nextWeekday, selectableDates } from '../time';
+import { finnishDate, isInRange, nextWeekday, selectableDates } from '../time';
 import type { TransitMeta } from '../transit/types';
 import { bestPlaces } from './best';
 import { carMinutes, DestinationCarTimes } from './carTimes';
 import { DestinationTimes } from './destinations';
+import { scoreCard } from './card';
 import { createScorePanel } from './panel';
 import { listSources, type Fetched } from './sources';
 import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
@@ -41,7 +43,6 @@ import {
   describeResult,
   scorePlaces,
   scoreScale,
-  toLine,
   toShapes,
   type Criterion,
   type Place,
@@ -93,11 +94,17 @@ interface Options {
 export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Options): AreaScore {
   const { container, toggle, readout, provider, carProvider, feed, prices, cells } = options;
   const today = finnishDate();
-  const arrivalDay = nextWeekday(selectableDates(feed, today), today);
+  const dates = selectableDates(feed, today);
+  /** A chosen day that has passed gives way to the next normal weekday. */
+  const arrivalDay = () =>
+    settings.date !== null && isInRange(settings.date, dates)
+      ? settings.date
+      : nextWeekday(dates, today);
   const places = toPlaces(cells, prices);
   const initialPrice = () => defaultPrice(startingLimits('sale', 'flat2', prices));
 
   let settings: ScoreSettings = {
+    date: null,
     destinations: [],
     nearby: defaultNearby(),
     price: initialPrice(),
@@ -108,9 +115,14 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   let selectedCell: string | null = null;
   let isOpen = false;
   let isAdding = false;
+  /** Of the places on the map, for the hover box. */
+  let scale: ColorScale | null = null;
+  let ascendingScores: readonly number[] = [];
   const suspended = new Set<string>();
   const markers = new Map<string, Marker>();
-  const times = new DestinationTimes(provider, arrivalDay, () => {
+  const { ownStepMin, hostedStepMin } = config.arrivals;
+  const stepMin = options.server.place === 'hosted' ? hostedStepMin : ownStepMin;
+  const times = new DestinationTimes(provider, stepMin, () => {
     if (isOpen) refresh();
   });
 
@@ -124,10 +136,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       },
     );
 
-  const panel = createScorePanel(container, formatDate(arrivalDay), carTimes !== null, {
+  const panel = createScorePanel(container, dates, carTimes !== null, {
     onClose: () => setOpen(false),
     onReset() {
       change({
+        date: null,
         destinations: settings.destinations.map((place) => ({
           ...place,
           transit: defaultTransit(),
@@ -139,6 +152,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       showSettings();
     },
     onAdding: setAdding,
+    onDate: (date) => change({ ...settings, date }),
     onRemove(id) {
       change({ ...settings, destinations: settings.destinations.filter((d) => d.id !== id) });
       showSettings();
@@ -269,7 +283,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   }
 
   function showSettings(): void {
-    panel.showSettings(settings, typesFor);
+    panel.showSettings(settings, arrivalDay(), typesFor);
     showStatuses();
   }
 
@@ -303,7 +317,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   /** Recalculates everything that depends on the settings and travel times. */
   function refresh(): void {
-    times.update(settings.destinations);
+    times.update(settings.destinations, arrivalDay());
     carTimes?.update(settings.destinations);
     showMarkers();
     showStatuses();
@@ -326,7 +340,10 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     // Without travel times every place would wrongly look incomplete.
     scored = waiting ? null : scorePlaces(places, criteria);
     const all = [...(scored?.values() ?? [])];
-    const scale = scoreScale(all);
+    scale = scoreScale(all);
+    ascendingScores = all
+      .flatMap(({ result }) => (result.status === 'scored' ? [result.score] : []))
+      .sort((a, b) => a - b);
     map.getSource<GeoJSONSource>(SCORE)?.setData(toShapes(all, scale));
     const ranked = all.flatMap(({ place, result }) =>
       result.status === 'scored' ? [{ ...place, score: result.score }] : [],
@@ -403,6 +420,8 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     isOpen = open;
     container.hidden = !open;
     document.body.classList.toggle('score-open', open);
+    // Keeps the hover box out from under the panel.
+    readout.panel = open ? container : null;
     toggle.setAttribute('aria-expanded', String(open));
     if (open) {
       for (const id of HIDDEN_WHILE_OPEN) {
@@ -462,13 +481,18 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   readout.add(({ lngLat }) => {
     if (!isOpen) return null;
     const found = scoreAt(lngLat.wrap().toArray());
-    return (
-      found &&
-      [
-        `${found.place.areaName}: ${describeResult(found.result)}`,
-        ...describeParts(found, criteria).map(toLine),
-      ].join('\n')
-    );
+    if (!found) return null;
+    const { result } = found;
+    if (result.status !== 'scored')
+      return scoreCard(found, criteria, {
+        color: result.status === 'ruled-out' ? config.ruledOutColor : undefined,
+        topShare: null,
+      });
+    return scoreCard(found, criteria, {
+      color: scale ? colorOf(result.score, scale) : undefined,
+      topShare:
+        1 - ascendingScores.findIndex((score) => score >= result.score) / ascendingScores.length,
+    });
   });
 
   showSettings();
@@ -501,13 +525,14 @@ function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
 }
 
 function transitCriterion(
-  { id, name, transit }: Destination,
+  { id, name, time: arrival, transit }: Destination,
   destinationTimes: DestinationTimes,
 ): Criterion {
   const times = destinationTimes.times(id);
   return {
     id,
     label: strings.transitTo(name),
+    brief: strings.briefTransit(name),
     settings: transit,
     // Beyond the longest trip the routing engine is asked for, the time is only known to be long.
     // Whole minutes, as shown, so that anyone can work out the points.
@@ -516,10 +541,17 @@ function transitCriterion(
       const time = times.get(cell);
       return time ? Math.ceil(time.seconds / 60) : Infinity;
     },
-    describe(value) {
+    describe(value, { cell }) {
       if (value === null) return strings.noTravelTime;
       if (value === Infinity) return strings.overMinutes(config.transit.maxMinutes);
-      return strings.minutes(value);
+      const wait = times?.get(cell)?.waitMinutes ?? 0;
+      return wait === 0 ? strings.minutes(value) : strings.tripAndWait(value, wait, arrival);
+    },
+    summarize(value, { cell }) {
+      if (value === null) return strings.unknown;
+      if (value === Infinity) return strings.overMinutes(config.transit.maxMinutes);
+      const wait = times?.get(cell)?.waitMinutes ?? 0;
+      return wait === 0 ? strings.minutes(value) : strings.briefWait(value, wait);
     },
   };
 }
@@ -529,6 +561,7 @@ function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTi
   return {
     id: `${id}-car`,
     label: strings.carTo(name),
+    brief: strings.briefCar(name),
     settings: car,
     valueAt({ cell }) {
       const seconds = times?.get(cell) ?? null;
@@ -540,6 +573,12 @@ function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTi
       const drive = Math.ceil((times?.get(cell) ?? 0) / 60);
       return value === drive ? strings.minutes(value) : strings.carMinutes(value, drive);
     },
+    summarize(value) {
+      if (value === null) return strings.unknown;
+      return value === Infinity
+        ? strings.overMinutes(config.car.maxMinutes)
+        : strings.minutes(value);
+    },
   };
 }
 
@@ -547,6 +586,7 @@ function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion
   return {
     id: amenity,
     label: strings.amenities[amenity],
+    brief: strings.briefAmenities[amenity],
     settings: nearby[amenity],
     // Without any in the whole study area, it is too far away.
     valueAt: ({ metres }) => metres[amenity] ?? Infinity,
@@ -555,6 +595,8 @@ function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion
       const walk = strings.walkMetres(value);
       return amenity === 'grocery' ? `${walk} (${groceryName ?? strings.unnamedShop})` : walk;
     },
+    summarize: (value) =>
+      value === null || value === Infinity ? strings.noneNearby : strings.walkMetres(value),
   };
 }
 
@@ -570,6 +612,7 @@ function priceCriterion(
   return {
     id: 'price',
     label: `${strings.scorePriceKinds[price.kind]}, ${strings.dwellingTypes[price.type].toLowerCase()}`,
+    brief: strings.briefPrice[price.kind],
     settings: price,
     valueAt: ({ postalCode }) => usable(postalCode)?.price ?? null,
     describe(value, { postalCode, municipality }) {
@@ -586,6 +629,12 @@ function priceCriterion(
         case 'region':
           return strings.estimateFromRegion(text);
       }
+    },
+    summarize(value, { postalCode }) {
+      const found = usable(postalCode);
+      if (value === null || !found) return strings.unknown;
+      const text = price.kind === 'sale' ? strings.salePriceValue(value) : strings.briefRent(value);
+      return found.basis === 'area' ? text : strings.approximately(text);
     },
   };
 }

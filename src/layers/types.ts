@@ -29,6 +29,7 @@ export interface Overlay {
   readonly initiallyVisible?: boolean;
   /** From 0 to 1. Defaults to 1. */
   readonly initialOpacity?: number;
+  /** Shown while the overlay is visible. May include controls, as for prices. */
   readonly legend?: () => HTMLElement;
   /** Called only for the topmost overlay with a handler at the clicked point. */
   readonly onClick?: (event: MapLayerMouseEvent) => void;

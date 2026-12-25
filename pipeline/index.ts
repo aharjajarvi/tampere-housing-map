@@ -5,9 +5,10 @@
 import type { Dataset, ManifestEntry } from './dataset';
 import { green } from './green';
 import { writeProcessed } from './output';
+import { prices } from './prices';
 import { transit } from './transit';
 
-const datasets: readonly Dataset[] = [transit, green];
+const datasets: readonly Dataset[] = [transit, green, prices];
 const manifest: Record<string, ManifestEntry> = {};
 
 for (const dataset of datasets) {

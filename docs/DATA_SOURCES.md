@@ -174,10 +174,18 @@ small, so OpenStreetMap remains a sound fallback.
 
 | Source | Endpoint | Key | Verified | Result |
 |---|---|---|---|---|
-| Statistics Finland, sale prices by postal code | `https://pxdata.stat.fi/PxWeb/api/v1/fi/StatFin/ashi/13mu.px` | No | 2026-12-25 | Annual 2009 to 2025, 1,724 postal areas, 4 dwelling types, price per m² and sale count. POST query works. Variable codes: `timeperiod_y`, `postinumeroalue_4_20220101`, `talotyyppi_6_20131021`, `contentscode`. Example: 33100, one-room flats, 2025: 4,256 €/m², 97 sales. Suppressed values come as `"."`. |
-| Statistics Finland, rents (current) | `https://pxdata.stat.fi/PxWeb/api/v1/fi/StatFin/asvu/15fa.px` | No | 2026-12-25 | Quarterly from 2025Q1. 85 areas; for Tampere: "Tampere", "Tampere 1", "Tampere 2", "Tampere 3". Rent per m² by financing type and room count. The definition of the three sub-areas has not been looked up. |
-| Statistics Finland, rents by postal code (archived) | `StatFin_Passiivi/asvu/statfinpas_asvu_pxt_13eb_2025q4.px` | No | 2026-12-25 (listed only) | Market rents per m² by postal code, 2015Q1 to 2025Q4. No longer updated. |
-| Statistics Finland Paavo postal areas | `https://geo.stat.fi/geoserver/postialue/wfs`, layer `postialue:pno_tilasto_2026` | No | 2026-12-25 (capabilities only) | Layer present for each year 2019 to 2026. |
+| Statistics Finland, sale prices by postal code | `https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin/ashi/13mu.px` | No | 2026-12-25 | Annual 2009 to 2025, 1,724 postal areas, 4 dwelling types, price per m² and sale count. GET returns the variables, POST the data (`json-stat2`). Variable codes: `timeperiod_y`, `postinumeroalue_4_20220101`, `talotyyppi_6_20131021`, `contentscode`. Example: 33100, one-room flats, 2025: 4,256 €/m², 97 sales. Has 92 of the 133 areas in use. |
+| Statistics Finland, rents (current) | `https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin/asvu/15fa.px` | No | 2026-12-25 | Quarterly, 2025Q1 to 2026Q3. 85 areas; for the study area only Tampere, its three parts, and Pirkanmaa. Rent per m² by financing type and room count, for running tenancies and for new ones. The app uses running tenancies without subsidy. |
+| Statistics Finland, definition of the rent areas | `https://api.stat.fi/classificationservice/open/api/classifications/v2/classifications/alue_44_20260101/classificationItems?content=data&meta=max&lang=fi&format=json` | No | 2026-12-25 | The `includes` note of 837_1, 837_2 and 837_3 lists their postal codes: 11, 11 and 14, together all 36 of Tampere. Differs from the older lists on stat.fi (2015, 2018). |
+| Statistics Finland, rents by postal code (archived) | `https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin_Passiivi/asvu/statfinpas_asvu_pxt_13eb_2025q4.px` | No | 2026-12-25 | Rents without subsidy per m² and number of tenancies, 2015Q1 to 2025Q4, 3 room counts. No longer updated. Has 45 of the 133 areas; 40 have a value for 2025Q4. Suppressed under 20 observations. |
+| Statistics Finland postal areas | `https://geo.stat.fi/geoserver/postialue/wfs`, layer `postialue:pno_2026` | No | 2026-12-25 | 133 areas for the study area, chosen with `cql_filter=kunta IN (...)`; 250 kB in EPSG:4326. Codes in `posti_alue`. `pno_tilasto_2026` has the same areas with Paavo statistics, and calls the code `postinumeroalue`. |
+
+Missing values are null in `json-stat2`; `status` says why. `"..."` means withheld as
+confidential, and in table 13mu the number of sales is then still given. `"."` means
+there is nothing to report. Only the classification service sends `Last-Modified`, and
+none sends `ETag`, so the pipeline keeps its copies for seven days. A request that names a
+postal code missing from the table was not tried; the pipeline asks only for codes the
+table lists.
 
 ## Listings
 

@@ -64,3 +64,13 @@ it('keeps the old file and fails when the server returns an error', async () => 
   await expect(downloadIfChanged(url, file)).rejects.toThrow('500');
   expect(await readFile(file, 'utf8')).toBe('one');
 });
+
+it('posts a body, and downloads again when the body changes', async () => {
+  const options = { keepForDays: 7, body: '{"a":1}' };
+  fetchMock.mockResolvedValueOnce(new Response('one'));
+  await downloadIfChanged(url, file, options);
+  expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{"a":1}' });
+  expect(await downloadIfChanged(url, file, options)).toBe('unchanged');
+  fetchMock.mockResolvedValueOnce(new Response('two'));
+  expect(await downloadIfChanged(url, file, { ...options, body: '{}' })).toBe('downloaded');
+});

@@ -65,6 +65,38 @@ export const strings = {
       : `${Math.round(squareMetres)} m²`,
   parksFailed: 'Park data could not be loaded. Run "npm run data", then reload the page.',
 
+  prices: 'Housing prices',
+  priceMeasure: 'Price shown',
+  dwellingType: 'Dwelling type',
+  pricePeriod: 'Period',
+  salePrice: 'Sale price, €/m²',
+  dwellingTypes: {
+    flat1: 'One-room flats',
+    flat2: 'Two-room flats',
+    flat3: 'Flats, three rooms or more',
+    terraced: 'Terraced houses',
+  },
+  period: (period: string) => period.replace('Q', ' Q'),
+  salePriceValue: (price: number) => `${price.toLocaleString('en-GB')} €/m²`,
+  saleCount: (count: number) => (count === 1 ? '1 sale' : `${count.toLocaleString('en-GB')} sales`),
+  currentRent: 'Rent, €/m² a month',
+  currentRentNote:
+    'Average of running tenancies without subsidy. Published only for three areas of Tampere, each made of several postal codes.',
+  archivedRent: (last: string) => `Postal-code rent to ${last}`,
+  archivedRentNote: (last: string) =>
+    `Average of running tenancies without subsidy, €/m² a month. Archived: nothing newer than ${last} will be added.`,
+  rentValue: (rent: number) => `${rent.toFixed(2)} €/m² a month`,
+  tenancyCount: (count: number) =>
+    count === 1 ? '1 tenancy' : `${count.toLocaleString('en-GB')} tenancies`,
+  priceWithheld: 'Price withheld',
+  noPrice: 'No data',
+  noPriceLegend: 'No data',
+  priceBelow: (price: string) => `Under ${price}`,
+  priceFrom: (price: string) => `${price} or more`,
+  postalArea: (code: string, name: string, municipality: string) =>
+    `${code} ${name}${municipality ? `, ${municipality}` : ''}`,
+  pricesFailed: 'Price data could not be loaded. Run "npm run data", then reload the page.',
+
   transitTitle: 'Public transport',
   transitLines: 'Lines',
   transitStops: 'Stops (zoom in to see)',

@@ -30,8 +30,10 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/geo.ts` | Shared coordinate type |
 | `src/map/` | Base map creation |
 | `src/layers/` | Overlay type, layer registry, layer panel |
-| `src/coverage/` | Reachable area: grid computation, request handling, bands, hover read-out, controls |
+| `src/coverage/` | Reachable area: grid computation, request handling, bands, controls |
 | `src/green/` | Region-wide land cover, Tampere's green cover, parks |
+| `src/prices/` | Housing prices and rents: measures, colouring, selectors |
+| `src/readout.ts` | Box next to the pointer, shared by travel times and prices |
 | `src/data.ts` | Loading of pipeline output |
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
@@ -47,6 +49,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV reader, output writer |
 | `pipeline/simplify.ts` | Outline simplification |
 | `pipeline/green/` | Parks: joining, naming and simplification |
+| `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
 | `pipeline/transit/` | Nysse timetable feed: inspection and conversion to GeoJSON |
 | `tests/` | Unit tests |
 

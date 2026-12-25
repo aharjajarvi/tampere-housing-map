@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { bandColor, bandsWithin } from '../src/coverage/bands';
 import { renderCoveragePanel } from '../src/coverage/panel';
-import { describe as describeTime } from '../src/coverage/readout';
+import { describe as describeTime } from '../src/coverage/describe';
 import { initialSettings } from '../src/coverage/settings';
 
 function setUp() {

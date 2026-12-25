@@ -320,8 +320,8 @@ number or an expression that does not use `zoom`.
 The layer panel is generated from the registry. Adding an overlay, including
 listings later, means adding one module.
 
-Overlays are drawn in registration order: region-wide land cover, green cover, parks, reachable area, lines,
-stops. A click goes to the topmost clickable overlay only. Area overlays are drawn
+Overlays are drawn in registration order: region-wide land cover, green cover,
+housing prices, parks, reachable area, lines, stops. A click goes to the topmost clickable overlay only. Area overlays are drawn
 below the base map's water, roads and labels.
 
 The green cover is requested only from map zoom 12, because the city's server needs
@@ -332,6 +332,15 @@ The region-wide land cover comes as finished pictures with every class drawn. Th
 browser recolours each tile: forest, recreation, open nature and farmland get the
 app's colours, and all other classes become transparent (`src/green/recolor.ts`).
 
+Housing prices are one overlay with selectors for the measure (sale price, current
+rent, archived rent), dwelling type and period. The selectors sit with the legend,
+so they show only while the layer is on. Colour limits are fixed per measure, so
+that a colour means the same in every year and dwelling type. Areas without a
+price are hatched. Price areas cover the whole map and clicks choose a place, so
+details appear on hover instead: the area, its price, and the number of sales or
+tenancies; withheld prices are told apart from missing ones. The hover box
+(`src/readout.ts`) is shared with travel times.
+
 Transit registers two overlays, lines and stops. Filtering and highlighting
 (FR-2.3 to FR-2.5) are computed in `src/transit/view.ts` and handed to the map as
 new source data, so the registry needs no notion of either. Where several lines
@@ -340,8 +349,8 @@ share the clicked street, a popup asks which one to highlight.
 Bookmarks (FR-1.4): the map view, chosen place, travel-time limit, date and time,
 direction, bands and visible layers are kept after `#` in the address, which
 browsers do not send to servers. Malformed parts are ignored, and a date that is
-no longer available falls back to the default. Transit filters and layer opacity
-are not kept. See `src/urlState.ts`.
+no longer available falls back to the default. Transit filters, price selections
+and layer opacity are not kept. See `src/urlState.ts`.
 
 `data/processed/` is Vite's public directory: its files are served at the site
 root and copied into production builds.
@@ -354,9 +363,9 @@ root and copied into production builds.
 | `transit/lines.geojson` | One feature per line, direction and shape: `routeId`, `shortName`, `longName`, `mode`, `color` (the feed's own; the map colours by mode) |
 | `transit/stops.geojson` | One point per stop: `stopId`, `code`, `name`, `zone`, `modes`, `lines` (`routeId` of every line that calls there on any day in the feed) |
 | `transit/meta.json` | `validFrom` and `validTo` (first and last date with departures), `feedTimestamp` |
-| `prices/postal-areas.geojson` | Postal code polygons for the study area |
-| `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year |
-| `prices/rent.json` | Rent per m² by area, dwelling size and quarter |
+| `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
+| `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
+| `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 
 ## 8. Decisions
@@ -393,9 +402,11 @@ root and copied into production builds.
 - **MOTIS API stability.** The API has changed between versions; pin the version
   when self-hosting and keep all calls inside `MotisProvider`.
 - **Rents are coarse.** Statistics Finland's current rent table has only three
-  sub-areas for Tampere. The postal-code rent table was archived with data to
-  2025Q4.
-- **Sale prices are annual and suppressed for small counts.**
+  sub-areas for Tampere, and none for its neighbours. The postal-code rent table was
+  archived with data to 2025Q4. Both are averages of running tenancies, which lag
+  behind the asking rents of new ones.
+- **Sale prices are annual and suppressed for small counts.** They cover old dwellings
+  in housing companies only, not detached houses.
 - **City green data ends at the Tampere border.**
 - **Listing data has no open source.** Phase 6 depends on manual entry unless a
   site grants access.
@@ -404,8 +415,8 @@ root and copied into production builds.
 
 1. Resolved: the repository is public under the MIT licence (decision D10).
 2. Resolved: the region-wide green source is Corine Land Cover 2024 (decision D9).
-3. Should archived postal-code rents (to 2025Q4) be shown alongside current
-   coarse rents, clearly dated?
+3. Resolved: archived postal-code rents (to 2025Q4) are shown as a separate choice
+   beside the current coarse rents, marked with their last quarter.
 4. Should local trains be drawn as lines? They are in the routing results (checked
    25 Dec 2026: trains from Tampere reach Nokia, Tesoma, Lempäälä, Viiala and
    Toijala), so coverage includes them. The Nysse feed has none, so drawing them

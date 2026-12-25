@@ -19,10 +19,10 @@ Read these before changing anything:
 
 ## Current state
 
-Phases 0 to 3 are done, except for the optional P3-5. The map shows every Nysse line
+Phases 0 to 3 are done, except for the optional P3-5, and phase 4 up to P4-4. The map shows every Nysse line
 and stop with popups, highlighting and filters, the area reachable to or from a
-chosen place, Tampere's green cover and parks, and region-wide land cover. Run
-`npm run data` once before `npm run dev`; without it the map has no transit or park data.
+chosen place, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. Run
+`npm run data` once before `npm run dev`; without it the map has no transit, park or price data.
 
 | Command | What it does |
 |---|---|

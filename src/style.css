@@ -82,9 +82,16 @@ body {
   font-weight: 600;
 }
 
-#coverage-panel select {
+#coverage-panel select,
+.price-controls select {
   width: 100%;
   font: inherit;
+}
+
+.price-controls {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 .legend {
@@ -112,7 +119,7 @@ body {
   background: #222;
   color: #fff;
   font-size: 12px;
-  white-space: nowrap;
+  white-space: pre;
   pointer-events: none;
 }
 

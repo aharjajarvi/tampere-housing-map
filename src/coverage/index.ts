@@ -3,15 +3,16 @@ import { baseMap, coverage } from '../config';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
 import type { Origin } from '../origin';
+import type { Readout } from '../readout';
 import type { RoutingProvider } from '../routing/types';
 import { strings } from '../strings';
 import { finnishDate, selectableDates } from '../time';
 import type { TransitMeta } from '../transit/types';
 import { bandColor } from './bands';
 import { lookUp, toGeoJson, type TravelTime, type TravelTimes } from './compute';
+import { describe } from './describe';
 import { CoverageLoader } from './loader';
 import { renderCoveragePanel } from './panel';
-import { addReadout } from './readout';
 import { initialSettings, type CoverageSettings } from './settings';
 
 const COVERAGE = 'coverage';
@@ -28,6 +29,7 @@ export interface Coverage {
 interface Options {
   readonly panelContainer: HTMLElement;
   readonly origin: Origin;
+  readonly readout: Readout;
   readonly provider: RoutingProvider;
   readonly feed: TransitMeta;
   readonly initial: Partial<CoverageSettings>;
@@ -38,7 +40,7 @@ interface Options {
 export function addCoverage(
   map: MapLibreMap,
   registry: LayerRegistry,
-  { panelContainer, origin, provider, feed, initial, onSettings }: Options,
+  { panelContainer, origin, readout, provider, feed, initial, onSettings }: Options,
 ): Coverage {
   let times: TravelTimes = new Map();
 
@@ -47,7 +49,7 @@ export function addCoverage(
     times = state.status === 'ready' ? state.times : new Map();
     map.getSource<GeoJSONSource>(COVERAGE)?.setData(toGeoJson(times));
     panel.update(state);
-    hideReadout();
+    readout.hide();
   });
 
   function reload(): void {
@@ -96,9 +98,10 @@ export function addCoverage(
   });
 
   const travelTimeAt = (position: LonLat) => lookUp(times, position);
-  const hideReadout = addReadout(map, (position) =>
-    registry.isVisible(COVERAGE) ? travelTimeAt(position) : null,
-  );
+  readout.add(({ lngLat }) => {
+    const time = registry.isVisible(COVERAGE) ? travelTimeAt(lngLat.wrap().toArray()) : null;
+    return time && describe(time);
+  });
 
   origin.onChange(reload);
   reload();

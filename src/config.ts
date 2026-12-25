@@ -71,7 +71,9 @@ export const services = {
   nysseGtfsUrl: 'https://data.itsfactory.fi/journeys/files/gtfs/latest/gtfs_tampere.zip',
   tampereGeoserverUrl: 'https://geodata.tampere.fi/geoserver',
   sykeLandCoverWmsUrl: 'https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms',
-  statFinApiUrl: 'https://pxdata.stat.fi/PxWeb/api/v1/fi/StatFin',
+  statFinApiUrl: 'https://pxdata.stat.fi/PxWeb/api/v1/en',
+  statFinClassificationUrl:
+    'https://api.stat.fi/classificationservice/open/api/classifications/v2/classifications',
   paavoWfsUrl: 'https://geo.stat.fi/geoserver/postialue/wfs',
 } as const;
 
@@ -83,6 +85,8 @@ export const attributions = {
     'Parks: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat">City of Tampere</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified)',
   corine:
     'Land cover: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured)',
+  statFin:
+    'Housing prices and postal areas: <a href="https://stat.fi/en/statistics/ashi">Statistics Finland</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   tampereLandCover: 'Green cover: City of Tampere, land cover 2025',
   /** Transitous asks for its link, and a way to contact the app's maker, in a visible place. */
   transitous:
@@ -150,6 +154,19 @@ export const landCover = {
       sourceColors: ['#f5fea7', '#f1a500', '#f1f143', '#e6cc4d', '#f2cca6'],
     },
   ],
+} as const;
+
+/** Housing prices by postal code area. */
+export const prices = {
+  /** One hue, darkest for the highest prices. One colour more than there are breaks. */
+  colors: ['#d9c9f0', '#bda3e2', '#9f7cd0', '#8056b9', '#60359c', '#3d1873'],
+  opacity: 0.75,
+  noDataColor: '#8a8a94',
+  borderColor: '#75708a',
+  /** Fixed, so that colours mean the same for every year and dwelling type. */
+  saleBreaks: [1500, 2000, 2500, 3000, 4000],
+  /** Per month. Shared by both rent tables. */
+  rentBreaks: [13, 15, 17, 19, 21],
 } as const;
 
 export const parks = { color: '#2e8b57' } as const;

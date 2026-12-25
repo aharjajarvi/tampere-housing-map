@@ -11,6 +11,8 @@ import { renderLayerPanel } from './layers/panel';
 import { LayerRegistry } from './layers/registry';
 import { createMap, raiseWater } from './map/createMap';
 import { addOriginPicking, Origin, renderOriginPanel } from './origin';
+import { addPrices, loadPriceData } from './prices';
+import { Readout } from './readout';
 import { MotisProvider } from './routing/MotisProvider';
 import { strings } from './strings';
 import { addTransit } from './transit';
@@ -51,6 +53,12 @@ const parkData = loadProcessed<ParkCollection>('green/parks.geojson').catch((err
   return null;
 });
 
+const priceData = loadPriceData().catch((error: unknown) => {
+  console.error(error);
+  showStatus(strings.pricesFailed);
+  return null;
+});
+
 const map = createMap(element('map'), fromUrl.view);
 let styleLoaded = false;
 map.on('error', ({ error }) => {
@@ -66,9 +74,11 @@ addOriginPicking(map, registry, origin);
 if (fromUrl.origin) origin.set(fromUrl.origin);
 
 // Overlays are drawn in this order, so areas come before lines and stops.
-const [transit, parks] = await Promise.all([transitData, parkData]);
+const [transit, parks, prices] = await Promise.all([transitData, parkData, priceData]);
+const readout = new Readout(map);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
+if (prices) addPrices(map, registry, readout, prices);
 if (parks) registry.register(parksOverlay(map, parks));
 renderLayerPanel(element('layer-panel'), registry);
 if (transit) {
@@ -79,6 +89,7 @@ if (transit) {
   const coverage = addCoverage(map, registry, {
     panelContainer: element('coverage-panel'),
     origin,
+    readout,
     provider,
     feed: transit.meta,
     initial: fromUrl.settings,

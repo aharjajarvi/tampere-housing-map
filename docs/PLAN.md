@@ -102,13 +102,13 @@ Acceptance: Pyynikki, Kauppi and Hervanta's forests show as green in the city la
 
 Outcome: postal-code price map with type and year selection.
 
-- [ ] P4-1 Pipeline `prices`: fetch Paavo postal polygons for the study area; build `prices/postal-areas.geojson`.
-- [ ] P4-2 Fetch table 13mu for those postal codes; build `prices/sale.json`, keeping suppressed values as null and keeping sale counts.
-- [ ] P4-3 Choropleth with legend, dwelling-type and year selectors, "no data" styling (FR-5.1 to FR-5.3).
-- [ ] P4-4 Rents: fetch table 15fa; find the definition of the Tampere sub-areas; decide with the user whether to add the archived postal-code table (spec open question 3); build `prices/rent.json` (FR-5.4).
+- [x] P4-1 Pipeline `prices`: fetch Paavo postal polygons for the study area; build `prices/postal-areas.geojson`. 133 areas.
+- [x] P4-2 Fetch table 13mu for those postal codes; build `prices/sale.json`, keeping suppressed values as null and keeping sale counts. The table has 92 of the 133 areas.
+- [x] P4-3 Choropleth with legend, dwelling-type and year selectors, "no data" styling (FR-5.1 to FR-5.3).
+- [x] P4-4 Rents: fetch table 15fa; find the definition of the Tampere sub-areas; decide with the user whether to add the archived postal-code table (decided 2026-12-25: yes, as a separate choice with its end date); build `prices/rent.json` (FR-5.4).
 - [ ] P4-5 Expose `priceAt(position)` for later use by listings.
 - [ ] P4-6 Optional: price trend chart for a selected area (FR-5.5).
-- [ ] P4-7 Unit tests for the statistics parsing.
+- [x] P4-7 Unit tests for the statistics parsing (`tests/prices.test.ts`).
 
 Acceptance: values for 33100, 33500 and 33720 on the map equal the figures in Statistics Finland's web interface for the same year and type.
 
@@ -146,5 +146,5 @@ Acceptance: a listing added by hand appears at the right address with a travel t
 | Before regular use of Phase 2 | Decided: the code is public under MIT at https://github.com/aharjajarvi/tampere-housing-map, as Transitous expects beyond light prototyping. The routing credit on the map links to it as contact information |
 | Phase 3 | Ask the City of Tampere to confirm the land-cover layer's licence |
 | Any time | Whether to draw local train lines, using the Digitraffic rail feed (spec open question 4) |
-| Phase 4 | Whether to show archived postal-code rents |
+| Phase 4 | Decided 2026-12-25: archived postal-code rents are shown, marked with their last quarter |
 | Phase 6 | Which listing sources to pursue beyond manual entry |

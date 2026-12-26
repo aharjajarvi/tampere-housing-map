@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { parseCsv, readColumns } from '../pipeline/csv';
+import { readColumns } from '../pipeline/csv';
+import { formatCsv, parseCsv } from '../src/csv';
 
 it('handles quotes, line breaks in values, CRLF, a BOM and empty values', () => {
   const text = '\uFEFFa,b,c\r\n"x, ""y""","1\n2",\r\n\r\n,"",z';
@@ -22,4 +23,14 @@ it('picks columns by name and rejects missing ones', () => {
 it('rejects malformed quoting', () => {
   expect(() => [...parseCsv('"abc')]).toThrow(/unterminated/);
   expect(() => [...parseCsv('"a"b,c')]).toThrow(/unexpected/);
+});
+
+it('reads back what it writes, with either delimiter', () => {
+  const records = [
+    ['a;b', 'c,d', 'say "x"'],
+    ['', 'two\nlines', 'z'],
+  ];
+  for (const delimiter of [',', ';'])
+    expect([...parseCsv(formatCsv(records, delimiter), delimiter)]).toEqual(records);
+  expect(formatCsv([['a,b', 'c']], ';')).toBe('a,b;c\r\n');
 });

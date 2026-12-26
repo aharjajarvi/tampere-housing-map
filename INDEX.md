@@ -35,8 +35,9 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/green/` | Region-wide land cover, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
-| `src/listings/` | Homes the user has collected: reading copied ads, storage, address search, ranking, ratings and notes, list and markers |
+| `src/listings/` | Homes the user has collected: reading copied ads, CSV files, storage, address search, ranking, ratings and notes, list and markers |
 | `src/shelf.ts`, `src/switcher.ts` | Named profiles and home lists: storage, files, and the controls to switch and manage them |
+| `src/csv.ts`, `src/saveFile.ts` | Reading and writing CSV, also used by the pipeline; saving a file from the browser |
 | `src/quantiles.ts` | Colour classes from the spread of values, for prices and scores |
 | `src/readout.ts` | Box next to the pointer, shared by travel times, prices and scores |
 | `src/data.ts` | Loading of pipeline output |
@@ -51,7 +52,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | Path | What it holds |
 |---|---|
 | `pipeline/index.ts` | `npm run data`: runs every dataset's fetch and build steps |
-| `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV reader, output writer |
+| `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV columns by name, output writer |
 | `pipeline/simplify.ts` | Outline simplification |
 | `pipeline/green/` | Parks: joining, naming and simplification |
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |

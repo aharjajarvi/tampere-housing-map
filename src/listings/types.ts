@@ -1,6 +1,7 @@
 import type { LonLat } from '../geo';
 
-export type HousingType = 'flat' | 'terraced' | 'semi-detached' | 'detached' | 'other';
+export const housingTypes = ['flat', 'terraced', 'semi-detached', 'detached', 'other'] as const;
+export type HousingType = (typeof housingTypes)[number];
 
 /** A home as its ad describes it. */
 export interface Ad {
@@ -24,7 +25,8 @@ export interface Ad {
 }
 
 /** How well the position is known: the building, its street only, or set by the user. */
-export type Accuracy = 'building' | 'street' | 'user';
+export const accuracies = ['building', 'street', 'user'] as const;
+export type Accuracy = (typeof accuracies)[number];
 
 export const ratings = ['yes', 'maybe', 'no'] as const;
 /** What the user thinks of a home. It does not change the score. */

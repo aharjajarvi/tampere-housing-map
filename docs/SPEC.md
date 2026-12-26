@@ -116,7 +116,7 @@ Priority: **M** must, **S** should, **C** could.
 |---|---|---|
 | FR-6.1 | M | A listing is a map marker with price, size, rooms, type and a link to the original ad. |
 | FR-6.2 | M | The user can add a listing by hand from an address or a pasted link plus details. |
-| FR-6.3 | S | Listings can be imported from a file. |
+| FR-6.3 | S | The homes of a list can be exported to a CSV file for a spreadsheet, with the user's ratings and notes, and imported from one. Importing an edited export updates the homes. |
 | FR-6.4 | S | Each listing shows its travel time to the current origin and its area price. |
 | FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. |
 | FR-6.7 | M | Homes for rent or for sale can be imported by pasting copied ads, and more added later. They stay in the browser. |
@@ -344,7 +344,7 @@ Permitted ways for listing data to enter:
 1. **Text the user has copied** from a results page and pasted (built: `vuokraovi.ts`,
    `oikotie.ts`, `etuovi.ts`).
 2. **Manual entry** by the user (FR-6.2).
-3. **File import** of JSON or CSV the user has prepared (FR-6.3).
+3. **File import** of JSON or CSV the user has prepared (FR-6.3; built: `csvFile.ts`).
 4. **The user's own alert emails**, parsed from files the user exports.
 5. **A licensed feed or API**, if a listing site grants access.
 
@@ -370,6 +370,20 @@ districts not at all, as sites name them differently. The merged home keeps what
 of 24 Oikotie ads tried, 17 were found among 50 Vuokraovi ones. So a home whose
 rent or price has changed is added again. A floor written "4" is the same as "4/5". Of 24
 Oikotie sale ads tried, 9 were found among 18 Etuovi ones.
+
+**CSV files** (`csvFile.ts`). An export has one row for each home of the list, rated "no" or not, with
+the columns `address, kind, price, area_m2, rooms, layout, floor, floors, type, built, free, rating, note,
+url, latitude, longitude, position, first_seen, last_seen, source, id`. Scores are left out, as they depend on
+the criteria. Where the browser's language writes decimals with a comma, so does the file, with semicolons
+between columns, as Excel expects there. The floor has two columns because spreadsheets turn "2/5" into a
+date, and text that starts like a formula gets an apostrophe in front, as part of it comes from ads.
+
+An import needs only the column `address`, in any order and with commas, semicolons or tabs. It adds to the list
+in use. A home is the same as a saved one by its `id`, or else as copied ads are (above). The file then
+wins, and an empty value clears the saved one only when the `id` matched. Before ratings or notes that
+are there already are replaced, the app asks; they can be kept and the rest imported. Homes whose address
+changed, or that have no position, are looked up. Rows without an address and values that make no sense are
+left out and counted.
 
 **Right of occupancy.** Pages of homes for sale also have right-of-occupancy homes
 (*asumisoikeus*), whose ads give only the payment for moving in: 19 700 to 48 600 € in those tried,

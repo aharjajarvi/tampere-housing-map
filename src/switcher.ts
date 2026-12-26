@@ -1,4 +1,5 @@
 import { fromFile, toFile, type FileKind, type Saved, type Shelf } from './shelf';
+import { saveFile } from './saveFile';
 import { strings } from './strings';
 import { finnishDate } from './time';
 
@@ -99,13 +100,7 @@ export function createSwitcher<T>(options: Options<T>): Switcher {
   }
 
   function exportFile(items: readonly Saved<T>[], of: string): void {
-    const url = URL.createObjectURL(new Blob([toFile(kind, items)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${of} ${finnishDate()}.json`.replace(/[\\/:*?"<>|]/g, '-');
-    link.click();
-    // Not before the browser has started reading it.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile(`${of} ${finnishDate()}.json`, toFile(kind, items), 'application/json');
   }
 
   const remove = button(strings.deleteSaved, () => {

@@ -9,7 +9,9 @@ import { strings } from '../strings';
 import { createSwitcher } from '../switcher';
 import { finnishDate } from '../time';
 import type { Geocoder } from './geocode';
+import { decodeText, localCsvStyle, mergeCsv, readCsv, toCsv } from './csvFile';
 import { etuovi } from './etuovi';
+import { saveFile } from '../saveFile';
 import { button, createHomesPanel, type HomeRow } from './panel';
 import {
   describeHome,
@@ -84,6 +86,12 @@ export function addListings(
 
   const panel = createHomesPanel(score.homes, switcher.element, {
     onImport: importAds,
+    onImportFile: (file) => void importCsv(file),
+    onExport() {
+      const { name } = lists.active;
+      const text = toCsv(listings, localCsvStyle());
+      saveFile(`${name} ${finnishDate()}.csv`, text, 'text/csv;charset=utf-8');
+    },
     onSelect: (id) => select(id, true),
     onPoint: highlight,
     onTable() {
@@ -135,10 +143,45 @@ export function addListings(
       panel.showImported(strings.importNone, false);
       return;
     }
+    finishImport(next, kinds, added, strings.importResult(added, known));
+  }
+
+  async function importCsv(file: File): Promise<void> {
+    let text: string;
+    try {
+      text = decodeText(await file.arrayBuffer());
+    } catch (error) {
+      console.error(error);
+      panel.showImported(strings.csvFailed, false);
+      return;
+    }
+    const content = readCsv(text);
+    if (!content || content.homes.length === 0) {
+      panel.showImported(strings.csvNone, false);
+      return;
+    }
+    const { homes, skipped, unread } = content;
+    const options = { today: finnishDate(), kind: score.priceKind };
+    let merged = mergeCsv(listings, homes, options);
+    if (merged.verdicts > 0 && !window.confirm(strings.csvVerdicts(merged.verdicts)))
+      merged = mergeCsv(listings, homes, { ...options, keepVerdicts: true });
+    const kinds = new Set(homes.map(({ details }) => details.kind ?? options.kind));
+    const { added, updated, same } = merged;
+    // The note of the selected home may have changed.
+    verdict = null;
+    const result = strings.csvResult({ added, updated, same, skipped, unread });
+    finishImport(merged.listings, kinds, added, result);
+  }
+
+  function finishImport(
+    next: readonly Listing[],
+    kinds: ReadonlySet<Listing['kind']>,
+    added: number,
+    result: string,
+  ): void {
     // What was just added should be ranked.
     const [kind] = kinds;
     const needsKind = kind && !kinds.has(score.priceKind) ? kind : null;
-    const result = strings.importResult(added, known);
     panel.showImported(needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result, true);
     // New homes have no rating yet, and should be seen.
     if (added > 0) filter = 'all';

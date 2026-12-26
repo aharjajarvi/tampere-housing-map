@@ -1,6 +1,7 @@
 import { latLngToCell } from 'h3-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MotisGeocoder, parseAddress, pickMatch } from '../src/listings/geocode';
+import { decodeText, localCsvStyle, mergeCsv, readCsv, toCsv } from '../src/listings/csvFile';
 import { etuovi } from '../src/listings/etuovi';
 import { oikotie } from '../src/listings/oikotie';
 import { createHomesPanel } from '../src/listings/panel';
@@ -674,6 +675,123 @@ describe('ranking', () => {
   });
 });
 
+describe('CSV files of homes', () => {
+  const today = '2027-01-05';
+  const options = { today, kind: 'rent' } as const;
+  const homes = [
+    listing('a', {
+      note: 'Quiet; "sauna", \nsee again ',
+      rating: 'yes',
+      floor: '2/5',
+      priceEur: 1045.5,
+      url: 'https://www.vuokraovi.com/1',
+    }),
+    listing('b', { layout: '=1+1', address: 'Pitkäkatu 3, Kaleva, Tampere', rating: 'no' }),
+    listing('c', { position: null, accuracy: null, available: '2027-02-01', kind: 'sale' }),
+    // As "b", but another home.
+    listing('d', { address: 'Pitkäkatu 3, Kaleva, Tampere', layout: '=1+1' }),
+  ];
+  const read = (text: string) => {
+    const content = readCsv(text);
+    if (!content) throw new Error('No homes');
+    return content;
+  };
+
+  it('come back as they were, with ratings and notes, in the style of any country', () => {
+    for (const decimal of [',', '.'] as const) {
+      const { homes: found, skipped, unread } = read(toCsv(homes, { decimal }));
+      expect([skipped, unread]).toEqual([0, 0]);
+      expect(mergeCsv([], found, options)).toMatchObject({ listings: homes, added: 4 });
+      expect(mergeCsv(homes, found, options)).toMatchObject({ same: 4, updated: 0, verdicts: 0 });
+    }
+    expect(localCsvStyle('fi').decimal).toBe(',');
+    expect(localCsvStyle('en-GB').decimal).toBe('.');
+  });
+
+  it('hold nothing a spreadsheet would run', () => {
+    const text = toCsv(homes, { decimal: ',' });
+    expect(text).toContain(";'=1+1;");
+    expect(text).toContain(';1045,5;');
+    expect(text).not.toContain('2/5');
+  });
+
+  it('bring back changes, and ask before other ratings and notes are lost', () => {
+    const changed = homes.map((home) => ({ ...home }));
+    changed[0] = listing('a', { ...homes[0], rating: 'maybe', note: '' });
+    changed[3] = listing('d', { ...homes[3], note: 'New' });
+    const { homes: found } = read(toCsv(changed, { decimal: '.' }));
+    const merged = mergeCsv(homes, found, options);
+    expect(merged).toMatchObject({ added: 0, updated: 2, same: 2, verdicts: 1 });
+    expect(merged.listings).toEqual(changed);
+    const kept = mergeCsv(homes, found, { ...options, keepVerdicts: true });
+    expect(kept.listings[0]).toEqual(homes[0]);
+    // It had none to lose.
+    expect(kept.listings[3]?.note).toBe('New');
+  });
+
+  it('look an address up again when it was changed', () => {
+    const [home = listing('a')] = homes;
+    const moved = { ...home, address: 'Uusikatu 1, Tampere' };
+    const { homes: found } = read(toCsv([moved], { decimal: '.' }));
+    expect(mergeCsv([home], found, options).listings[0]).toMatchObject({
+      address: 'Uusikatu 1, Tampere',
+      position: null,
+      accuracy: null,
+    });
+  });
+
+  it('can be made by hand, with few columns', () => {
+    const {
+      homes: found,
+      skipped,
+      unread,
+    } = read(
+      'Address;Price;Area_m2;Free;Rating;URL;extra\r\n' +
+        'Kokeilutie 2, Tampere;1 234,5;57;1.2.2027;Maybe;javascript:alert(1);x\r\n' +
+        ';500;;;;;\r\n;;;;;;\r\n',
+    );
+    expect([skipped, unread]).toEqual([1, 1]);
+    const { listings, added } = mergeCsv([], found, options);
+    expect(added).toBe(1);
+    expect(listings[0]).toMatchObject({
+      address: 'Kokeilutie 2, Tampere',
+      kind: 'rent',
+      priceEur: 1234.5,
+      areaM2: 57,
+      available: '2027-02-01',
+      rating: 'maybe',
+      url: null,
+      note: '',
+      source: 'csv',
+      firstSeen: today,
+    });
+    expect(parseListings(listings)).toHaveLength(1);
+    expect(read('address,price\n"A 1, B","249,000"').homes[0]?.details.priceEur).toBe(249_000);
+  });
+
+  it('do not lose what a saved home knows to a file without ids', () => {
+    const saved = listing('a', { note: 'Mine', url: null });
+    const { homes: found } = read(
+      'address,kind,price,area_m2,layout,rating,note\n' +
+        '"Kokeilutie 2, Mallila, Tampere",rent,800,50,2h + k,yes,',
+    );
+    expect(mergeCsv([saved], found, options).listings).toEqual([{ ...saved, rating: 'yes' }]);
+  });
+
+  it('are told from other files', () => {
+    expect(readCsv('a,b\n1,2')).toBeNull();
+    expect(readCsv('address\n"broken')).toBeNull();
+    expect(readCsv('')).toBeNull();
+    expect(read('address\n').homes).toEqual([]);
+  });
+
+  it('can be in the old encoding of Windows', () => {
+    const bytes = Uint8Array.from([0x50, 0xe4, 0xe4]);
+    expect(decodeText(bytes.buffer)).toBe('Pää');
+    expect(decodeText(new TextEncoder().encode('Pää').buffer as ArrayBuffer)).toBe('Pää');
+  });
+});
+
 describe('createHomesPanel', () => {
   it('passes on what was pasted, and shows the ranking', () => {
     const container = document.createElement('section');
@@ -681,6 +799,8 @@ describe('createHomesPanel', () => {
     const onSelect = vi.fn();
     const none = () => undefined;
     const panel = createHomesPanel(container, document.createElement('div'), {
+      onImportFile: () => undefined,
+      onExport: () => undefined,
       onImport,
       onSelect,
       onPoint: none,

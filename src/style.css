@@ -1014,6 +1014,11 @@ body {
   width: 100%;
 }
 
+.home-files {
+  display: flex;
+  gap: 8px;
+}
+
 .import summary {
   cursor: pointer;
 }

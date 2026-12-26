@@ -38,6 +38,8 @@ export interface HomesView {
 
 interface Handlers {
   onImport(text: string, html: string): void;
+  onImportFile(file: File): void;
+  onExport(): void;
   onSelect(id: string): void;
   /** The pointer or focus is on a home in the list, or has left it. */
   onPoint(id: string | null): void;
@@ -86,6 +88,23 @@ export function createHomesPanel(
   });
   const imported = paragraph('', 'note');
   imported.setAttribute('role', 'status');
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = '.csv,text/csv';
+  file.hidden = true;
+  file.addEventListener('change', () => {
+    const [chosen] = file.files ?? [];
+    if (chosen) handlers.onImportFile(chosen);
+    // So that the same file can be chosen again.
+    file.value = '';
+  });
+  const importFile = button(strings.importCsv, () => file.click());
+  importFile.title = strings.csvHint;
+  const exportFile = button(strings.exportCsv, handlers.onExport);
+  exportFile.title = strings.exportCsvHint;
+  const files = document.createElement('div');
+  files.className = 'home-files';
+  files.append(importFile, exportFile, file);
   box.append(
     summary,
     paragraph(strings.importHint, 'note'),
@@ -105,6 +124,7 @@ export function createHomesPanel(
     title,
     lists,
     box,
+    files,
     imported,
     messages,
     table,
@@ -134,6 +154,7 @@ export function createHomesPanel(
       list.replaceChildren(...rows.map((row) => rowItem(row, row.id === selected, handlers)));
       list.hidden = rows.length === 0;
       table.hidden = !hasHomes;
+      exportFile.hidden = !hasHomes;
       filterChoice.element.hidden = !hasHomes;
       filterChoice.show(filter);
       foot.replaceChildren(

@@ -29,9 +29,7 @@ export function mergeAds(
   let added = 0;
   const seen = new Set<string>();
   for (const ad of ads) {
-    const index = listings.findIndex((listing) =>
-      isSameSite(listing.url, ad.url) ? listing.url === ad.url : isAlike(listing, ad),
-    );
+    const index = listings.findIndex((listing) => isSameHome(listing, ad));
     const old = listings[index];
     if (old) {
       listings[index] = { ...combine(old, ad), lastSeen: today };
@@ -45,6 +43,10 @@ export function mergeAds(
     added++;
   }
   return { listings, added, known: seen.size };
+}
+
+export function isSameHome(a: Ad, b: Ad): boolean {
+  return isSameSite(a.url, b.url) ? a.url === b.url : isAlike(a, b);
 }
 
 function isSameSite(a: string | null, b: string | null): boolean {
@@ -76,7 +78,7 @@ function isSameFloor(a: string | null, b: string | null): boolean {
 }
 
 /** Street, number and municipality: "Petäjässuonkatu 4A, Atala, Tampere" is the same as "4 A". */
-function addressKey(address: string): string {
+export function addressKey(address: string): string {
   const parts = address.toLowerCase().split(',');
   const street = (parts[0] ?? '').replace(/(\d)\s*(\p{L})/gu, '$1 $2').trim();
   return `${street},${(parts.at(-1) ?? '').trim()}`;

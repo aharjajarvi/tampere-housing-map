@@ -406,6 +406,35 @@ export const strings = {
     'On a page of ads for rent or for sale, select everything, copy it and paste it here. Add more pages the same way. Homes are saved only in this browser.',
   importLabel: 'Copied ads',
   importButton: 'Add homes',
+  importCsv: 'Import CSV',
+  exportCsv: 'Export CSV',
+  csvHint:
+    'Adds homes from a spreadsheet saved as CSV. A column named "address" is needed; an exported file shows the others.',
+  exportCsvHint:
+    'Saves all homes of this list for a spreadsheet, with your ratings and notes. Import the file again to bring your changes back.',
+  csvNone: 'No homes were found in the file. It needs a column named "address".',
+  csvFailed: 'The file could not be read.',
+  csvVerdicts: (count: number) =>
+    `The file has another rating or note for ${count} ${count === 1 ? 'home' : 'homes'} here. Replace yours with those of the file? "Cancel" keeps yours and imports the rest.`,
+  csvResult: ({
+    added,
+    updated,
+    same,
+    skipped,
+    unread,
+  }: Readonly<Record<'added' | 'updated' | 'same' | 'skipped' | 'unread', number>>) =>
+    [
+      `${added} ${added === 1 ? 'home' : 'homes'} added`,
+      ...(updated > 0 ? [`, ${updated} updated`] : []),
+      ...(same > 0 ? [`, ${same} there already`] : []),
+      '.',
+      ...(skipped > 0
+        ? [` ${skipped} ${skipped === 1 ? 'row' : 'rows'} without an address left out.`]
+        : []),
+      ...(unread > 0
+        ? [` ${unread} ${unread === 1 ? 'value' : 'values'} not understood and left empty.`]
+        : []),
+    ].join(''),
   importNone:
     'No ads were found in the text. Results pages of Vuokraovi, Etuovi and Oikotie can be read.',
   importResult: (added: number, known: number) =>

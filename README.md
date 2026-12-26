@@ -98,6 +98,13 @@ Select a home to rate it yes, maybe or no and to write a note. The score stays a
 homes rated "no" are not ranked. A range after a rank, such as "2 (1–4)", tells how it changes when
 one weight is moved a step.
 
+### In a spreadsheet
+
+"Export CSV" saves the homes of the list, with your ratings and notes, for Excel or another spreadsheet.
+Edit them there, save as CSV and bring the changes back with "Import CSV"; keep the `id` column, by which homes
+are recognised. A list of your own can be imported too: it needs a column named `address`, for example
+"Hämeenkatu 10, Tampere", and can have any of the others an exported file shows.
+
 ## Moving to another browser
 
 Profiles and lists of homes live in one browser. "Manage" next to either has "Export", which

@@ -907,7 +907,7 @@ tells when the engine has fallen behind.
 ### 6.9 Packages for Windows and Linux
 
 `npm run package` (`pipeline/package/`, Phase 12) makes `release/tampere-housing-map-windows.zip` on Windows and
-`release/tampere-housing-map-linux.tar.gz` on Linux: a folder to extract and start. Each is made on the system it is for,
+`release/tampere-housing-map-linux.tar.xz` on Linux: a folder to extract and start. Each is made on the system it is for,
 because MOTIS on Windows does not read data imported on Linux
 (tried 2026-12-26: "invalid static version"). It does not need Docker, and leaves an engine in Docker and
 `data/processed/` as they are.
@@ -925,10 +925,15 @@ because MOTIS on Windows does not read data imported on Linux
    timetables match the rest of `data/processed/`.
 2. Download MOTIS, in the version of `compose.yaml`, to `motis-data/download/`. Its SHA-256 must be the one written in the code.
 3. Build the app with `VITE_ROUTING_BASE_URL` and `VITE_CAR_ROUTING_BASE_URL` set to `/`: the address the page itself came from.
-4. Import with the settings of `routing-engine/config.yml`, changed only in paths, port and the folder of web pages. All
+4. Cut the region out of the street map (`clip.ts`): the study area and about 15 km around it. Ways that touch it are kept
+   whole, and so are outlines of areas. The engine in Docker keeps the whole country.
+5. Import with the settings of `routing-engine/config.yml`, changed only in paths, port and the folder of web pages. All
    paths are relative, so the folder can be moved, and nothing in it tells where it was made.
-5. Start the engine from the finished folder, make the check of 6.8, step 5, and work out the walks (6.3) for this package.
-6. Stop it, remove logs, and compress.
+6. Start the engine from the finished folder, make the check of 6.8, step 5, and work out the walks (6.3) for this package.
+7. Stop it, remove logs, and compress.
+
+**Only the region's streets.** The map of all Finland made the package ten times larger. Without the rest, addresses farther away are not
+found, and there are no car trips or walks there. Trains to places farther away stay, as they come from the timetable.
 
 **Starting it.** The start file runs the engine in its own window; closing the window stops everything. The browser is opened
 once the engine answers. If the same package is already running, only the browser is opened. If something else
@@ -938,7 +943,7 @@ included, so they would seem to be lost. The engine answers on this computer onl
 **On Linux.** MOTIS is one statically linked program, so the distribution does not matter. `start.sh` needs only Bash and
 coreutils: without `xdg-open` it shows the address to open. File managers may run it without a terminal; it then opens one,
 so that there is a window to close. If it finds none, it runs without a window. The log goes to `~/.cache/tampere-housing-map.log`. The archive is a
-`.tar.gz`, which keeps the file executable.
+`.tar.xz`, which keeps the file executable and is much smaller than a `.tar.gz`.
 
 **Newer data.** The package does not update itself. A new one replaces the folder; profiles and homes stay in the
 browser, as the address is the same. The timetables end when Nysse's feed does.
@@ -1146,6 +1151,7 @@ Every text is in English and Finnish.
   Nysse's feed runs to 11 April). An engine of one's own covers the whole feed.
 - **An engine of one's own can fall behind.** It keeps the timetables it imported, while the
   dates on offer follow the latest `npm run data`. `npm run engine` renews both (6.8), but has to be run by hand.
+- **The package knows only the region's streets.** A workplace in Helsinki, for example, cannot be found by address (6.9).
 - **The package grows old.** Its timetables, prices and streets are those of the day it was made (6.9).
 - **The package is not signed.** Windows may warn of an unknown publisher at the first start.
 - **MOTIS API stability.** The API has changed between versions; pin the version

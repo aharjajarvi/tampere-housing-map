@@ -472,8 +472,8 @@ the same answers as the engine in Docker to 12 queries (public transport, car ti
 - [x] P12-2 `npm run package` makes the folder and the zip for Windows (spec 6.9).
 - [x] P12-3 `Start.cmd`: opens the browser when ready, and handles a second start, a taken port and a folder not extracted.
 - [ ] P12-4 Try the zip on a Windows computer without developer tools.
-- [x] P12-5 The same for Linux: `start.sh` and a `.tar.gz`. Its data has to be imported on Linux.
-- [ ] P12-6 Make it smaller with a street map of the region only. Compare the answers with the full map's.
+- [x] P12-5 The same for Linux: `start.sh` and an archive of its own. Its data has to be imported on Linux.
+- [x] P12-6 Make it smaller with a street map of the region only. Compare the answers with the full map's.
 - [ ] P12-7 Decide how to share it and how often to renew it.
 
 P12-1 to P12-3, checked 2026-12-26 on the developer's computer. The zip is 481 MB, 1.2 GB extracted. Extracted to a folder
@@ -489,6 +489,12 @@ engine in Docker, and the app drew coverage from it. Closing the window and Ctrl
 the browser. A port taken by another version and an engine that stops each gave their message. It also ran in
 bare containers of Ubuntu 20.04, Debian 10 and Ubuntu 26.04, without network, curl or `xdg-open`. Not tried: another computer, and
 starting it from file managers.
+
+P12-6, checked 2026-12-26 on Linux. The archive went from 493 MB to 50 MB, as `.tar.xz`, and from 1.2 GB to 0.3 GB extracted. Against the
+engine in Docker, with the full map: all 137,417 walks between stops and hexagons were equal, and so were car times
+from all 8,582 hexagons to 11 places, some in the corners of the study area. 30 trips between towns of the region took the same times.
+The same stops were within an hour of 12 places, in both directions, except the stations of Vammala and Parkano outside the clipped map. For 12 of 14 addresses the first
+answer was the same; the others were in Helsinki and Kihniö, outside the map, and something else was found in their place. Not yet made on Windows.
 
 ## Phase 13: Find places in one panel
 

@@ -1,3 +1,5 @@
+import { studyArea } from '../../src/config';
+
 /** MOTIS, in the version that `routing-engine/compose.yaml` runs in Docker. */
 export const motisVersion = '2.11.4';
 const release = `https://github.com/motis-project/motis/releases/download/v${motisVersion}`;
@@ -10,7 +12,7 @@ export interface Target {
   /** Published with the release. What does not match is never run. */
   engineSha256: string;
   program: string;
-  archiveType: 'zip' | 'tar.gz';
+  archiveType: 'zip' | 'tar.xz';
   lineEnd: '\r\n' | '\n';
   /** Added to what the licences say of the engine. */
   engineNote: string;
@@ -34,7 +36,7 @@ export const targets: Readonly<Partial<Record<NodeJS.Platform, Target>>> = {
     engineSha256: 'b521bb29c961a3b994ff4dac663778ba64fee7b4cfaf3f2b20ff1d5e1d15e0dc',
     program: 'motis',
     // Keeps the start file executable, as a zip might not.
-    archiveType: 'tar.gz',
+    archiveType: 'tar.xz',
     lineEnd: '\n',
     engineNote: '',
   },
@@ -46,6 +48,17 @@ export const targets: Readonly<Partial<Record<NodeJS.Platform, Target>>> = {
  */
 export const port = 8471;
 
+/** The part of the street map that the package has, cut from the whole country's. */
+export const regionMap = 'motis-data/region.osm.pbf';
+
+/** West, south, east, north: the study area and about 15 km around it. */
+export const mapBounds = [
+  studyArea.bounds[0] - 0.28,
+  studyArea.bounds[1] - 0.135,
+  studyArea.bounds[2] + 0.28,
+  studyArea.bounds[3] + 0.135,
+] as const;
+
 /**
  * The engine's settings in Docker, turned into those of the package. All paths are relative:
  * the timetables and streets to this project, where the import runs, and the web pages to the
@@ -54,7 +67,7 @@ export const port = 8471;
 export function toPackageSettings(dockerSettings: string): string {
   const changes = [
     ['  port: 8080\n', `  host: 127.0.0.1\n  port: ${port}\n  web_folder: app\n`],
-    ['/input/osm/', 'motis-data/input/'],
+    ['/input/osm/finland.osm.pbf', regionMap],
     ['/input/gtfs/gtfs_tampere.zip', 'data/raw/gtfs_tampere.zip'],
     ['/input/gtfs/gtfs_rail.zip', 'data/raw/gtfs_rail.zip'],
   ] as const;

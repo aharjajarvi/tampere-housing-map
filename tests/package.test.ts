@@ -22,7 +22,7 @@ describe('the engine in the package', () => {
   it('answers on this computer only, serves the app and has no absolute paths', () => {
     const settings = toPackageSettings(docker);
     expect(settings).toContain(`  host: 127.0.0.1\n  port: ${port}\n  web_folder: app\n`);
-    expect(settings).toContain('osm: motis-data/input/finland.osm.pbf');
+    expect(settings).toContain('osm: motis-data/region.osm.pbf');
     expect(settings).not.toMatch(/: \//);
     // The rest is as in Docker.
     expect(settings).toContain('onetomany_max_many: 20000');

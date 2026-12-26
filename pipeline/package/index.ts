@@ -14,10 +14,13 @@ import { finnishDate } from '../../src/time';
 import type { TransitMeta } from '../../src/transit/types';
 import { checkTimetable, findWalks, waitForEngine, walksFile } from '../engine/ready';
 import { inputs, streetMap } from '../engine/state';
+import { clipMap } from './clip';
 import {
   fillTemplate,
+  mapBounds,
   motisVersion,
   port,
+  regionMap,
   targets,
   toPackageSettings,
   type Target,
@@ -61,7 +64,9 @@ async function main(): Promise<void> {
   else await run('tar', ['-xjf', engineArchive, '-C', engineFolder, `./${target.program}`]);
   console.log('App');
   await buildApp();
-  console.log('Import: takes a minute or two');
+  console.log('Cutting the region out of the street map');
+  await clipMap(streetMap, regionMap, mapBounds);
+  console.log('Import');
   await importData();
   const id = new Date().toISOString();
   await writeTexts(id);
@@ -95,7 +100,7 @@ async function compress(): Promise<void> {
   } else {
     // Without the name of the user who made it.
     const owner = ['--owner=0', '--group=0', '--numeric-owner'];
-    await run('tar', [...owner, '-czf', file, name], 'release');
+    await run('tar', ['-I', 'xz -T0', ...owner, '-cf', file, name], 'release');
   }
 }
 

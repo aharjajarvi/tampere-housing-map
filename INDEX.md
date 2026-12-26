@@ -57,7 +57,7 @@ Where things live. Update this file when you add a top-level file or directory.
 |---|---|
 | `pipeline/index.ts` | `npm run data`: runs every dataset's fetch and build steps |
 | `pipeline/engine/` | `npm run engine`: renews the data of the local routing engine, and works out walks from stops along streets |
-| `pipeline/package/` | `npm run package`: makes the package for Windows or Linux, whichever it runs on. Their start files and instructions are in `windows/` and `linux/`, the licences in `common/` |
+| `pipeline/package/` | `npm run package`: makes the package for Windows or Linux, whichever it runs on. Their start files and instructions are in `windows/` and `linux/`, the licences in `common/`. `clip.ts` cuts the region out of the street map |
 | `pipeline/run.ts` | Fetching and building datasets, for both commands |
 | `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV columns by name, output writer |
 | `pipeline/simplify.ts` | Outline simplification |
@@ -91,7 +91,7 @@ Contents are git-ignored; only the `.gitkeep` placeholders are tracked.
 
 ## Routing engine data (`motis-data/`)
 
-Git-ignored. Holds the downloaded street map in `input/`, MOTIS for the packages in `download/`, and a record of the last import; the imported data is in the
+Git-ignored. Holds the downloaded street map in `input/`, the region cut from it for the packages in `region.osm.pbf`, MOTIS for the packages in `download/`, and a record of the last import; the imported data is in the
 Docker volume `tampere-routing_data`.
 
 ## Packages (`release/`)

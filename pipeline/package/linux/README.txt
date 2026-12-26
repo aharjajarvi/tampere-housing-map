@@ -3,7 +3,7 @@ TAMPEREEN SEUDUN ASUNTOKARTTA
 
 Käynnistys
 1. Pura koko paketti: napsauta sitä hiiren oikealla ja valitse "Pura" tai vastaava.
-   Tilaa tarvitaan noin 1,5 Gt.
+   Tilaa tarvitaan noin 0,4 Gt.
 2. Avaa purettu kansio ja käynnistä start.sh. Tapa riippuu tiedostonhallinnasta:
    - napsauta hiiren oikealla ja valitse "Suorita ohjelmana", tai
    - kaksoisnapsauta ja valitse "Suorita", tai
@@ -18,7 +18,7 @@ Tiedot
 - Uusi versio korvaa vanhan kansion. Profiilisi ja asuntosi säilyvät, sillä ne ovat
   selaimessasi. Tee niistä silti varmuuskopio: "Hallitse" ja "Vie".
 - Taustakartta ja luontokartat haetaan netistä. Reitit ja osoitteet lasketaan ja
-  etsitään omalla koneellasi.
+  etsitään omalla koneellasi. Ne kattavat Tampereen seudun, eivät koko Suomea.
 
 
 TAMPERE HOUSING MAP
@@ -26,7 +26,7 @@ TAMPERE HOUSING MAP
 
 Starting
 1. Extract the whole package: right-click it and choose "Extract" or similar.
-   It needs about 1.5 GB of space.
+   It needs about 0.4 GB of space.
 2. Open the extracted folder and run start.sh. How depends on your file manager:
    - right-click it and choose "Run as a Program", or
    - double-click it and choose "Execute", or
@@ -40,6 +40,6 @@ Data
 - A new version replaces the old folder. Your profiles and homes are kept, as they are in
   your browser. Make a backup all the same: "Manage" and "Export".
 - The background map and nature maps come from the internet. Routes and addresses are
-  worked out on your own computer.
+  worked out on your own computer. They cover the Tampere region, not all of Finland.
 
 Source code: https://github.com/aharjajarvi/tampere-housing-map

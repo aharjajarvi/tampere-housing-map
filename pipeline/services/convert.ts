@@ -23,7 +23,7 @@ export interface ServiceSources {
   readonly cityDaycares: CityLayer;
 }
 
-type Service = Omit<ServiceProperties, 'id'> & { readonly position: LonLat };
+export type Service = Omit<ServiceProperties, 'id'> & { readonly position: LonLat };
 
 const CITY = 'Tampere';
 /** The same place is at times mapped both as a point and as a building. */
@@ -32,12 +32,13 @@ const SAME_PLACE_METRES = 200;
 /**
  * Daycares and comprehensive schools come from the City of Tampere inside it, as OpenStreetMap
  * lacks many there. The rest, and everything elsewhere, comes from OpenStreetMap.
- * `municipalityAt` gives null outside the study area, whose places are left out.
+ * `municipalityAt` gives null outside the study area; places there are kept, as they can be the
+ * nearest ones for homes along its edge.
  */
-export function buildServices(
+export function collectServices(
   { groceries, amenities, citySchools, cityDaycares }: ServiceSources,
   municipalityAt: (position: LonLat) => string | null,
-): ServiceCollection {
+): Service[] {
   const fromOsm = [
     ...groceries.map((place) => toService(place, 'grocery')),
     ...amenities.flatMap((place) => {
@@ -45,9 +46,8 @@ export function buildServices(
       return type === null ? [] : [toService(place, type)];
     }),
   ].filter(({ type, position }) => {
-    const municipality = municipalityAt(position);
     const isFromCity = type === 'daycare' || type === 'school';
-    return municipality !== null && !(isFromCity && municipality === CITY);
+    return !(isFromCity && municipalityAt(position) === CITY);
   });
   const fromCity = [
     ...readCityLayer(citySchools, 'school'),
@@ -57,9 +57,20 @@ export function buildServices(
   const found: Service[] = [];
   for (const service of [...fromCity, ...fromOsm])
     if (!found.some((other) => isSame(other, service))) found.push(service);
+  return found;
+}
+
+/** For the map: places in the study area. */
+export function buildServices(
+  sources: ServiceSources,
+  municipalityAt: (position: LonLat) => string | null,
+): ServiceCollection {
+  const shown = collectServices(sources, municipalityAt).filter(
+    ({ position }) => municipalityAt(position) !== null,
+  );
   return {
     type: 'FeatureCollection',
-    features: found.map(({ position, ...properties }, id) => ({
+    features: shown.map(({ position, ...properties }, id) => ({
       type: 'Feature',
       properties: { id, ...properties },
       geometry: { type: 'Point', coordinates: [...position] },

@@ -1,11 +1,12 @@
 import { cellArea, cellToLatLng, latLngToCell, UNITS } from 'h3-js';
 import { coverage, score, walking } from '../../src/config';
+import { distanceMetres, type LonLat } from '../../src/geo';
 import { areaAt } from '../../src/prices/lookup';
 import type { PostalAreaCollection } from '../../src/prices/types';
-import type { ScoreCell } from '../../src/score/types';
+import { scoredServices, type NearestService, type ScoreCell } from '../../src/score/types';
 import type { Raster } from '../tiff';
 import { nearestPatch } from './nearby';
-import { nearestShop, type Shop } from './shops';
+import type { Service } from '../services/convert';
 
 /** Corine 2024 level 4: blocks of flats, and small houses. */
 const RESIDENTIAL = new Set([1111, 1121]);
@@ -35,7 +36,7 @@ const METRES_PER_DEGREE = 111_195;
 export function buildScoreCells(
   raster: Raster,
   areas: PostalAreaCollection,
-  shops: readonly Shop[],
+  services: readonly Service[],
 ): ScoreCell[] {
   const homesM2 = new Map<string, number>();
   for (let row = 0; row < raster.height; row++) {
@@ -49,6 +50,11 @@ export function buildScoreCells(
       homesM2.set(cell, (homesM2.get(cell) ?? 0) + pixelM2);
     }
   }
+  const byType = scoredServices.map((type) => {
+    const places = services.filter((service) => service.type === type);
+    if (places.length === 0) throw new Error(`No places of type "${type}" found`);
+    return [type, places] as const;
+  });
   const toGreen = nearestPatch(raster, GREEN, score.minGreenM2);
   // Roads split forests. Bridging even 20 m gaps would chain nearly all trees into one.
   const toForest = nearestPatch(raster, new Set(FOREST), score.minForestM2);
@@ -64,7 +70,6 @@ export function buildScoreCells(
       // Pixels along edges can add up to slightly more than the hexagon.
       const residentialShare = Math.min(1, Math.round(share * 100) / 100);
       if (!area) return [];
-      const shop = nearestShop(shops, [...position]);
       return [
         {
           cell,
@@ -73,12 +78,23 @@ export function buildScoreCells(
           greenM: walk(toGreen([...position])),
           forestM: walk(toForest([...position])),
           lakeM: walk(toLake([...position])),
-          groceryM: walk(shop.metres),
-          groceryName: shop.name,
+          services: Object.fromEntries(
+            byType.map(([type, places]) => [type, nearest(places, [...position])]),
+          ) as ScoreCell['services'],
         },
       ];
     })
     .sort((a, b) => (a.cell < b.cell ? -1 : 1));
+}
+
+function nearest(places: readonly Service[], position: LonLat): NearestService {
+  let name: string | null = null;
+  let metres = Infinity;
+  for (const place of places) {
+    const distance = distanceMetres(position, place.position);
+    if (distance < metres) [name, metres] = [place.name, distance];
+  }
+  return { metres: walk(metres), name };
 }
 
 /** To ten metres; hexagons are too large for more. */

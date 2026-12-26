@@ -4,7 +4,8 @@ import { score as config } from '../config';
 import type { LonLat } from '../geo';
 import { colorOf, quantileScale, type ColorScale } from '../quantiles';
 import { strings } from '../strings';
-import type { Amenity } from './settings';
+import type { Nature } from './settings';
+import type { ScoreCell } from './types';
 import { scorePlace, type CriterionSettings, type Part, type Score } from './scoring';
 
 /** A residential hexagon, ready for the map. */
@@ -14,9 +15,10 @@ export interface Place {
   readonly postalCode: string;
   /** Its name. */
   readonly municipality: string;
-  /** Walking distances in metres; null when there is none in the study area. */
-  readonly metres: Readonly<Record<Amenity, number | null>>;
-  readonly groceryName: string | null;
+  /** Walking distances to nature in metres; null when there is none in the study area. */
+  readonly metres: Readonly<Record<Nature, number | null>>;
+  /** The nearest service of each kind. */
+  readonly services: ScoreCell['services'];
   /** For example "33720 Hervanta, Tampere". */
   readonly areaName: string;
 }

@@ -8,7 +8,8 @@ import { writeProcessed } from '../output';
 import { readTiff } from '../tiff';
 import { buildScoreCells } from './convert';
 import { buildGreenShares } from './greenShare';
-import { parseShops, shopsFile, shopsUrl } from './shops';
+import { collectServices } from '../services/convert';
+import { readSources } from '../services';
 
 const rawFile = 'data/raw/corine_2024.tif';
 const WGS84 = 'http://www.opengis.net/def/crs/EPSG/0/4326';
@@ -27,27 +28,30 @@ const query = new URLSearchParams([
 ]);
 const url = `${services.sykeLandCoverWcsUrl}?${query}`;
 
-/** Uses the postal areas that the `prices` dataset builds, so it runs after it. */
+/**
+ * Uses the postal areas that the `prices` dataset builds, and what `services` downloads, so it
+ * runs after them.
+ */
 export const score: Dataset = {
   id: 'score',
   async fetch() {
     // 60 MB, and one edition does not change.
     const result = await downloadIfChanged(url, rawFile, { keepForDays: 365 });
     console.log(`  ${rawFile}: ${result}`);
-    // A free community service, and shops change slowly.
-    const shops = await downloadIfChanged(shopsUrl, shopsFile, { keepForDays: 30 });
-    console.log(`  ${shopsFile}: ${shops}`);
   },
   async build() {
     const areas = JSON.parse(
       await readFile('data/processed/prices/postal-areas.geojson', 'utf8'),
     ) as PostalAreaCollection;
-    const shops = parseShops(JSON.parse(await readFile(shopsFile, 'utf8')));
+    const near = collectServices(
+      await readSources(),
+      (position) => areaAt(areas, position)?.municipality ?? null,
+    );
     const raster = readTiff(await readFile(rawFile));
-    const cells = buildScoreCells(raster, areas, shops);
+    const cells = buildScoreCells(raster, areas, near);
     if (cells.length === 0) throw new Error('No residential hexagons found');
     await writeProcessed('score/cells.json', cells);
-    console.log(`  built ${cells.length} residential hexagons, ${shops.length} grocery shops`);
+    console.log(`  built ${cells.length} residential hexagons`);
     const shares = buildGreenShares(raster, (position) => areaAt(areas, position) !== null);
     await writeProcessed('green/shares.json', shares);
     console.log(`  built the green share of ${Object.keys(shares).length} hexagons`);
@@ -56,7 +60,7 @@ export const score: Dataset = {
       files: ['score/cells.json', 'green/shares.json'],
       sourceUrl: url,
       fetchedAt,
-      attribution: `${attributions.corineHomes} | ${attributions.openStreetMapShops}`,
+      attribution: `${attributions.corineHomes} | ${attributions.tampereServices} | ${attributions.openStreetMapServices}`,
     };
   },
 };

@@ -120,8 +120,6 @@ export const attributions = {
     'Green share: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   corineHomes:
     'Homes, green areas, forests and lakes: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
-  openStreetMapShops:
-    'Grocery shops: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   tampereServices:
     'Daycares and schools: City of Tampere, <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-paivakodit">daycares</a> and <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-koulut">schools</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   openStreetMapServices:
@@ -269,6 +267,13 @@ export const score = {
   forest: { ideal: 300, unacceptable: 1500, weight: 2 },
   lake: { ideal: 300, unacceptable: 2000, weight: 1 },
   grocery: { ideal: 400, unacceptable: 1500, weight: 2 },
+  school: { ideal: 500, unacceptable: 2000, weight: 2 },
+  daycare: { ideal: 400, unacceptable: 1500, weight: 2 },
+  /** Few and seldom needed, so further away is fine. */
+  health: { ideal: 1000, unacceptable: 5000, weight: 1 },
+  pharmacy: { ideal: 500, unacceptable: 2500, weight: 1 },
+  /** OpenStreetMap lacks many daycares elsewhere. */
+  daycaresKnownIn: 'Tampere',
   /**
    * More is better: sales a year, or tenancies. Counts of tenancies under 20 are withheld.
    */

@@ -12,8 +12,10 @@ import {
   areValidLimits,
   isWholeUpTo,
   amenities,
+  nature,
   type Amenity,
   type CarSettings,
+  type CriterionId,
   type Destination,
   type PriceKind,
   type PriceSettings,
@@ -22,6 +24,7 @@ import {
 import type { DwellingType } from '../prices/types';
 import type { SourceInfo } from './sources';
 import type { TripText } from './trips';
+import { scoredServices } from './types';
 import type { PartText } from './view';
 
 /** A ranked place in the list of the best ones. */
@@ -68,6 +71,8 @@ interface Handlers {
   onTransit(id: string, change: Partial<CriterionSettings>): void;
   onCar(id: string, change: Partial<CarSettings>): void;
   onNearby(amenity: Amenity, change: Partial<CriterionSettings>): void;
+  /** A criterion was added or removed. */
+  onSwitch(id: CriterionId, enabled: boolean): void;
   onPrice(change: Partial<Omit<PriceSettings, 'kind' | 'type'>>): void;
   onAvailability(change: Partial<CriterionSettings>): void;
   onPriceChoice(kind: PriceKind, type: DwellingType): void;
@@ -144,6 +149,18 @@ export function createScorePanel(
   });
   const add = button('', () => handlers.onAdding(!isAdding));
   const criteria = element('div', 'score-list');
+  /** Offers the criteria that are not in use. */
+  const more = document.createElement('select');
+  more.className = 'add-criterion';
+  more.setAttribute('aria-label', strings.addCriterion);
+  more.addEventListener('change', () => {
+    const id = more.value as CriterionId;
+    handlers.onSwitch(id, true);
+    const added = rows.get(id);
+    added?.querySelector('details')?.setAttribute('open', '');
+    added?.querySelector('input')?.focus();
+  });
+  const rows = new Map<CriterionId, HTMLElement>();
   const results = element('div', 'score-list');
   const selected = element('section', 'score-selected');
   selected.hidden = true;
@@ -173,7 +190,7 @@ export function createScorePanel(
   const settingsPart = element('div');
   settingsPart.append(
     section(strings.destinations, destinations, dateLabel, dateProblem, destinationNote, add),
-    section(strings.criteria, criteria, button(strings.resetScore, handlers.onReset)),
+    section(strings.criteria, criteria, more, button(strings.resetScore, handlers.onReset)),
     sources,
   );
   const parts: Readonly<Record<PanelTab, HTMLElement>> = {
@@ -243,40 +260,54 @@ export function createScorePanel(
           return destinationCard(destination, status, hasCarTimes, handlers);
         }),
       );
+      const { nearby, price, availability } = settings;
+      rows.clear();
+      const row = (
+        id: CriterionId,
+        label: string,
+        rest: Omit<Row, 'id' | 'heading' | 'label' | 'onRemove'>,
+      ): HTMLElement[] => {
+        if (!rest.settings.enabled) return [];
+        const onRemove = () => {
+          handlers.onSwitch(id, false);
+          more.focus();
+        };
+        const created = criterionRow({ id, label, heading: label, onRemove, ...rest });
+        rows.set(id, created);
+        return [created];
+      };
       criteria.replaceChildren(
-        ...amenities.map((amenity) =>
-          criterionRow({
-            id: amenity,
-            label: strings.amenities[amenity],
-            settings: settings.nearby[amenity],
+        ...amenities.flatMap((amenity) =>
+          row(amenity, strings.amenities[amenity], {
+            settings: nearby[amenity],
             unit: strings.metresUnit,
             step: 50,
-            extra: [],
+            extra:
+              amenity === 'daycare' || amenity === 'school'
+                ? [note(strings.amenityNotes[amenity])]
+                : [],
             onChange: (change) => handlers.onNearby(amenity, change),
           }),
         ),
-        choiceCard(priceChoice(settings.price, typesFor, handlers.onPriceChoice)),
-        criterionRow({
-          id: 'price',
-          label: strings.scorePrice,
-          settings: settings.price,
-          unit: strings.priceUnit(settings.price.kind),
-          step: settings.price.kind === 'sale' ? 50 : 0.5,
-          extra: [estimateSwitch(settings.price.estimate, handlers.onPrice)],
+        ...(amenities.some((amenity) => nearby[amenity].enabled) ? [note(strings.walkNote)] : []),
+        choiceCard(priceChoice(price, typesFor, handlers.onPriceChoice)),
+        ...row('price', strings.scorePrice, {
+          settings: price,
+          unit: strings.priceUnit(price.kind),
+          step: price.kind === 'sale' ? 50 : 0.5,
+          extra: [estimateSwitch(price.estimate, handlers.onPrice)],
           onChange: handlers.onPrice,
         }),
-        criterionRow({
-          id: 'availability',
-          label: strings.availability,
-          settings: settings.availability,
+        ...row('availability', strings.availability, {
+          settings: availability,
           isHigherBetter: true,
-          unit: strings.availabilityUnit[settings.price.kind],
+          unit: strings.availabilityUnit[price.kind],
           step: 1,
-          extra: [note(strings.availabilityNote[settings.price.kind])],
+          extra: [note(strings.availabilityNote[price.kind])],
           onChange: handlers.onAvailability,
         }),
-        note(strings.walkNote),
       );
+      fillChoice(more, (id) => !rows.has(id));
     },
     showAdding(adding) {
       isAdding = adding;
@@ -488,8 +519,10 @@ function destinationCard(
 interface Row {
   readonly id: string;
   readonly label: string;
-  /** Shown in place of the switch, for a criterion that is switched elsewhere. */
-  readonly heading?: string;
+  /** What to call it where the label would repeat what is above. */
+  readonly heading: string;
+  /** Not for a criterion that is switched elsewhere. */
+  readonly onRemove?: () => void;
   readonly settings: CriterionSettings;
   readonly isHigherBetter?: boolean;
   readonly unit: string;
@@ -499,11 +532,12 @@ interface Row {
   onChange(change: Partial<CriterionSettings>): void;
 }
 
-/** A switch and weight, with the limits folded under a summary of them. */
+/** A weight, with the limits folded under a summary of them. */
 function criterionRow({
   id,
   label,
-  heading,
+  heading: title,
+  onRemove,
   settings,
   isHigherBetter = false,
   unit,
@@ -512,7 +546,6 @@ function criterionRow({
   extra,
   onChange,
 }: Row): HTMLElement {
-  const enabled = checkbox(settings.enabled, label);
   const weight = document.createElement('input');
   weight.type = 'range';
   weight.min = String(config.weights.min);
@@ -541,16 +574,20 @@ function criterionRow({
   const row = element('div', 'criterion');
   const rest = element('div', 'score-list');
   rest.append(...extra, weightLabel, limits);
-  if (heading === undefined) row.append(enabled.label, rest);
-  else {
-    const title = element('p', 'mode');
-    title.textContent = heading;
-    row.append(title, rest);
+  const name = element('p', 'mode');
+  name.textContent = title;
+  const top = element('header');
+  top.append(name);
+  if (onRemove) {
+    const remove = button('×', onRemove);
+    remove.className = 'close';
+    remove.setAttribute('aria-label', strings.removeCriterion(label));
+    top.append(remove);
   }
+  row.append(top, rest);
 
   let used = { ideal: settings.ideal, unacceptable: settings.unacceptable };
   function show(): void {
-    rest.hidden = heading === undefined && !enabled.input.checked;
     weightValue.textContent = weight.value;
     summary.textContent = strings.limits(
       used.ideal.toLocaleString(locale),
@@ -559,10 +596,6 @@ function criterionRow({
       ruleOut.input.checked ? strings.ruledOut(isHigherBetter) : '',
     );
   }
-  enabled.input.addEventListener('input', () => {
-    show();
-    onChange({ enabled: enabled.input.checked });
-  });
   weight.addEventListener('input', () => {
     show();
     onChange({ weight: Number(weight.value) });
@@ -591,6 +624,45 @@ function criterionRow({
   problem.hidden = true;
   show();
   return row;
+}
+
+/** Lists the criteria that can be added, by kind. Hidden when there are none left. */
+function fillChoice(choice: HTMLSelectElement, isOffered: (id: CriterionId) => boolean): void {
+  const prompt = document.createElement('option');
+  prompt.value = '';
+  prompt.textContent = strings.addCriterion;
+  prompt.disabled = prompt.hidden = true;
+  const { nature: ofNature, services, housing } = strings.criterionGroups;
+  const groups: readonly (readonly [string, readonly (readonly [CriterionId, string])[]])[] = [
+    [ofNature, nature.map((id) => [id, strings.amenities[id]])],
+    [services, scoredServices.map((id) => [id, strings.amenities[id]])],
+    [
+      housing,
+      [
+        ['price', strings.scorePrice],
+        ['availability', strings.availability],
+      ],
+    ],
+  ];
+  choice.replaceChildren(
+    prompt,
+    ...groups.flatMap(([title, criteria]) => {
+      const group = document.createElement('optgroup');
+      group.label = title;
+      group.append(
+        ...criteria.flatMap(([id, text]) => {
+          if (!isOffered(id)) return [];
+          const option = document.createElement('option');
+          option.value = id;
+          option.textContent = text;
+          return [option];
+        }),
+      );
+      return group.children.length > 0 ? [group] : [];
+    }),
+  );
+  choice.value = '';
+  choice.hidden = choice.options.length === 1;
 }
 
 function estimateSwitch(

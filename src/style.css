@@ -663,7 +663,7 @@ body {
 }
 
 /* With one way to travel, the choice above says it already. */
-.destination:not(.has-both) .mode {
+#score-panel .destination:not(.has-both) .criterion > header {
   display: none;
 }
 
@@ -767,9 +767,13 @@ body {
   background: #f5f5f6;
 }
 
-.criterion > label {
-  font-weight: 600;
+.criterion > header > p {
   overflow-wrap: anywhere;
+}
+
+.add-criterion {
+  width: 100%;
+  margin: 8px 0;
 }
 
 .criterion .score-list {

@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type { OverlayMap } from '../src/layers/registry';
 import type { Overlay } from '../src/layers/types';
+import { scoredServices, type ScoreCell, type ScoredService } from '../src/score/types';
 
 export function fakeMap() {
   const map = {
@@ -14,6 +15,15 @@ export function fakeMap() {
     getCanvas: vi.fn(() => document.createElement('canvas')),
   };
   return { ...map, asMap: map as unknown as OverlayMap };
+}
+
+/** Every scored service 400 m away, without a name unless given. */
+export function servicesAt400(
+  names: Partial<Record<ScoredService, string>> = {},
+): ScoreCell['services'] {
+  return Object.fromEntries(
+    scoredServices.map((type) => [type, { metres: 400, name: names[type] ?? null }]),
+  ) as ScoreCell['services'];
 }
 
 export function testOverlay(change: Partial<Overlay> = {}): Overlay {

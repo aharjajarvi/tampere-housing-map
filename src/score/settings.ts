@@ -2,6 +2,7 @@ import { score } from '../config';
 import type { LonLat } from '../geo';
 import { dwellingTypes, type DwellingType } from '../prices/types';
 import type { CriterionSettings } from './scoring';
+import { scoredServices } from './types';
 
 /** Limits are in minutes, allowances included. */
 export interface CarSettings extends CriterionSettings {
@@ -23,12 +24,18 @@ export interface Destination {
   readonly car: CarSettings;
 }
 
+export const nature = ['green', 'forest', 'lake'] as const;
+export type Nature = (typeof nature)[number];
+
 /** Things that are good to have near home. */
-export const amenities = ['green', 'forest', 'lake', 'grocery'] as const;
+export const amenities = [...nature, ...scoredServices] as const;
 export type Amenity = (typeof amenities)[number];
 
 /** Limits are in metres of walking. */
 export type NearbySettings = Readonly<Record<Amenity, CriterionSettings>>;
+
+/** Criteria that are added and removed one by one; destinations have settings of their own. */
+export type CriterionId = Amenity | 'price' | 'availability';
 
 export type PriceKind = 'sale' | 'rent';
 
@@ -64,13 +71,15 @@ export function defaultCar(): CarSettings {
 }
 
 export function defaultNearby(): NearbySettings {
-  const start = (amenity: Amenity) => ({ enabled: true, ruleOut: false, ...score[amenity] });
-  return {
-    green: start('green'),
-    forest: start('forest'),
-    lake: start('lake'),
-    grocery: start('grocery'),
-  };
+  // Not everyone needs the rest. Settings saved before there were any stay as they were, too.
+  const isUsedAtFirst = (amenity: Amenity) =>
+    amenity === 'grocery' || nature.some((each) => each === amenity);
+  return Object.fromEntries(
+    amenities.map((amenity) => [
+      amenity,
+      { enabled: isUsedAtFirst(amenity), ruleOut: false, ...score[amenity] },
+    ]),
+  ) as NearbySettings;
 }
 
 export function defaultPrice(limits: PriceLimits): PriceSettings {

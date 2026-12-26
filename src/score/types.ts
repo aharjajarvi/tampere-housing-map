@@ -1,3 +1,14 @@
+/** Services that the walk to can be scored; the names are those of the map layer. */
+export const scoredServices = ['grocery', 'school', 'daycare', 'health', 'pharmacy'] as const;
+export type ScoredService = (typeof scoredServices)[number];
+
+export interface NearestService {
+  /** Of walking, estimated from a straight line. */
+  readonly metres: number;
+  /** Null when the source has no name for it. */
+  readonly name: string | null;
+}
+
 /** One entry of data/processed/score/cells.json, shared with the pipeline. */
 export interface ScoreCell {
   /** H3 index at the resolution of the travel-time grid. */
@@ -9,7 +20,5 @@ export interface ScoreCell {
   readonly greenM: number | null;
   readonly forestM: number | null;
   readonly lakeM: number | null;
-  readonly groceryM: number;
-  /** Null when the source has no name for it. */
-  readonly groceryName: string | null;
+  readonly services: Readonly<Record<ScoredService, NearestService>>;
 }

@@ -2,7 +2,8 @@ import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildScoreCells } from '../pipeline/score/convert';
 import { nearestPatch } from '../pipeline/score/nearby';
-import { nearestShop, parseShops } from '../pipeline/score/shops';
+import type { Service } from '../pipeline/services/convert';
+import { parseGroceries } from '../pipeline/services/shops';
 import { readTiff, type Raster } from '../pipeline/tiff';
 import { score as config } from '../src/config';
 import type { PriceData } from '../src/prices';
@@ -29,8 +30,10 @@ import {
   defaultPrice,
   defaultTransit,
   parseSettings,
+  type Amenity,
   type ScoreSettings,
 } from '../src/score/settings';
+import { servicesAt400 } from './helpers';
 
 function criterion(
   ideal: number,
@@ -241,6 +244,8 @@ describe('score settings', () => {
     const saved = { ...settings, nearby: { lake, green: { ...lake, weight: 99 } } };
     const loaded = reload(saved);
     expect(loaded.nearby).toEqual({ ...defaultNearby(), lake });
+    // Services that came later must not change the scores of saved settings.
+    expect(loaded.nearby?.school.enabled).toBe(false);
   });
 
   it('lower the starting weight of green areas when saved before the forest rule', () => {
@@ -549,6 +554,7 @@ describe('createScorePanel', () => {
       onTransit: vi.fn(),
       onCar: vi.fn(),
       onNearby: vi.fn(),
+      onSwitch: vi.fn(),
       onAvailability: vi.fn(),
       onPrice: vi.fn(),
       onPriceChoice: vi.fn(),
@@ -573,6 +579,53 @@ describe('createScorePanel', () => {
     (input as HTMLInputElement).value = value;
     input?.dispatchEvent(new Event('input'));
   }
+
+  const titles = (container: HTMLElement) =>
+    [...container.querySelectorAll('.criterion > header .mode')].map((title) => title.textContent);
+  const offered = (container: HTMLElement) =>
+    [...container.querySelectorAll('.add-criterion optgroup')].map((group) => [
+      group.getAttribute('label'),
+      ...[...group.querySelectorAll('option')].map(({ value }) => value),
+    ]);
+
+  it('lists the criteria in use, and offers the others by kind', () => {
+    const lake = { ...settings.nearby.lake, enabled: false };
+    const { container } = open({ ...settings, nearby: { ...settings.nearby, lake } });
+    expect(titles(container)).toEqual([
+      'Walk to a park or other green area',
+      'Walk to a forest (20 ha or more)',
+      'Walk to a grocery shop',
+      'Price',
+      'Availability',
+    ]);
+    expect(offered(container)).toEqual([
+      ['Nature', 'lake'],
+      ['Services', 'school', 'daycare', 'health', 'pharmacy'],
+    ]);
+  });
+
+  it('adds a criterion with its limits open, and removes one', () => {
+    const { container, handlers, panel } = open(settings);
+    document.body.replaceChildren(container);
+    handlers.onSwitch.mockImplementation((id: Amenity, enabled: boolean) => {
+      const nearby = { ...settings.nearby, [id]: { ...settings.nearby[id], enabled } };
+      panel.showSettings({ ...settings, nearby }, '2026-12-28', typesFor);
+    });
+    const choice = container.querySelector<HTMLSelectElement>('.add-criterion');
+    if (!choice) throw new Error('no choice');
+    choice.value = 'daycare';
+    choice.dispatchEvent(new Event('change'));
+    expect(handlers.onSwitch).toHaveBeenLastCalledWith('daycare', true);
+    const added = document.activeElement?.closest('.criterion');
+    expect(added?.textContent).toContain('Outside Tampere many daycares are missing');
+    expect(added?.querySelector('details')?.open).toBe(true);
+    expect(choice.value).toBe('');
+
+    added?.querySelector<HTMLElement>('.close')?.click();
+    expect(handlers.onSwitch).toHaveBeenLastCalledWith('daycare', false);
+    expect(document.activeElement).toBe(choice);
+    expect(titles(container)).not.toContain('Walk to a daycare');
+  });
 
   it('keeps a field of the selected home, and what is typed in it, when details change', () => {
     const { container, panel } = open(settings);
@@ -710,8 +763,8 @@ describe('scoreCard', () => {
     postalCode: '33720',
     municipality: 'Tampere',
     areaName: '33720 Hervanta, Tampere',
-    metres: { green: 100, forest: 300, lake: 900, grocery: 400 },
-    groceryName: null,
+    metres: { green: 100, forest: 300, lake: 900 },
+    services: servicesAt400(),
   };
   const inUse = (id: string, more: Partial<CriterionSettings> = {}) => ({
     id,
@@ -827,7 +880,23 @@ describe('buildScoreCells', () => {
       },
     ],
   };
-  const shops = [{ name: 'Near', position: [lon, lat + 0.01] as [number, number] }];
+  const service = (type: Service['type'], name: string, north: number): Service => ({
+    type,
+    name,
+    position: [lon, lat + north],
+    address: null,
+    url: null,
+    grades: null,
+    hasEveningCare: false,
+  });
+  const services = [
+    service('grocery', 'Far', 0.02),
+    service('grocery', 'Near', 0.01),
+    ...(['school', 'daycare', 'health', 'pharmacy'] as const).map((type) =>
+      service(type, type, 0.02),
+    ),
+    service('college', 'Not scored', 0),
+  ];
   /** A square of about 22 m pixels around the hexagon, with homes in its first rows. */
   const raster = (homeRows: number, code: number): Raster => ({
     width: 100,
@@ -840,7 +909,7 @@ describe('buildScoreCells', () => {
   });
 
   it('keeps hexagons with enough homes, with their postal code', () => {
-    const cells = buildScoreCells(raster(60, 1121), areas, shops);
+    const cells = buildScoreCells(raster(60, 1121), areas, services);
     const middle = cells.find(({ cell }) => cell === latLngToCell(lat, lon, 9));
     // 1,112 m to the shop, with a detour of 30 %; no green areas or lakes at all.
     expect(middle).toMatchObject({
@@ -848,18 +917,25 @@ describe('buildScoreCells', () => {
       greenM: null,
       forestM: null,
       lakeM: null,
-      groceryM: 1450,
-      groceryName: 'Near',
+      services: {
+        grocery: { metres: 1450, name: 'Near' },
+        school: { metres: 2890, name: 'school' },
+      },
     });
     expect(middle?.residentialShare).toBeGreaterThan(0.95);
     expect(cells.every(({ residentialShare }) => residentialShare >= 0.05)).toBe(true);
+  });
+
+  it('fails when a kind of service is missing altogether', () => {
+    const without = services.filter(({ type }) => type !== 'school');
+    expect(() => buildScoreCells(raster(60, 1121), areas, without)).toThrow('"school"');
   });
 
   it('counts connected forest as a forest only when it is large enough', () => {
     // Forest fills everything south of the homes, which is far more than 20 ha...
     const near = (cells: ReturnType<typeof buildScoreCells>) =>
       cells.find(({ cell }) => cell === latLngToCell(lat, lon, 9));
-    const large = near(buildScoreCells(raster(35, 1121), areas, shops));
+    const large = near(buildScoreCells(raster(35, 1121), areas, services));
     expect(large?.forestM).toBeGreaterThan(0);
     expect(large?.forestM).toBe(large?.greenM);
     // ...or a strip of three rows, about 14 ha, which is only a green area.
@@ -869,7 +945,7 @@ describe('buildScoreCells', () => {
       buildScoreCells(
         { ...strip, valueAt: (x, y) => (y < 38 ? valueAt(x, y) : 2111) },
         areas,
-        shops,
+        services,
       ),
     );
     expect(small?.greenM).toBe(large?.greenM);
@@ -877,8 +953,8 @@ describe('buildScoreCells', () => {
   });
 
   it('leaves out other land, and places outside the study area', () => {
-    expect(buildScoreCells(raster(60, 1211), areas, shops)).toEqual([]);
-    expect(buildScoreCells(raster(60, 1121), { ...areas, features: [] }, shops)).toEqual([]);
+    expect(buildScoreCells(raster(60, 1211), areas, services)).toEqual([]);
+    expect(buildScoreCells(raster(60, 1121), { ...areas, features: [] }, services)).toEqual([]);
   });
 });
 
@@ -917,7 +993,7 @@ describe('nearestPatch', () => {
 
 describe('grocery shops', () => {
   it('reads points and buildings, without duty-free shops and kiosks', () => {
-    const shops = parseShops({
+    const shops = parseGroceries({
       elements: [
         { lat: 61.5, lon: 23.7, tags: { name: 'Sale' } },
         { center: { lat: 61.6, lon: 23.8 }, tags: { brand: 'Lidl' } },
@@ -926,13 +1002,16 @@ describe('grocery shops', () => {
         { lat: 61.7, lon: 23.9, tags: {} },
       ],
     });
-    expect(shops.map(({ name }) => name)).toEqual(['Sale', 'Lidl', null]);
-    expect(nearestShop(shops, [23.8, 61.59])).toMatchObject({ name: 'Lidl' });
+    expect(shops.map(({ position }) => position)).toEqual([
+      [23.7, 61.5],
+      [23.8, 61.6],
+      [23.9, 61.7],
+    ]);
   });
 
   it('fails when the answer is empty or cut off', () => {
-    expect(() => parseShops({ elements: [] })).toThrow('no shops');
-    expect(() => parseShops({ elements: [], remark: 'Query timed out' })).toThrow('timed out');
+    expect(() => parseGroceries({ elements: [] })).toThrow('no shops');
+    expect(() => parseGroceries({ elements: [], remark: 'Query timed out' })).toThrow('timed out');
   });
 });
 

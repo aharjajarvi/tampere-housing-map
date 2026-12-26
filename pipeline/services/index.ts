@@ -7,8 +7,8 @@ import type { Dataset } from '../dataset';
 import { downloadIfChanged, readDownloadMeta } from '../download';
 import { overpassQuery, parseOverpass } from '../osm';
 import { writeProcessed } from '../output';
-import { parseGroceries, shopsFile, shopsUrl } from '../score/shops';
-import { buildServices, type CityLayer } from './convert';
+import { parseGroceries, shopsFile, shopsUrl } from './shops';
+import { buildServices, type CityLayer, type ServiceSources } from './convert';
 
 const WORKSPACE = 'yleishyodylliset_ja_muut_julkiset_palvelut';
 const query = overpassQuery('amenity', [
@@ -39,11 +39,21 @@ const daycares = { url: cityLayer('PAIVAKODIT_GSVIEW'), file: 'data/raw/tampere_
 
 const readJson = async (file: string) => JSON.parse(await readFile(file, 'utf8')) as unknown;
 
+/** What has been downloaded, also for the score. */
+export async function readSources(): Promise<ServiceSources> {
+  return {
+    groceries: parseGroceries(await readJson(shopsFile)),
+    amenities: parseOverpass(await readJson(amenities.file)),
+    citySchools: (await readJson(schools.file)) as CityLayer,
+    cityDaycares: (await readJson(daycares.file)) as CityLayer,
+  };
+}
+
 /** Uses the postal areas that the `prices` dataset builds, so it runs after it. */
 export const services: Dataset = {
   id: 'services',
   async fetch() {
-    // Shared with the score. All of these change slowly, and none can say whether it has.
+    // All of these change slowly, and none can say whether it has.
     const downloads = [{ url: shopsUrl, file: shopsFile }, amenities, schools, daycares];
     for (const { url, file } of downloads) {
       const result = await downloadIfChanged(url, file, { keepForDays: 30 });
@@ -55,12 +65,7 @@ export const services: Dataset = {
       'data/processed/prices/postal-areas.geojson',
     )) as PostalAreaCollection;
     const places = buildServices(
-      {
-        groceries: parseGroceries(await readJson(shopsFile)),
-        amenities: parseOverpass(await readJson(amenities.file)),
-        citySchools: (await readJson(schools.file)) as CityLayer,
-        cityDaycares: (await readJson(daycares.file)) as CityLayer,
-      },
+      await readSources(),
       (position) => areaAt(areas, position)?.municipality ?? null,
     );
     const counts = serviceTypes.map((type) => {

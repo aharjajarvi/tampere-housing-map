@@ -48,11 +48,12 @@ import {
   defaultTransit,
   parseSettings,
   type Amenity,
+  type Nature,
   type Destination,
   type PriceKind,
   type ScoreSettings,
 } from './settings';
-import type { ScoreCell } from './types';
+import { scoredServices, type ScoreCell } from './types';
 import type { DwellingType } from '../prices/types';
 import type { PanelTab } from './panel';
 import {
@@ -90,7 +91,7 @@ const STABILITY_DELAY_MS = 150;
 export async function loadScoreCells(): Promise<ScoreCell[]> {
   const cells = await loadProcessed<ScoreCell[]>('score/cells.json');
   // Data built by an earlier version would make every place look far from everything.
-  if (cells.some((cell) => !('forestM' in cell)))
+  if (cells.some((cell) => !('services' in cell)))
     throw new Error('score/cells.json is from an earlier version');
   return cells;
 }
@@ -296,6 +297,14 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
         const { nearby } = settings;
         change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
       },
+      onSwitch(id, enabled) {
+        const { nearby, price, availability } = settings;
+        if (id === 'price') change({ ...settings, price: { ...price, enabled } });
+        else if (id === 'availability')
+          change({ ...settings, availability: { ...availability, enabled } });
+        else change({ ...settings, nearby: { ...nearby, [id]: { ...nearby[id], enabled } } });
+        showSettings();
+      },
       onAvailability: (next) =>
         change({ ...settings, availability: { ...settings.availability, ...next } }),
       onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
@@ -331,7 +340,8 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     label: strings.scoreTitle,
     attribution: [
       attributions.corineHomes,
-      attributions.openStreetMapShops,
+      attributions.tampereServices,
+      attributions.openStreetMapServices,
       attributions.statFin,
       provider.attribution,
     ]
@@ -903,13 +913,13 @@ function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
   const known = new Map(
     areas.features.map(({ properties }) => [properties.postalCode, properties]),
   );
-  return cells.map(({ cell, postalCode, greenM, forestM, lakeM, groceryM, groceryName }) => {
+  return cells.map(({ cell, postalCode, greenM, forestM, lakeM, services }) => {
     const [lat, lon] = cellToLatLng(cell);
     const { name = '', municipality = '' } = known.get(postalCode) ?? {};
     const areaName = strings.postalArea(postalCode, name, municipality);
-    const metres = { green: greenM, forest: forestM, lake: lakeM, grocery: groceryM };
+    const metres = { green: greenM, forest: forestM, lake: lakeM };
     const position: LonLat = [lon, lat];
-    return { cell, position, postalCode, municipality, areaName, metres, groceryName };
+    return { cell, position, postalCode, municipality, areaName, metres, services };
   });
 }
 
@@ -978,23 +988,34 @@ function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTi
 }
 
 function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion {
+  const service = scoredServices.find((each) => each === amenity);
+  const nameOf = ({ services }: Place) =>
+    service ? (services[service].name ?? strings.unnamedService) : null;
   return {
     id: amenity,
     label: strings.amenities[amenity],
     brief: strings.briefAmenities[amenity],
     settings: nearby[amenity],
     // Without any in the whole study area, it is too far away.
-    valueAt: ({ metres }) => metres[amenity] ?? Infinity,
-    describe(value, { groceryName }) {
+    valueAt: ({ metres, services }) =>
+      (service ? services[service].metres : metres[amenity as Nature]) ?? Infinity,
+    describe(value, place) {
       if (value === null || value === Infinity) return strings.noneNearby;
       const walk = strings.walkMetres(value);
-      return amenity === 'grocery' ? `${walk} (${groceryName ?? strings.unnamedShop})` : walk;
+      const name = nameOf(place);
+      // Within the ideal distance, a nearer one would change nothing.
+      const isUnsure =
+        amenity === 'daycare' &&
+        place.municipality !== config.daycaresKnownIn &&
+        value > nearby.daycare.ideal;
+      return [
+        name === null ? walk : `${walk} (${name})`,
+        ...(isUnsure ? [strings.nearerDaycare] : []),
+      ].join('; ');
     },
     summarize: (value) =>
       value === null || value === Infinity ? strings.noneNearby : strings.walkMetres(value),
-    ...(amenity === 'grocery'
-      ? { footnote: ({ groceryName }: Place) => groceryName ?? strings.unnamedShop }
-      : {}),
+    ...(service ? { footnote: (place: Place) => nameOf(place) ?? '' } : {}),
   };
 }
 

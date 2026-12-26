@@ -136,9 +136,10 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.2 | M | Up to four destinations, set on the map and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
 | FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
 | FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
-| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop. |
+| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop, comprehensive school, daycare, health centre or hospital, and pharmacy. |
 | FR-7.14 | S | Availability criterion: how many homes of the chosen type are sold or rented in the area. It can rule out areas with few. |
-| FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, a switch to ignore it, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
+| FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
+| FR-7.20 | S | Only the criteria in use are listed. Others are added from a dropdown, grouped by kind, and any can be removed; one that is added again has its former weight and limits. |
 | FR-7.7 | M | Changing weights, values or switches updates the map without a new routing request. |
 | FR-7.8 | M | Hovering shows the score and, for each criterion, its real value and points. |
 | FR-7.9 | M | Places that lack a value for a criterion in use are drawn as "incomplete", say what is missing, and are not ranked. |
@@ -514,7 +515,7 @@ whose name says health centre ("terveysasema", "terveyskeskus", "lähiasema") or
 departments of hospitals and private clinics. Places outside the study area's postal areas are left out, and one of the same type
 and name within 200 m counts as the same. Links are kept only when they start with `http://` or `https://`. In the app (`src/services/`) places
 appear from zoom level 12, overlap rather than disappear, and have an icon of their own as well as a colour. Which types are hidden is
-not saved. Services do not affect the score, except grocery shops, as before.
+not saved. The nearest ones also count in the score (6.7).
 
 Rules: coordinates leave the pipeline as WGS84; every output is listed in
 `data/processed/manifest.json` with its source URL, fetch time, and attribution.
@@ -624,6 +625,7 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 | Forest | Metres to the nearest connected forest of at least 20 ha | Corine classes 311x, 312x and 313x | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
 | Grocery | Metres to the nearest grocery shop, shown with its name | OpenStreetMap, `shop=supermarket` or `convenience`, without duty-free shops and kiosks | Never |
+| School, daycare, health, pharmacy | Metres to the nearest one, shown with its name | The places of the services layer (6.5) and those beyond the study area's edge | Never, but the nearest daycare outside Tampere may be missing |
 | Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area, else an estimate | Only with estimates switched off, where none was published in the last three years of the table, 2023 to 2025 now |
 | Availability | Sales a year, averaged over the same three years, or tenancies in a typical quarter | The same tables | Never: no number counts as none |
 
@@ -700,9 +702,19 @@ The score is (210 + 150 + 60) / 7 = 60.
 | Forest | 300 m | 1,500 m | 2 |
 | Lake | 300 m | 2,000 m | 1 |
 | Grocery | 400 m | 1,500 m | 2 |
+| Comprehensive school (not used at first) | 500 m | 2,000 m | 2 |
+| Daycare (not used at first) | 400 m | 1,500 m | 2 |
+| Health centre or hospital (not used at first) | 1,000 m | 5,000 m | 1 |
+| Pharmacy (not used at first) | 500 m | 2,500 m | 1 |
 | Price | 10th percentile of areas | 90th percentile | 3 |
 | Availability, sales a year | 20 | 3 | 1 |
 | Availability, tenancies | 100 | 20 | 1 |
+
+**Services.** The four besides grocery shops start unused, also in profiles saved before there were any, so
+no score changes until one is added. OpenStreetMap lacks many daycares outside Tampere: half of the
+hexagons in Orivesi are more than 30 km from the nearest one it knows. The criterion's card says so, and so do the details
+of places there with none within the ideal distance. Schools count whatever their grades, which are seldom known outside Tampere, and the nearest one need not
+be the child's own. Upper secondary schools are left out: people go to a certain one, which is better set as a destination.
 
 **Green areas and forests are rules of their own.** Half of the hexagons have some 2 ha patch
 of trees within 60 m, so the green rule says little about real forests. A forest of 20 ha
@@ -897,7 +909,7 @@ tells when the engine has fallen behind.
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
 | `prices/municipal-sale.json` | The same by municipality name, for flats and terraced houses, to estimate missing prices |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
-| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none) and `groceryM`, and `groceryName` (or null) |
+| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none), and `services`: `metres` and `name` (or null) of the nearest `grocery`, `school`, `daycare`, `health` and `pharmacy` |
 | `green/shares.json` | Green share by H3 cell, in whole per cent: 62,443 hexagons, 1.3 MB. Loaded when its layer is switched on |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 

@@ -450,11 +450,13 @@ Status: built 2026-12-26, on request.
 
 ## Phase 11: Services on the map
 
-Status: built 2026-12-26, on request. Not scored, by the user's choice; walks to daycares and schools could become criteria later.
+Status: built 2026-12-26, on request. Scored since later the same day.
 
 - [x] P11-1 Compare the city's data with OpenStreetMap for daycares, schools and health services.
 - [x] P11-2 Pipeline: `services/places.geojson` from both (FR-8.1).
 - [x] P11-3 Layer with an icon and a switch for each type, and popups (FR-8.1, FR-8.2).
+- [x] P11-4 Walks to schools, daycares, health centres and pharmacies as criteria (FR-7.5).
+- [x] P11-5 A dropdown for adding criteria in place of a list of switches (FR-7.20).
 
 ## Decisions needed from the user
 

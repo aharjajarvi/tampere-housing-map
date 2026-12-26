@@ -15,7 +15,6 @@ const finnish: readonly (readonly [string, string])[] = [
   ['Land cover', 'Maanpeite'],
   ['Green share', 'Vihreän osuus'],
   ['Homes, green areas, forests and lakes', 'Asutus, viheralueet, metsät ja järvet'],
-  ['Grocery shops', 'Ruokakaupat'],
   ['Housing prices and postal areas', 'Asuntojen hinnat ja postinumeroalueet'],
   ['Green cover', 'Viherpeite'],
   ['City of Tampere, land cover 2025', 'Tampereen kaupunki, maanpeite 2025'],

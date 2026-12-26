@@ -12,7 +12,7 @@ import { score } from './score';
 import { services } from './services';
 import { transit } from './transit';
 
-const datasets: readonly Dataset[] = [transit, rail, green, prices, score, services];
+const datasets: readonly Dataset[] = [transit, rail, green, prices, services, score];
 
 for (const dataset of datasets) {
   await fetchDatasets([dataset]);

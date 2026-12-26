@@ -23,6 +23,7 @@ import { applyEdit, createHomeForm } from '../src/listings/form';
 import { homeCriteria, nearestPlace } from '../src/score/homes';
 import type { Criterion, Place } from '../src/score/view';
 import { fromFile, toFile } from '../src/shelf';
+import { servicesAt400 } from './helpers';
 
 /** Made up, in the form of a copied results page. */
 const TEXT = `
@@ -530,8 +531,8 @@ describe('ranking', () => {
     position: [23.8, 61.5],
     postalCode: '33100',
     municipality: 'Tampere',
-    metres: { green: 0, forest: 0, lake: 0, grocery: 0 },
-    groceryName: null,
+    metres: { green: 0, forest: 0, lake: 0 },
+    services: servicesAt400(),
     areaName: '',
   };
   const scored = (score: number): ScoredHome => ({

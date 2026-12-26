@@ -14,9 +14,13 @@ single homes by what matters to you. It runs on your own computer, with open dat
 to often, and choose how much each thing counts and what is ideal or unacceptable:
 
 - travel time to each destination, by public transport, car or both
-- the walk to a green area, a forest, a lake and a grocery shop
+- the walk to a green area, a forest, a lake and a grocery shop, and if you like to a school, a daycare, a
+  health centre and a pharmacy
 - price or rent, estimated where none is published
 - availability: how many homes are sold or rented in the area
+
+"Add criterion" lists what is not in use yet, and × takes a criterion away. Many daycares outside Tampere are missing
+from the data, so that criterion works best inside it.
 
 Point at an area to see its strengths and weaknesses at a glance. Save different sets of
 destinations and criteria as named profiles, and switch between them.

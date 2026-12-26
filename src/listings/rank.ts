@@ -1,4 +1,5 @@
 import type { ScoredHome } from '../score';
+import { rankRanges, ranksOf, type RankRange } from '../score/stability';
 import { strings } from '../strings';
 import { formatDate } from '../time';
 import type { Ad, Listing } from './types';
@@ -9,6 +10,8 @@ export interface RankedHome {
   readonly home: ScoredHome | null;
   /** From 1; null without a score of its own. Equal scores share a rank. */
   readonly rank: number | null;
+  /** Ranks when one weight is moved a step; null without a rank, or with one criterion only. */
+  readonly range: RankRange | null;
 }
 
 /** Best first; then those without a score, in the order they were added. */
@@ -20,15 +23,24 @@ export function rankHomes(
   const points = ({ home }: (typeof all)[number]) =>
     home?.scored.result.status === 'scored' ? home.scored.result.score : null;
   const sorted = all.toSorted((a, b) => (points(b) ?? -1) - (points(a) ?? -1));
-  return sorted.map((entry) => {
-    const own = points(entry);
-    // Whole points, as shown.
-    const rank =
-      own === null
-        ? null
-        : 1 + sorted.findIndex((other) => Math.round(points(other) ?? -1) === Math.round(own));
-    return { ...entry, rank };
-  });
+  const ranks = ranksOf(sorted.map(points));
+  // The criteria are the same for all homes, but for the price each is compared with.
+  const criteria = sorted.find(({ home }) => home)?.home?.criteria ?? [];
+  const ranges = rankRanges(
+    sorted.map(({ home }) => home && home.scored.result),
+    criteria,
+  );
+  return sorted.map((entry, index) => ({
+    ...entry,
+    rank: ranks[index] ?? null,
+    range: ranges[index] ?? null,
+  }));
+}
+
+/** For example "2 (1–4)"; null without a rank. */
+export function describeRank({ rank, range }: RankedHome): string | null {
+  if (rank === null) return null;
+  return range ? strings.rankAndRange(rank, range.from, range.to) : String(rank);
 }
 
 /** Homes at the same spot share a marker; each group keeps the order of the ranking. */

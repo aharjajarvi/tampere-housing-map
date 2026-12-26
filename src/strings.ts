@@ -201,6 +201,10 @@ export const strings = {
     `The unacceptable value must be higher than the ideal one, and at most ${max}.`,
   resetScore: 'Reset to starting values',
   bestPlaces: 'Best places',
+  steady: 'steady',
+  dependsOn: (criteria: readonly string[]) => `depends on: ${criteria.join(', ')}`,
+  stabilityNote:
+    '"Steady" places stay among the best, or have one within 1 km that does, when any one weight is moved a step. The others drop out when the weight of a named criterion is.',
   noCriteria: 'Switch on something that matters to see scores.',
   onlyPrice:
     'Price and availability are the same across a postal area, and nothing else counts now. Add a destination to tell places apart.',
@@ -348,7 +352,12 @@ export const strings = {
     'Each home is scored by its own price, and by the travel times and walks of its surroundings, about 200 m across.',
   homesRanked: (ranked: number, all: number) =>
     ranked === all ? `${all} ranked, best first` : `${ranked} of ${all} ranked, best first`,
-  homeRank: (rank: number, all: number) => `#${rank} of ${all} homes`,
+  homeRank: (rank: string, all: number) => `#${rank} of ${all} homes`,
+  rankAndRange: (rank: number, from: number, to: number) =>
+    from === to ? String(rank) : `${rank} (${from}–${to})`,
+  rankRange: (from: number, to: number) => `${from}–${to}`,
+  rankRangeNote:
+    'A range such as 1–4 tells how the rank changes when any one weight is moved a step. Without a range it does not change.',
   homeLine: (rank: string, facts: string) => `Also here: ${rank}${facts}`,
   rankPrefix: (rank: number) => `#${rank} · `,
   euros: (price: number) => `${price.toLocaleString('en-GB')} €`,

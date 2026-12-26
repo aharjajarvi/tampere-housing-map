@@ -28,6 +28,7 @@ import { scoreCard } from './card';
 import { homeCriteria, nearestPlace, typeForRooms, type HomePrice } from './homes';
 import { createScorePanel, type SelectedPlace } from './panel';
 import { listSources, type Fetched } from './sources';
+import { unsettlingCriteria } from './stability';
 import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
 import {
   amenities,
@@ -62,6 +63,8 @@ const INCOMPLETE = `${SCORE}-incomplete`;
 const SELECTED = `${SCORE}-selected`;
 /** Their colours would mix with the score's. */
 const HIDDEN_WHILE_OPEN = ['prices', 'coverage'];
+/** How long settings must rest before the best places are tried with other weights. */
+const STABILITY_DELAY_MS = 150;
 
 export async function loadScoreCells(): Promise<ScoreCell[]> {
   const cells = await loadProcessed<ScoreCell[]>('score/cells.json');
@@ -191,6 +194,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   /** Of the places on the map, for the hover box. */
   let scale: ColorScale | null = null;
   let ascendingScores: readonly number[] = [];
+  let stabilityTimer: ReturnType<typeof setTimeout> | undefined;
   const suspended = new Set<string>();
   const markers = new Map<string, Marker>();
   const { ownStepMin, hostedStepMin } = config.arrivals;
@@ -443,10 +447,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       .sort((a, b) => a - b);
     map.getSource<GeoJSONSource>(SCORE)?.setData(toShapes(all, scale));
     const ranked = all.flatMap(({ place, result }) =>
-      result.status === 'scored' ? [{ ...place, score: result.score }] : [],
+      result.status === 'scored' ? [{ ...place, score: result.score, result }] : [],
     );
+    const best = bestPlaces(ranked, config.bestCount, config.bestSpacingMetres);
     panel.showResults(
-      bestPlaces(ranked, config.bestCount, config.bestSpacingMetres).map((place) => ({
+      best.map((place) => ({
         ...place,
         name: place.areaName,
         isEstimate:
@@ -460,9 +465,21 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
         ? null
         : strings.onlyPrice,
     );
+    // After the map is drawn, and not for every step of a slider on the move.
+    clearTimeout(stabilityTimer);
+    stabilityTimer = setTimeout(() => {
+      const { bestCount, bestSpacingMetres } = config;
+      const unsettling = unsettlingCriteria(ranked, best, criteria, bestCount, bestSpacingMetres);
+      if (unsettling) panel.showStability(new Map([...unsettling].map(describeStability)));
+    }, STABILITY_DELAY_MS);
     showSelected();
     readout.hide();
     notify();
+  }
+
+  function describeStability([cell, ids]: [string, readonly string[]]): [string, string] {
+    const names = criteria.flatMap(({ id, brief }) => (ids.includes(id) ? [brief] : []));
+    return [cell, names.length === 0 ? strings.steady : strings.dependsOn(names)];
   }
 
   function notify(): void {

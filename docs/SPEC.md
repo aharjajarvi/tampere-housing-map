@@ -120,6 +120,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-6.7 | M | Homes for rent or for sale can be imported by pasting copied ads, and more added later. They stay in the browser. |
 | FR-6.8 | M | Imported homes are ranked by the area score with their own price, in a list and on numbered markers. Hovering a marker shows the home, its rank and its points. |
 | FR-6.9 | S | Homes can be kept in several named lists, of which one is shown at a time. Lists can be exported to a file and imported. |
+| FR-6.10 | S | Each ranked home shows how its rank changes when any one weight is moved a step. |
 | FR-6.6 | C | Further sources (alert emails, a licensed feed) plug in without changes outside the listings module. |
 
 ### 4.7 Area score (FR-7, Phase 7)
@@ -141,6 +142,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.13 | S | The panel tells where each kind of data comes from, whether it is on this computer or online, and when a routing engine does not answer. |
 | FR-7.15 | S | The panel is split into three parts, of which one is open at a time: homes, areas and criteria. A routing engine that does not answer is reported in all of them. |
 | FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in every part of the panel. Profiles can be exported to a file and imported. |
+| FR-7.17 | S | Each of the best places tells whether it stays one when any one weight is moved a step, or which criteria it depends on. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ## 5. Non-functional requirements
@@ -348,6 +350,9 @@ beside it, and availability is left out. Travel times and walks are those of the
 within two hexagons of it. Homes are ranked only while the score is set to the same kind of price;
 importing homes of the other kind only switches it to that kind. Equal whole scores share a rank.
 
+Next to a rank is its range, for example "2 (1–4)": the best and worst rank when one weight at a
+time is moved a step (`rankRanges` in `src/score/stability.ts`; see "Does the ranking hold?" in 6.7).
+
 **Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, price, size,
 €/m², difference from the area's average, rooms, floor, year, when free, and a column for each
 criterion in use. Any column sorts; unknown values go last. The average is of non-subsidised
@@ -501,6 +506,11 @@ that really lack a price are mostly in the countryside, where the municipality's
 probably is too high; for Teisko it is the city's 2,700 €/m². Estimates are rounded to
 50 € or 0.5 €, and marked in the details, the hover box and the list of best places. The
 housing price layer shows published prices only.
+
+In points for the price, with the starting limits (measured 26 December 2026 in the same way), an
+estimate for sales is off by a median of 5 to 16 points from other types, and 14 to 23 from the
+municipality; one in five by more than 13 to 37, and 22 to 45. That can move a score more than a step of a
+weight does. Rents are similar in points, as their limits are narrower.
 
 **Availability.** It counts homes of the kind and type chosen for the price, in the whole
 postal area, and stands in for listings until Phase 6. Sales show how many homes like that
@@ -661,6 +671,17 @@ Where they come from, and other details, are in the panel after a click (`src/sc
 
 **Best places.** Take the highest score, skip everything within 1 km of it, and
 repeat until there are ten. Each is named by its postal area.
+
+**Does the ranking hold?** Weights are matters of taste, so a rank that hangs on one of them means
+little. Every weight in use is moved one step down and one up, one at a time, within 1 to 5;
+limits, switches and values stay. A best place is "steady" when a best place is found within
+1 km of it every time. Otherwise it names the criteria that move it out. One criterion
+alone gives no verdict, as its weight changes nothing. Points are known already, so nothing
+is assessed anew: 28 tries over all hexagons, with four destinations by both ways of travel, take about
+0.1 s, and start only when settings have rested for 0.15 s. A change of 20 %, tried first, made
+nearly everything look steady. Estimated prices get no try of their own although they can be further off
+(above): few of the best 3 % of places have one, 4 to 9 % when tried, and those are marked
+"price estimated".
 
 **Code.** `src/score/` holds the overlay. A criterion is a module that turns a hexagon
 into a value or null, so new ones can be added alone; scoring itself is a pure

@@ -4,7 +4,13 @@ import { MotisGeocoder, parseAddress, pickMatch } from '../src/listings/geocode'
 import { etuovi } from '../src/listings/etuovi';
 import { oikotie } from '../src/listings/oikotie';
 import { createHomesPanel } from '../src/listings/panel';
-import { describeHome, groupByPosition, pricePerM2, rankHomes } from '../src/listings/rank';
+import {
+  describeHome,
+  describeRank,
+  groupByPosition,
+  pricePerM2,
+  rankHomes,
+} from '../src/listings/rank';
 import { mergeAds, parseListings } from '../src/listings/store';
 import { aboveArea, columnsFor, createHomesTable, sortHomes } from '../src/listings/table';
 import type { Ad, Listing } from '../src/listings/types';
@@ -479,6 +485,27 @@ describe('ranking', () => {
     ]);
   });
 
+  it('tells how ranks change when a weight is moved a step', () => {
+    const part = (id: string, points: number) => ({ id, value: 0, points, rulesOut: false });
+    const criteria = [criterion('lake', 0), criterion('shop', 0)].map((each) => ({
+      ...each,
+      settings: { ...settings, weight: 2 },
+    }));
+    const points: Record<string, [number, number]> = { a: [90, 30], b: [30, 85], c: [10, 10] };
+    const homes = rankHomes(
+      ['a', 'b', 'c', 'x'].map((id) => listing(id)),
+      ({ id }) => {
+        const own = points[id];
+        if (!own) return null;
+        const parts = [part('lake', own[0]), part('shop', own[1])];
+        const score = (own[0] + own[1]) / 2;
+        const result = { status: 'scored', score, parts } as const;
+        return { scored: { place, result }, criteria, areaPrice: null };
+      },
+    );
+    expect(homes.map(describeRank)).toEqual(['1 (1–2)', '2 (1–2)', '3', null]);
+  });
+
   it('sorts the table by any column, with unknown values last', () => {
     const homes = rankHomes(
       [
@@ -592,7 +619,14 @@ describe('createHomesPanel', () => {
     panel.showImported('done', true);
     expect(input.value).toBe('');
 
-    const row = { rank: 1, address: 'Tie 1', facts: '800 €', result: '70', remark: 'street only' };
+    const row = {
+      rank: 1,
+      range: '1–3',
+      address: 'Tie 1',
+      facts: '800 €',
+      result: '70',
+      remark: 'street only',
+    };
     panel.show({
       rows: [{ ...row, id: 'a' }],
       selected: 'a',
@@ -602,7 +636,7 @@ describe('createHomesPanel', () => {
       picking: null,
     });
     const item = container.querySelector<HTMLButtonElement>('li button');
-    expect(item?.textContent).toBe('1Tie 1800 €street only70');
+    expect(item?.textContent).toBe('11–3Tie 1800 €street only70');
     expect(item?.getAttribute('aria-current')).toBe('true');
     item?.click();
     expect(onSelect).toHaveBeenCalledWith('a');

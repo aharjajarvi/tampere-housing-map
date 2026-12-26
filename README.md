@@ -87,6 +87,9 @@ homes"; repeat for more pages. A home that is on two sites is added once. Homes 
 
 The app fetches no ads itself; check that the site's terms allow what you do with them.
 
+A range after a rank, such as "2 (1–4)", tells how it changes when
+one weight is moved a step.
+
 ## Moving to another browser
 
 Profiles and lists of homes live in one browser. "Manage" next to either has "Export", which

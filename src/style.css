@@ -1021,7 +1021,7 @@ body {
 
 .homes .rank {
   flex: none;
-  width: 22px;
+  width: 28px;
   color: #666;
   text-align: right;
 }
@@ -1083,6 +1083,19 @@ body {
   background: #111;
   box-shadow: 0 0 0 1px #111;
   color: #fff;
+}
+
+/* Room for it from the start, so that the list does not jump when it comes. */
+#score-panel li .verdict {
+  display: block;
+  min-height: 1.3em;
+  white-space: normal;
+}
+
+.homes .range {
+  display: block;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 /* Not at the building itself. */

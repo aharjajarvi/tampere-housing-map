@@ -13,6 +13,7 @@ import { etuovi } from './etuovi';
 import { button, createHomesPanel, type HomeRow } from './panel';
 import {
   describeHome,
+  describeRank,
   groupByPosition,
   isRightOfOccupancy,
   pricePerM2,
@@ -218,12 +219,13 @@ export function addListings(
     showSelected();
   }
 
-  function toRow({ listing, home, rank }: RankedHome): HomeRow {
+  function toRow({ listing, home, rank, range }: RankedHome): HomeRow {
     const { id, address, position, accuracy } = listing;
     const status = home?.scored.result;
     return {
       id,
       rank,
+      range: range && range.from !== range.to ? strings.rankRange(range.from, range.to) : null,
       address,
       facts: describeHome(listing, true),
       result:
@@ -293,7 +295,8 @@ export function addListings(
   function showSelected(): void {
     const found = ranked.find(({ listing }) => listing.id === selected);
     if (!found) return;
-    const { listing, home, rank } = found;
+    const { listing, home } = found;
+    const rank = describeRank(found);
     const { id, address, url, position, accuracy } = listing;
     const result = home ? describeResult(home.scored.result) : strings.scoreIncomplete;
     const actions: HTMLElement[] = [];
@@ -343,7 +346,8 @@ export function addListings(
     // The selected one of several at the same address, or the best.
     const shown = homes.find(({ listing }) => listing.id === selected) ?? homes[0];
     if (!shown) return null;
-    const { listing, home, rank } = shown;
+    const { listing, home } = shown;
+    const rank = describeRank(shown);
     if (!home) return `${listing.address}\n${describeHome(listing, true)}`;
     return scoreCard(
       home.scored,

@@ -89,6 +89,8 @@ export interface ScorePanel {
     message: string | null,
     hint: string | null,
   ): void;
+  /** Whether each of the best places, by cell, holds when weights change a little. */
+  showStability(verdicts: ReadonlyMap<string, string>): void;
   showSelected(place: SelectedPlace | null): void;
 }
 
@@ -135,6 +137,9 @@ export function createScorePanel(
   let isAdding = false;
   let isFull = false;
   const statuses = new Map<string, HTMLElement>();
+  /** Of the best places, by cell. */
+  const verdicts = new Map<string, HTMLElement>();
+  const stabilityNote = note(strings.stabilityNote);
 
   const header = element('header');
   const title = heading('h2', strings.scoreTitle);
@@ -288,6 +293,7 @@ export function createScorePanel(
       );
     },
     showResults(best, scale, message, hint) {
+      verdicts.clear();
       if (message !== null) {
         const text = element('p', 'note');
         text.textContent = message;
@@ -307,6 +313,9 @@ export function createScorePanel(
             estimate.textContent = strings.priceEstimated;
             place.append(' ', estimate);
           }
+          const verdict = element('small', 'verdict');
+          place.append(verdict);
+          verdicts.set(cell, verdict);
           go.append(place, value);
           const item = document.createElement('li');
           item.append(go);
@@ -315,11 +324,19 @@ export function createScorePanel(
       );
       const note = element('p', 'note');
       note.textContent = hint;
+      stabilityNote.hidden = true;
       results.replaceChildren(
         ...(hint === null ? [] : [note]),
-        ...(best.length > 0 ? [list] : []),
+        ...(best.length > 0 ? [list, stabilityNote] : []),
         legend(scale),
       );
+    },
+    showStability(texts) {
+      for (const [cell, text] of texts) {
+        const verdict = verdicts.get(cell);
+        if (verdict) verdict.textContent = text;
+      }
+      stabilityNote.hidden = false;
     },
     showSelected(place) {
       selected.hidden = place === null;

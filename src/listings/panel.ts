@@ -6,6 +6,8 @@ export interface HomeRow {
   readonly id: string;
   /** Null for homes without a score. */
   readonly rank: number | null;
+  /** How the rank changes with the weights; null when it does not. */
+  readonly range: string | null;
   readonly address: string;
   readonly facts: string;
   /** The score, or why there is none. */
@@ -118,6 +120,9 @@ export function createHomesPanel(
           ? []
           : [
               paragraph(strings.homesNote, 'note'),
+              ...(rows.some(({ range }) => range !== null)
+                ? [paragraph(strings.rankRangeNote, 'note')]
+                : []),
               button(strings.removeAllHomes, handlers.onRemoveAll),
             ]),
       );
@@ -146,6 +151,7 @@ function rowItem(row: HomeRow, isSelected: boolean, handlers: Handlers): HTMLEle
   const go = button('', () => handlers.onSelect(row.id));
   if (isSelected) go.setAttribute('aria-current', 'true');
   const rank = span(row.rank === null ? '–' : String(row.rank), 'rank');
+  if (row.range !== null) rank.append(span(row.range, 'range'));
   const text = span('', 'home');
   text.append(span(row.address), span(row.facts, 'facts'));
   if (row.remark !== null) text.append(span(row.remark, 'warning'));

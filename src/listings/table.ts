@@ -1,7 +1,7 @@
 import { strings } from '../strings';
 import { formatDate } from '../time';
 import { button } from './panel';
-import { isRightOfOccupancy, pricePerM2, type RankedHome } from './rank';
+import { describeRank, isRightOfOccupancy, pricePerM2, type RankedHome } from './rank';
 
 /** One column: what it shows, and what it is sorted by. */
 interface Column {
@@ -40,7 +40,8 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
     {
       id: 'rank',
       title: strings.columns.rank,
-      text: ({ rank }) => (rank === null ? strings.noValue : String(rank)),
+      hint: strings.rankRangeNote,
+      text: (home) => describeRank(home) ?? strings.noValue,
       value: ({ rank }) => rank,
     },
     {

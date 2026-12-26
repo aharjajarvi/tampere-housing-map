@@ -304,7 +304,8 @@ for trips; what the walks are used for is in 6.3.
 
 The origin is set by clicking a spot with no line or stop under it, with "Choose
 this stop" in a stop's popup, or by dragging the marker anywhere. A click that
-closes a popup does not move the origin.
+closes a popup does not move the origin, unless the popup has moved out of view.
+Opening or closing Find places closes the popup.
 
 Done in the browser, from the provider's stop list.
 

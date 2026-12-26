@@ -32,7 +32,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/attributions.ts` | Credits of data sources in the language in use |
 | `src/dom.ts`, `src/undo.ts`, `src/sheet.ts` | Helpers for building the interface; taking back the last change; the panel's heights on phones |
 | `src/geo.ts` | Shared coordinate type and distance |
-| `src/map/` | Base map creation, Finnish place names, hatching pattern |
+| `src/map/` | Base map creation, Finnish place names, hatching pattern, popups |
 | `src/layers/` | Overlay type, layer registry, layer panel |
 | `src/coverage/` | Reachable area: grid computation, walks along streets, typical time over an hour, two places together, request handling, colour scale, transfer boundaries, controls |
 | `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |

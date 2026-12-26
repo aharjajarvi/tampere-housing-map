@@ -2,6 +2,7 @@ import { Marker, type Map as MapLibreMap } from 'maplibre-gl';
 import { originColors } from './config';
 import type { LonLat } from './geo';
 import type { LayerRegistry } from './layers/registry';
+import { isClosingPopup } from './map/popup';
 import { strings } from './strings';
 
 type Listener = (origin: LonLat | null) => void;
@@ -110,7 +111,7 @@ export function addOriginPicking(
       return;
     }
     // This click closes the popup; it should not also move the origin.
-    if (map.getContainer().querySelector('.maplibregl-popup')) return;
+    if (isClosingPopup(map.getContainer())) return;
     if (registry.isClickable(event.point)) return;
     first.set(event.lngLat.wrap().toArray());
   });

@@ -15,6 +15,7 @@ import type { LonLat } from '../geo';
 import { colorLegend } from '../layers/legend';
 import type { LayerRegistry } from '../layers/registry';
 import { hatching, hatchingCss } from '../map/hatching';
+import { closePopup, isClosingPopup } from '../map/popup';
 import type { PriceData } from '../prices';
 import { colorOf, type ColorScale } from '../quantiles';
 import type { Readout } from '../readout';
@@ -934,6 +935,8 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     if (open === isOpen) return;
     isOpen = open;
     previewFrom(null, null);
+    // It belongs to the view being left.
+    closePopup();
     container.hidden = !open;
     document.body.classList.toggle('score-open', open);
     legend.hidden = !open;
@@ -990,7 +993,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       use(position);
       return;
     }
-    if (map.getContainer().querySelector('.maplibregl-popup')) return;
+    if (isClosingPopup(map.getContainer())) return;
     if (registry.isClickable(event.point)) return;
     const cell = cellAt(position);
     select(scored?.has(cell) ? cell : null);

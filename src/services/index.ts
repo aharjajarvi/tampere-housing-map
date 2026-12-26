@@ -1,8 +1,9 @@
-import { Popup, type FilterSpecification, type Map as MapLibreMap } from 'maplibre-gl';
+import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { attributions } from '../attributions';
 import { serviceStyle as config } from '../config';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
+import { openPopup } from '../map/popup';
 import { strings } from '../strings';
 import { drawIcon, iconElement } from './icons';
 import {
@@ -54,15 +55,14 @@ export function addServices(
       const place = places.get(Number(features?.[0]?.properties.id));
       if (!place) return;
       const [lon = 0, lat = 0] = place.geometry.coordinates;
-      const popup = new Popup({ maxWidth: '280px' })
-        .setLngLat([lon, lat])
-        .setDOMContent(
-          servicePopup(place.properties, () => {
-            onStartHere([lon, lat]);
-            popup.remove();
-          }),
-        )
-        .addTo(map);
+      const popup = openPopup(
+        map,
+        [lon, lat],
+        servicePopup(place.properties, () => {
+          onStartHere([lon, lat]);
+          popup.remove();
+        }),
+      );
     },
   });
 }

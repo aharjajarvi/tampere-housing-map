@@ -1,7 +1,8 @@
-import { Popup, type Map as MapLibreMap } from 'maplibre-gl';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import { attributions } from '../attributions';
 import { baseMap, parks as style } from '../config';
 import type { Overlay } from '../layers/types';
+import { openPopup } from '../map/popup';
 import { strings } from '../strings';
 import type { ParkCollection, ParkProperties } from './types';
 
@@ -37,7 +38,7 @@ export function parksOverlay(map: MapLibreMap, data: ParkCollection): Overlay {
     onClick({ features, lngLat }) {
       const park = parks.get(String(features?.[0]?.properties.parkId));
       if (!park) return;
-      new Popup({ maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(parkPopup(park)).addTo(map);
+      openPopup(map, lngLat, parkPopup(park));
     },
   };
 }

@@ -1,6 +1,7 @@
-import { Popup, type GeoJSONSource, type LngLat, type Map as MapLibreMap } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
+import { openPopup } from '../map/popup';
 import { finnishDate } from '../time';
 import { lineIndex, type TransitData } from './data';
 import { LINES, STOPS, linesOverlay, stopsOverlay } from './overlays';
@@ -33,10 +34,6 @@ export function addTransit(
     panel.update(view);
   }
 
-  function openPopup(at: LngLat | [number, number], content: HTMLElement): Popup {
-    return new Popup({ maxWidth: '280px' }).setLngLat(at).setDOMContent(content).addTo(map);
-  }
-
   const timetable = createTimetableDialog(lines, finnishDate());
   document.body.append(timetable.element);
 
@@ -52,6 +49,7 @@ export function addTransit(
         change({ selectedLine: first.routeId });
       } else if (hit.length > 1) {
         const popup = openPopup(
+          map,
           event.lngLat,
           lineChoicePopup(hit, (selectedLine) => {
             change({ selectedLine });
@@ -70,6 +68,7 @@ export function addTransit(
         .filter((line): line is LineProperties => line !== undefined);
       const [lon = 0, lat = 0] = stop.geometry.coordinates;
       const popup = openPopup(
+        map,
         [lon, lat],
         stopPopup(
           stop.properties,

@@ -26,6 +26,12 @@ export interface Ad {
 /** How well the position is known: the building, its street only, or set by the user. */
 export type Accuracy = 'building' | 'street' | 'user';
 
+export const ratings = ['yes', 'maybe', 'no'] as const;
+/** What the user thinks of a home. It does not change the score. */
+export type Rating = (typeof ratings)[number];
+
+export const MAX_NOTE_LENGTH = 2000;
+
 /** A saved home (spec section 6.4). */
 export interface Listing extends Ad {
   /** Stable within the tool. */
@@ -38,6 +44,10 @@ export interface Listing extends Ad {
   /** Days, YYYY-MM-DD. */
   readonly firstSeen: string;
   readonly lastSeen: string;
+  /** Null until the user gives one. */
+  readonly rating: Rating | null;
+  /** The user's own words; empty when there are none. */
+  readonly note: string;
 }
 
 /** Turns what the user gives into ads. Each way in is one of these. */

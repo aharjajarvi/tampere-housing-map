@@ -36,6 +36,11 @@ export interface SelectedPlace {
   readonly parts: readonly PartText[];
   /** Goes below the title. */
   readonly facts?: string;
+  /**
+   * Controls with a state of their own, such as a text field. While the same element is
+   * given again it stays in place, with its focus and what is being typed.
+   */
+  readonly controls?: HTMLElement;
   /** Goes last. */
   readonly actions?: readonly HTMLElement[];
 }
@@ -352,13 +357,11 @@ export function createScorePanel(
       result.append(strong);
       const actions = element('div', 'actions');
       actions.append(...(place.actions ?? []));
-      selected.replaceChildren(
-        top,
-        ...(place.facts === undefined ? [] : [note(place.facts)]),
-        result,
-        partTable(place.parts),
-        ...(place.actions ? [actions] : []),
-      );
+      const { controls } = place;
+      for (const child of [...selected.children]) if (child !== controls) child.remove();
+      if (controls && !controls.parentElement) selected.append(controls);
+      selected.prepend(top, ...(place.facts === undefined ? [] : [note(place.facts)]), result);
+      selected.append(partTable(place.parts), ...(place.actions ? [actions] : []));
     },
   };
 }

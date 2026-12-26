@@ -573,6 +573,23 @@ describe('createScorePanel', () => {
     input?.dispatchEvent(new Event('input'));
   }
 
+  it('keeps a field of the selected home, and what is typed in it, when details change', () => {
+    const { container, panel } = open(settings);
+    document.body.append(container);
+    const controls = document.createElement('textarea');
+    const details = { title: 'Tie 1', result: 'Score 5', parts: [], controls, actions: [] };
+    panel.showSelected(details);
+    controls.focus();
+    controls.value = 'half a not';
+    panel.showSelected({ ...details, result: 'Score 6', facts: 'new' });
+    expect(document.activeElement).toBe(controls);
+    expect(controls.value).toBe('half a not');
+    expect(container.querySelector('.score-selected')?.textContent).toContain('Score 6');
+    expect(container.querySelector('.score-selected')?.textContent).not.toContain('Score 5');
+    panel.showSelected({ title: 'Elsewhere', result: '', parts: [] });
+    expect(controls.isConnected).toBe(false);
+  });
+
   it('passes on valid limits only, and says what is wrong with others', () => {
     const { container, handlers } = open(settings);
     const [row, availability] = [...container.querySelectorAll('.criterion')].slice(-2);

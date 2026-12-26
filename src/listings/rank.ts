@@ -8,13 +8,16 @@ export interface RankedHome {
   readonly listing: Listing;
   /** Null when there is no position, or nothing to score it by. */
   readonly home: ScoredHome | null;
-  /** From 1; null without a score of its own. Equal scores share a rank. */
+  /** From 1; null without a score, or when rated "no". Equal scores share a rank. */
   readonly rank: number | null;
   /** Ranks when one weight is moved a step; null without a rank, or with one criterion only. */
   readonly range: RankRange | null;
 }
 
-/** Best first; then those without a score, in the order they were added. */
+/**
+ * Best first; then those without a score, in the order they were added; last those rated
+ * "no", which have no rank, so that the others move up.
+ */
 export function rankHomes(
   listings: readonly Listing[],
   score: (listing: Listing) => ScoredHome | null,
@@ -22,12 +25,15 @@ export function rankHomes(
   const all = listings.map((listing) => ({ listing, home: score(listing) }));
   const points = ({ home }: (typeof all)[number]) =>
     home?.scored.result.status === 'scored' ? home.scored.result.score : null;
-  const sorted = all.toSorted((a, b) => (points(b) ?? -1) - (points(a) ?? -1));
-  const ranks = ranksOf(sorted.map(points));
+  const isOut = ({ listing }: (typeof all)[number]) => listing.rating === 'no';
+  const sorted = all.toSorted(
+    (a, b) => Number(isOut(a)) - Number(isOut(b)) || (points(b) ?? -1) - (points(a) ?? -1),
+  );
+  const ranks = ranksOf(sorted.map((entry) => (isOut(entry) ? null : points(entry))));
   // The criteria are the same for all homes, but for the price each is compared with.
   const criteria = sorted.find(({ home }) => home)?.home?.criteria ?? [];
   const ranges = rankRanges(
-    sorted.map(({ home }) => home && home.scored.result),
+    sorted.map((entry) => (entry.home && !isOut(entry) ? entry.home.scored.result : null)),
     criteria,
   );
   return sorted.map((entry, index) => ({

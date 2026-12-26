@@ -121,6 +121,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-6.8 | M | Imported homes are ranked by the area score with their own price, in a list and on numbered markers. Hovering a marker shows the home, its rank and its points. |
 | FR-6.9 | S | Homes can be kept in several named lists, of which one is shown at a time. Lists can be exported to a file and imported. |
 | FR-6.10 | S | Each ranked home shows how its rank changes when any one weight is moved a step. |
+| FR-6.11 | S | Each home can be rated yes, maybe or no, and has a free note. Both are kept, exported and imported with its list. Homes rated "no" are not ranked. The list, table and map can be filtered by rating. |
 | FR-6.6 | C | Further sources (alert emails, a licensed feed) plug in without changes outside the listings module. |
 
 ### 4.7 Area score (FR-7, Phase 7)
@@ -353,9 +354,17 @@ importing homes of the other kind only switches it to that kind. Equal whole sco
 Next to a rank is its range, for example "2 (1–4)": the best and worst rank when one weight at a
 time is moved a step (`rankRanges` in `src/score/stability.ts`; see "Does the ranking hold?" in 6.7).
 
-**Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, price, size,
+**Ratings and notes** (`verdict.ts`). A rating is yes, maybe, no or none, and a note has at most
+2,000 characters. Neither changes the score. A home rated "no" loses its rank, goes last and
+is faded, and the others move up; it is kept, so that pasting its ad again does not bring it
+back as new. The details are drawn anew whenever scores change, but the note's field stays in
+place, and saving a note redraws nothing, so that typing and the click after it are never
+lost. The filter by rating lasts for the visit, and shows all homes again when new ones are
+added. Notes are in exported files, which the app says where files are exported.
+
+**Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, rating, price, size,
 €/m², difference from the area's average, rooms, floor, year, when free, and a column for each
-criterion in use. Any column sorts; unknown values go last. The average is of non-subsidised
+criterion in use, and the note. Any column sorts; unknown values go last. The average is of non-subsidised
 homes (*vapaarahoitteiset*), or an estimate, and the ads do not say which kind they are.
 
 The table is as wide as its columns need, up to the width of the window.

@@ -87,7 +87,8 @@ homes"; repeat for more pages. A home that is on two sites is added once. Homes 
 
 The app fetches no ads itself; check that the site's terms allow what you do with them.
 
-A range after a rank, such as "2 (1–4)", tells how it changes when
+Select a home to rate it yes, maybe or no and to write a note. The score stays as it is, but
+homes rated "no" are not ranked. A range after a rank, such as "2 (1–4)", tells how it changes when
 one weight is moved a step.
 
 ## Moving to another browser
@@ -99,7 +100,7 @@ keep a backup.
 ## Privacy
 
 Your destinations, criteria and homes are saved only in your browser, and in the files you
-export. Without an engine of
+export, which hold your notes on homes too. Without an engine of
 your own, the places you measure travel times from or to are sent to Transitous. Addresses
 of homes are only ever looked up on your own engine. The background map is loaded from
 OpenFreeMap, and the nature and green cover layers from Syke and the City of Tampere.

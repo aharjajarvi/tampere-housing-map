@@ -25,6 +25,7 @@ import { mergeAds, parseListings } from './store';
 import { adLink, createHomesTable } from './table';
 import { vuokraovi } from './vuokraovi';
 import type { AdReader, Listing } from './types';
+import { createVerdict, passes, type RatingFilter, type VerdictControls } from './verdict';
 
 /** Ways of reading what the user pastes. Text from several sites can be pasted at once. */
 const readers: readonly AdReader[] = [vuokraovi, oikotie, etuovi];
@@ -50,6 +51,10 @@ export function addListings(
   let listings = lists.active.content;
   let ranked: readonly RankedHome[] = [];
   let selected: string | null = null;
+  /** For the visit only, so that no home stays hidden unnoticed. */
+  let filter: RatingFilter = 'all';
+  /** Of the selected home. The same home can be on two lists, with a note on each. */
+  let verdict: { readonly key: string; readonly controls: VerdictControls } | null = null;
   let picking: string | null = null;
   /** Addresses that remain to be looked up, while that goes on. */
   let searching = 0;
@@ -81,7 +86,12 @@ export function addListings(
     onImport: importAds,
     onSelect: (id) => select(id, true),
     onPoint: highlight,
-    onTable: () => table.open(),
+    onTable() {
+      // Notes are saved without drawing anything anew.
+      refresh();
+      table.open();
+    },
+    onFilter: setFilter,
     onRemoveAll() {
       if (!window.confirm(strings.confirmRemoveAll(listings.length))) return;
       stopPicking();
@@ -95,8 +105,17 @@ export function addListings(
     },
   });
 
-  const table = createHomesTable({ onSelect: (id) => select(id, true), onRemove: remove });
+  const table = createHomesTable({
+    onSelect: (id) => select(id, true),
+    onRemove: remove,
+    onFilter: setFilter,
+  });
   document.body.append(table.element);
+
+  function setFilter(next: RatingFilter): void {
+    filter = next;
+    refresh();
+  }
 
   function importAds(text: string, html: string): void {
     const today = finnishDate();
@@ -121,6 +140,8 @@ export function addListings(
     const needsKind = kind && !kinds.has(score.priceKind) ? kind : null;
     const result = strings.importResult(added, known);
     panel.showImported(needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result, true);
+    // New homes have no rating yet, and should be seen.
+    if (added > 0) filter = 'all';
     change(next);
     if (needsKind) score.setPriceKind(needsKind);
     void findAddresses().then(showAll);
@@ -140,6 +161,16 @@ export function addListings(
 
   function update(id: string, next: Partial<Listing>): void {
     change(listings.map((listing) => (listing.id === id ? { ...listing, ...next } : listing)));
+  }
+
+  /**
+   * Draws nothing anew: a click right after typing would land on a button that is gone, and
+   * nothing but the note itself shows the note.
+   */
+  function saveNote(id: string, note: string): void {
+    listings = listings.map((listing) => (listing.id === id ? { ...listing, note } : listing));
+    lists.save(listings);
+    switcher.refresh();
   }
 
   /** One address at a time; homes appear on the map together at the end. */
@@ -194,9 +225,12 @@ export function addListings(
       if (!position || kind !== score.priceKind) return null;
       return score.scoreHome(position, { kind, perM2: pricePerM2(listing), rooms: listing.rooms });
     });
-    const count = ranked.filter(({ rank }) => rank !== null).length;
+    const count = countRanked(ranked);
+    const shown = ranked.filter(({ listing }) => passes(listing, filter));
     panel.show({
-      rows: ranked.map(toRow),
+      rows: shown.map(toRow),
+      hasHomes: listings.length > 0,
+      filter,
       selected,
       messages: [
         ...(searching > 0 ? [strings.findingAddresses(searching)] : []),
@@ -207,6 +241,9 @@ export function addListings(
         ...(count === 0 && (listings.length === 0 || needsKind)
           ? []
           : [score.isWaiting ? strings.scoreWaiting : strings.homesRanked(count, listings.length)]),
+        ...(shown.length === listings.length
+          ? []
+          : [strings.homesShown(shown.length, listings.length)]),
         ...(listings.some(isRightOfOccupancy) ? [strings.occupancyNote] : []),
         ...(listings.length === 0 || score.hasDestinations ? [] : [strings.noDestinations]),
       ],
@@ -214,13 +251,13 @@ export function addListings(
       canRetry: hasSearchFailed,
       picking: listings.find(({ id }) => id === picking)?.address ?? null,
     });
-    table.show(ranked, selected);
-    showMarkers(groupByPosition(ranked));
+    table.show(shown, selected, filter, listings.length > 0);
+    showMarkers(groupByPosition(shown));
     showSelected();
   }
 
   function toRow({ listing, home, rank, range }: RankedHome): HomeRow {
-    const { id, address, position, accuracy } = listing;
+    const { id, address, position, accuracy, rating } = listing;
     const status = home?.scored.result;
     return {
       id,
@@ -234,6 +271,7 @@ export function addListings(
           : status
             ? describeResult(status)
             : '',
+      rating,
       remark: !position
         ? strings.notOnMap
         : accuracy === 'street'
@@ -255,6 +293,7 @@ export function addListings(
       element.className = 'home-marker';
       element.classList.toggle('is-top', best.rank !== null && best.rank <= TOP_COUNT);
       element.classList.toggle('is-street', best.listing.accuracy === 'street');
+      element.classList.toggle('is-out', best.listing.rating === 'no');
       element.dataset.ids = group.map(({ listing }) => listing.id).join(' ');
       element.textContent = `${best.rank ?? '–'}${group.length > 1 ? '+' : ''}`;
       // The best lie on top.
@@ -300,6 +339,15 @@ export function addListings(
     const { id, address, url, position, accuracy } = listing;
     const result = home ? describeResult(home.scored.result) : strings.scoreIncomplete;
     const actions: HTMLElement[] = [];
+    const key = `${lists.active.id} ${id}`;
+    if (verdict?.key !== key) {
+      const controls = createVerdict(listing, {
+        onRating: (rating) => update(id, { rating }),
+        onNote: (text) => saveNote(id, text),
+      });
+      verdict = { key, controls };
+    }
+    verdict.controls.show(listing.rating);
     if (url !== null) actions.push(adLink(url));
     actions.push(
       button(position ? strings.moveOnMap : strings.setOnMap, () => startPicking(id)),
@@ -317,6 +365,7 @@ export function addListings(
         result:
           rank === null ? result : `${result}, ${strings.homeRank(rank, countRanked(ranked))}`,
         parts: home ? describeParts(home.scored, home.criteria) : [],
+        controls: verdict.controls.element,
         actions,
       },
       deselect,
@@ -355,7 +404,10 @@ export function addListings(
       { color: score.colorOf(home), topShare: null },
       {
         name: listing.address,
-        facts: describeHome(listing),
+        facts: [
+          describeHome(listing),
+          ...(listing.rating === null ? [] : [strings.rated[listing.rating]]),
+        ].join(' · '),
         rank: rank === null ? '' : strings.homeRank(rank, countRanked(ranked)),
         others: homes
           .filter((other) => other !== shown)

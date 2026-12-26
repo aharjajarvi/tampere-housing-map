@@ -14,10 +14,12 @@ import {
 import { mergeAds, parseListings } from '../src/listings/store';
 import { aboveArea, columnsFor, createHomesTable, sortHomes } from '../src/listings/table';
 import type { Ad, Listing } from '../src/listings/types';
+import { createVerdict, passes, type RatingFilter } from '../src/listings/verdict';
 import { vuokraovi } from '../src/listings/vuokraovi';
 import type { ScoredHome } from '../src/score';
 import { homeCriteria, nearestPlace } from '../src/score/homes';
 import type { Criterion, Place } from '../src/score/view';
+import { fromFile, toFile } from '../src/shelf';
 
 /** Made up, in the form of a copied results page. */
 const TEXT = `
@@ -76,6 +78,8 @@ const listing = (id: string, change: Partial<Listing> = {}): Listing => ({
   accuracy: 'building',
   firstSeen: '2026-12-25',
   lastSeen: '2026-12-25',
+  rating: null,
+  note: '',
   ...change,
 });
 
@@ -381,6 +385,64 @@ describe('saved homes', () => {
   });
 });
 
+describe('ratings and notes', () => {
+  const how = { source: 'test', today: '2026-12-27' };
+  const rated = listing('a', { rating: 'maybe', note: 'Ask about the lift' });
+
+  it('are filled in for homes saved before there were any', () => {
+    const old = JSON.parse(
+      JSON.stringify({ ...rated, rating: undefined, note: undefined }),
+    ) as unknown;
+    expect(parseListings([old])).toEqual([{ ...rated, rating: null, note: '' }]);
+  });
+
+  it('are reset when damaged, without losing the home', () => {
+    const damaged = [{ ...rated, rating: 'great', note: 5 }];
+    expect(parseListings(damaged)).toEqual([{ ...rated, rating: null, note: '' }]);
+    const [long] = parseListings([{ ...rated, note: 'x'.repeat(3000) }]) ?? [];
+    expect(long?.note).toHaveLength(2000);
+  });
+
+  it('are kept when the ad is pasted again', () => {
+    const { listings, known } = mergeAds([rated], [ad({ buildYear: 1991 })], how);
+    expect(known).toBe(1);
+    expect(listings).toEqual([{ ...rated, buildYear: 1991, lastSeen: how.today }]);
+  });
+
+  it('go into an exported file and come back', () => {
+    const file = toFile('homeLists', [{ name: 'Mine', content: [rated] }]);
+    expect(fromFile('homeLists', file, parseListings)).toEqual([
+      { name: 'Mine', content: [rated] },
+    ]);
+  });
+
+  it('choose what is shown', () => {
+    const shown = (filter: RatingFilter) =>
+      ([null, 'yes', 'maybe', 'no'] as const).filter((rating) => passes({ rating }, filter));
+    expect(shown('all')).toHaveLength(4);
+    expect(shown('without-no')).toEqual([null, 'yes', 'maybe']);
+    expect(shown('liked')).toEqual(['yes', 'maybe']);
+  });
+
+  it('are passed on as they are given, and a rating pressed again is taken back', () => {
+    const onRating = vi.fn();
+    const onNote = vi.fn();
+    const { element, show } = createVerdict(rated, { onRating, onNote });
+    show('maybe');
+    const [yes, maybe] = element.querySelectorAll('button');
+    expect(maybe?.getAttribute('aria-pressed')).toBe('true');
+    yes?.click();
+    maybe?.click();
+    expect(onRating.mock.calls).toEqual([['yes'], [null]]);
+    const input = element.querySelector('textarea');
+    if (!input) throw new Error('no field');
+    expect(input.value).toBe('Ask about the lift');
+    input.value = 'Third floor';
+    input.dispatchEvent(new Event('input'));
+    expect(onNote).toHaveBeenCalledWith('Third floor');
+  });
+});
+
 describe('address search', () => {
   const inTampere = [{ name: 'Tampere', adminLevel: 8 }];
   const wanted = { street: 'Sotilaankuja', number: '7', municipality: 'Tampere' };
@@ -485,6 +547,23 @@ describe('ranking', () => {
     ]);
   });
 
+  it('leaves out homes rated "no" and puts them last', () => {
+    const scores: Record<string, number> = { a: 90, b: 80, c: 70 };
+    const homes = rankHomes(
+      [listing('a', { rating: 'no' }), listing('b'), listing('x'), listing('c')],
+      ({ id }) => {
+        const score = scores[id];
+        return score === undefined ? null : scored(score);
+      },
+    );
+    expect(homes.map(({ listing: { id }, rank }) => [id, rank])).toEqual([
+      ['b', 1],
+      ['c', 2],
+      ['x', null],
+      ['a', null],
+    ]);
+  });
+
   it('tells how ranks change when a weight is moved a step', () => {
     const part = (id: string, points: number) => ({ id, value: 0, points, rulesOut: false });
     const criteria = [criterion('lake', 0), criterion('shop', 0)].map((each) => ({
@@ -530,11 +609,13 @@ describe('ranking', () => {
   it('shows the table, and hands on what is chosen in it', () => {
     const onSelect = vi.fn();
     const onRemove = vi.fn();
-    const table = createHomesTable({ onSelect, onRemove });
+    const table = createHomesTable({ onSelect, onRemove, onFilter: () => undefined });
     document.body.append(table.element);
     table.show(
       rankHomes([listing('a'), listing('b', { areaM2: 80 })], () => null),
       'a',
+      'all',
+      true,
     );
     table.open();
     const click = (selector: string) =>
@@ -604,6 +685,7 @@ describe('createHomesPanel', () => {
       onSelect,
       onPoint: none,
       onTable: none,
+      onFilter: none,
       onRemoveAll: none,
       onKind: none,
       onRetry: none,
@@ -625,10 +707,13 @@ describe('createHomesPanel', () => {
       address: 'Tie 1',
       facts: '800 €',
       result: '70',
+      rating: null,
       remark: 'street only',
     };
     panel.show({
       rows: [{ ...row, id: 'a' }],
+      hasHomes: true,
+      filter: 'all',
       selected: 'a',
       messages: ['1 ranked'],
       needsKind: null,

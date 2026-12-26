@@ -1,4 +1,4 @@
-import type { Ad, Listing } from './types';
+import { MAX_NOTE_LENGTH, ratings, type Ad, type Listing } from './types';
 
 /** Saved homes, without any that are damaged. Null for something else. */
 export function parseListings(saved: unknown): Listing[] | null {
@@ -40,7 +40,8 @@ export function mergeAds(
     }
     const id = crypto.randomUUID();
     const dates = { firstSeen: today, lastSeen: today };
-    listings.push({ ...ad, id, source, position: null, accuracy: null, ...dates });
+    const unknown = { position: null, accuracy: null, rating: null, note: '' };
+    listings.push({ ...ad, id, source, ...unknown, ...dates });
     added++;
   }
   return { listings, added, known: seen.size };
@@ -102,10 +103,17 @@ function combine(old: Listing, ad: Ad): Listing {
   };
 }
 
-/** Saved before there were floors and several sites. */
+/** Fills in what earlier versions did not save. A damaged rating or note does not lose the home. */
 function upgrade(saved: unknown): unknown {
-  if (typeof saved !== 'object' || saved === null || 'floor' in saved) return saved;
-  return { ...saved, floor: null, source: 'vuokraovi' };
+  if (typeof saved !== 'object' || saved === null) return saved;
+  const { rating, note } = saved as Partial<Record<keyof Listing, unknown>>;
+  return {
+    ...saved,
+    // Saved before there were floors and several sites.
+    ...('floor' in saved ? {} : { floor: null, source: 'vuokraovi' }),
+    rating: ratings.find((known) => known === rating) ?? null,
+    note: typeof note === 'string' ? note.slice(0, MAX_NOTE_LENGTH) : '',
+  };
 }
 
 function isListing(value: unknown): value is Listing {

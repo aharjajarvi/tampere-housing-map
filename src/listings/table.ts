@@ -1,6 +1,8 @@
 import { strings } from '../strings';
 import { formatDate } from '../time';
 import { button } from './panel';
+import { ratings } from './types';
+import { createFilter, type RatingFilter } from './verdict';
 import { describeRank, isRightOfOccupancy, pricePerM2, type RankedHome } from './rank';
 
 /** One column: what it shows, and what it is sorted by. */
@@ -56,6 +58,14 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
           : strings.noValue;
       },
       value: score,
+    },
+    {
+      id: 'rating',
+      title: strings.columns.rating,
+      text: ({ listing: { rating } }) =>
+        rating === null ? strings.noValue : strings.ratings[rating],
+      // "Yes" first.
+      value: ({ listing: { rating } }) => (rating === null ? null : ratings.indexOf(rating)),
     },
     {
       id: 'address',
@@ -152,6 +162,13 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
           value,
         };
       }),
+    {
+      id: 'note',
+      title: strings.columns.note,
+      isText: true,
+      text: ({ listing: { note } }) => note.trim(),
+      value: ({ listing: { note } }) => note.trim() || null,
+    },
   ];
   // Ads of homes for sale do not tell when they come free.
   const hasDates = homes.some(({ listing }) => listing.available !== null);
@@ -181,12 +198,19 @@ interface Handlers {
   /** The user wants to see a home on the map. */
   onSelect(id: string): void;
   onRemove(id: string): void;
+  onFilter(filter: RatingFilter): void;
 }
 
 export interface HomesTable {
   readonly element: HTMLDialogElement;
   open(): void;
-  show(homes: readonly RankedHome[], selected: string | null): void;
+  /** `homes` are those that pass the filter; `hasHomes` tells whether there are any at all. */
+  show(
+    homes: readonly RankedHome[],
+    selected: string | null,
+    filter: RatingFilter,
+    hasHomes: boolean,
+  ): void;
 }
 
 /** All homes side by side, over the map. A click on a column's title sorts by it. */
@@ -208,7 +232,8 @@ export function createHomesTable(handlers: Handlers): HomesTable {
   const frame = document.createElement('div');
   frame.className = 'homes-table-frame';
   frame.append(table);
-  dialog.append(header, note, frame);
+  const filterChoice = createFilter(handlers.onFilter);
+  dialog.append(header, note, filterChoice.element, frame);
   // A click outside the box lands on the dialog itself.
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
@@ -248,6 +273,7 @@ export function createHomesTable(handlers: Handlers): HomesTable {
       const { id, address, url } = home.listing;
       const row = document.createElement('tr');
       row.classList.toggle('is-selected', id === selected);
+      row.classList.toggle('is-out', home.listing.rating === 'no');
       for (const column of columns) {
         const cell = row.insertCell();
         const text = column.text(home);
@@ -260,6 +286,11 @@ export function createHomesTable(handlers: Handlers): HomesTable {
           go.className = 'link';
           cell.append(go);
         } else cell.textContent = text;
+        if (column.id === 'note') {
+          cell.className = 'is-text home-note';
+          // It may be cut short.
+          cell.title = text;
+        }
       }
       const actions = row.insertCell();
       if (url !== null) actions.append(adLink(url), ' ');
@@ -282,11 +313,12 @@ export function createHomesTable(handlers: Handlers): HomesTable {
       render();
       dialog.showModal();
     },
-    show(next, id) {
+    show(next, id, filter, hasHomes) {
       homes = next;
       selected = id;
+      filterChoice.show(filter);
       if (!dialog.open) return;
-      if (homes.length === 0) dialog.close();
+      if (!hasHomes) dialog.close();
       else render();
     },
   };

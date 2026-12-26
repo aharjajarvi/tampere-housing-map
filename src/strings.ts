@@ -312,7 +312,7 @@ export const strings = {
       add: 'New list',
       all: 'Home lists',
       confirmDelete: (name: string) => `Delete the list "${name}" and its homes?`,
-      note: 'Copied ads are added to the chosen list.',
+      note: 'Copied ads are added to the chosen list. Exported files hold your ratings and notes too.',
       nothingInFile: 'No lists of homes were found in the file.',
       imported: (added: number, known: number) =>
         `${added} ${added === 1 ? 'list' : 'lists'} added${known > 0 ? `, ${known} there already` : ''}.`,
@@ -320,6 +320,18 @@ export const strings = {
   },
 
   homes: 'Homes to compare',
+  ratings: { yes: 'Yes', maybe: 'Maybe', no: 'No' },
+  rated: { yes: 'rated yes', maybe: 'rated maybe', no: 'rated no, not ranked' },
+  ratingOf: (address: string) => `Your rating of ${address}`,
+  noteOn: (address: string) => `Your note on ${address}`,
+  notePlaceholder: 'Your note',
+  show: 'Show',
+  ratingFilters: {
+    all: 'All homes',
+    'without-no': 'All but "no"',
+    liked: 'Only "yes" and "maybe"',
+  },
+  homesShown: (shown: number, all: number) => `Showing ${shown} of ${all} homes, by your rating.`,
   importHomes: 'Add homes from copied ads',
   importHint:
     'On a page of ads for rent or for sale, select everything, copy it and paste it here. Add more pages the same way. Homes are saved only in this browser.',
@@ -378,6 +390,8 @@ export const strings = {
   columns: {
     rank: '#',
     score: 'Score',
+    rating: 'Rating',
+    note: 'Note',
     address: 'Address',
     price: '€',
     area: 'm²',

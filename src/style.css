@@ -1098,6 +1098,86 @@ body {
   white-space: nowrap;
 }
 
+/* What the user thinks of a home. */
+.verdict-controls {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.verdict-controls textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  resize: vertical;
+}
+
+.ratings {
+  display: flex;
+  gap: 6px;
+}
+
+#score-panel .rating[aria-pressed='true'] {
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+#score-panel .rating-yes[aria-pressed='true'] {
+  background: #1f7a3d;
+}
+
+#score-panel .rating-maybe[aria-pressed='true'] {
+  background: #8a5a00;
+}
+
+#score-panel .rating-no[aria-pressed='true'] {
+  background: #555;
+}
+
+.home .rated {
+  color: #555;
+  font-size: 12px;
+}
+
+.home .rated-yes {
+  color: #1f7a3d;
+}
+
+.home .rated-maybe {
+  color: #8a5a00;
+}
+
+.rating-filter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.homes-table > .rating-filter {
+  padding: 0 16px 8px;
+}
+
+#score-panel .is-out .rank,
+#score-panel .is-out .home,
+#score-panel .is-out strong,
+.homes-table tr.is-out {
+  opacity: 0.6;
+}
+
+/* MapLibre sets the opacity of markers itself. */
+.home-marker.is-out {
+  opacity: 0.5 !important;
+}
+
+.homes-table .home-note {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+}
+
 /* Not at the building itself. */
 .home-marker.is-street {
   border-style: dashed;

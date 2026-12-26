@@ -1,5 +1,7 @@
 import type { PriceKind } from '../score/settings';
 import { strings } from '../strings';
+import type { Rating } from './types';
+import { createFilter, type RatingFilter } from './verdict';
 
 /** A home in the ranked list. */
 export interface HomeRow {
@@ -12,12 +14,17 @@ export interface HomeRow {
   readonly facts: string;
   /** The score, or why there is none. */
   readonly result: string;
+  readonly rating: Rating | null;
   /** Stands out, because something is missing or not exact. */
   readonly remark: string | null;
 }
 
 export interface HomesView {
+  /** Those that pass the filter. */
   readonly rows: readonly HomeRow[];
+  /** Whether there are any homes, shown or not. */
+  readonly hasHomes: boolean;
+  readonly filter: RatingFilter;
   readonly selected: string | null;
   /** What is going on, or went wrong. */
   readonly messages: readonly string[];
@@ -35,6 +42,7 @@ interface Handlers {
   /** The pointer or focus is on a home in the list, or has left it. */
   onPoint(id: string | null): void;
   onTable(): void;
+  onFilter(filter: RatingFilter): void;
   onRemoveAll(): void;
   onKind(kind: PriceKind): void;
   onRetry(): void;
@@ -92,10 +100,21 @@ export function createHomesPanel(
   const foot = document.createElement('div');
   foot.className = 'score-list';
   const table = button(strings.openTable, handlers.onTable);
-  container.replaceChildren(title, lists, box, imported, messages, table, list, foot);
+  const filterChoice = createFilter(handlers.onFilter);
+  container.replaceChildren(
+    title,
+    lists,
+    box,
+    imported,
+    messages,
+    table,
+    filterChoice.element,
+    list,
+    foot,
+  );
 
   return {
-    show({ rows, selected, messages: texts, needsKind, canRetry, picking }) {
+    show({ rows, hasHomes, filter, selected, messages: texts, needsKind, canRetry, picking }) {
       messages.replaceChildren(
         ...texts.map((text) => paragraph(text, 'note')),
         ...(needsKind === null
@@ -114,9 +133,11 @@ export function createHomesPanel(
       );
       list.replaceChildren(...rows.map((row) => rowItem(row, row.id === selected, handlers)));
       list.hidden = rows.length === 0;
-      table.hidden = rows.length === 0;
+      table.hidden = !hasHomes;
+      filterChoice.element.hidden = !hasHomes;
+      filterChoice.show(filter);
       foot.replaceChildren(
-        ...(rows.length === 0
+        ...(!hasHomes
           ? []
           : [
               paragraph(strings.homesNote, 'note'),
@@ -149,11 +170,14 @@ export function createHomesPanel(
 
 function rowItem(row: HomeRow, isSelected: boolean, handlers: Handlers): HTMLElement {
   const go = button('', () => handlers.onSelect(row.id));
+  go.classList.toggle('is-out', row.rating === 'no');
   if (isSelected) go.setAttribute('aria-current', 'true');
   const rank = span(row.rank === null ? '–' : String(row.rank), 'rank');
   if (row.range !== null) rank.append(span(row.range, 'range'));
   const text = span('', 'home');
   text.append(span(row.address), span(row.facts, 'facts'));
+  if (row.rating !== null)
+    text.append(span(strings.rated[row.rating], `rated rated-${row.rating}`));
   if (row.remark !== null) text.append(span(row.remark, 'warning'));
   const result = document.createElement('strong');
   result.textContent = row.result;

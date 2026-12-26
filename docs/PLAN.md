@@ -1,7 +1,7 @@
 # Plan
 
 Status: draft 1, 25 December 2026. Phases 0 to 5 are done. Phase 7 is built; its travel times are checked, with open points under its acceptance.
-Phase 8 is built and checked.
+Phase 8 is built and checked. Phase 12 is built for Windows; a try on another computer is open.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -19,6 +19,7 @@ done and keep this file current.
 | 7 | Area score: the best places by travel time, nature, shops and price | 2, 4; car times also need P5-1 |
 | 8 | How steady the ranking is, own ratings and notes on homes, the trip behind a travel time | 6, 7; trips also need P5-1 |
 | 9 | Travel-time gradient, transfer boundaries, stop timetables | 1, 2 |
+| 12 | A package that runs without installing anything | 5 |
 
 Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
 Phase 6, and can come before it.
@@ -457,6 +458,28 @@ Status: built 2026-12-26, on request. Scored since later the same day.
 - [x] P11-3 Layer with an icon and a switch for each type, and popups (FR-8.1, FR-8.2).
 - [x] P11-4 Walks to schools, daycares, health centres and pharmacies as criteria (FR-7.5).
 - [x] P11-5 A dropdown for adding criteria in place of a list of switches (FR-7.20).
+
+## Phase 12: Package for people who are not developers
+
+Outcome: someone without Docker or Node.js extracts a zip and starts the tool, routing included, with a double-click.
+
+Tried first, on 2026-12-26: MOTIS 2.11.4 for Windows imported the same data in 59 s, served the app too, and gave
+the same answers as the engine in Docker to 12 queries (public transport, car times to 8,582 places, walks, addresses, one trip).
+
+- [x] P12-1 The app can use the address it was loaded from as its routing server (spec 6.9).
+- [x] P12-2 `npm run package` makes the folder and the zip for Windows (spec 6.9).
+- [x] P12-3 `Start.cmd`: opens the browser when ready, and handles a second start, a taken port and a folder not extracted.
+- [ ] P12-4 Try the zip on a Windows computer without developer tools.
+- [ ] P12-5 The same for Linux. Its data has to be imported on Linux.
+- [ ] P12-6 Make it smaller with a street map of the region only. Compare the answers with the full map's.
+- [ ] P12-7 Decide how to share it and how often to renew it.
+
+P12-1 to P12-3, checked 2026-12-26 on the developer's computer. The zip is 481 MB, 1.2 GB extracted. Extracted to a folder
+with spaces, "&", "ä" and brackets in its path, and started with only Windows' own programs on the path, it answered within a few
+seconds. The 12 queries above again gave the same answers as the engine in Docker, and all 137,417 walks between stops and
+hexagons were equal. Closing the window stopped the engine. A second start only opened the browser. A port taken by
+another program or version, a folder not extracted and an engine that fails each gave their message. Not
+tried: a computer without developer tools, and Windows' warning about files from the internet (P12-4).
 
 ## Decisions needed from the user
 

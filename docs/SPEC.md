@@ -22,6 +22,7 @@ the same map.
 - Green space overlay.
 - Area-level sale price and rent overlay.
 - Everyday services: shops, daycares, schools, health centres and pharmacies (Phase 11).
+- A package for Windows that runs without installing anything (Phase 12).
 - Area score (Phase 7): one figure per place that weighs travel times by public
   transport and car, closeness to nature and shops, and price.
 
@@ -41,8 +42,9 @@ the same map.
 
 ## 3. Context
 
-- Single user, running the tool locally on Windows 11 in a desktop browser.
-- Installed and available: Node.js 22, npm 10, git, Docker, WSL.
+- Single user, running the tool locally on Windows 11 in a desktop browser. The package (6.9) is for others, who
+  need not be developers.
+- Installed and available to the developer: Node.js 22, npm 10, git, Docker, WSL.
 - Study area: the municipalities that have Nysse stops (Tampere, Kangasala,
   Lempäälä, Nokia, Orivesi, Pirkkala, Vesilahti, Ylöjärvi, plus the fringe
   municipalities Hämeenkyrö, Kuhmoinen and Valkeakoski). The list lives in one
@@ -163,6 +165,8 @@ Priority: **M** must, **S** should, **C** could.
 ## 5. Non-functional requirements
 
 - **Local-first.** Runs with `npm run dev`. No account, no server to deploy.
+- **Usable without developer tools.** On Windows 10 (version 1803) or newer, 64-bit, the package (6.9) starts with a
+  double-click. It needs no installation, administrator rights, Docker or Node.js.
 - **Responsiveness.** Slider changes re-shade within 100 ms. A new origin or
   departure shows coverage within 3 s on a normal connection.
 - **Fast scoring.** Changing a weight or value updates the score within 200 ms.
@@ -192,7 +196,8 @@ MOTIS-compatible routing API  <--- RoutingProvider ------------  |
 ```
 
 There is no backend in Phases 0 to 4. Phase 5 adds a local routing engine in
-Docker, which the browser calls through the same `RoutingProvider` interface.
+Docker, which the browser calls through the same `RoutingProvider` interface. In the package
+(6.9) the engine runs without Docker and also serves the app's files.
 
 ### 6.2 Routing: `RoutingProvider`
 
@@ -892,6 +897,39 @@ A run that fails is not recorded, so the next one starts over. `npm run engine -
 case. The street map is not downloaded, but a newer one put in its place counts as a change. `npm run data`
 tells when the engine has fallen behind.
 
+### 6.9 Package for Windows
+
+`npm run package` (`pipeline/package/`, Phase 12) makes `release/tampere-housing-map-windows.zip`: a folder to extract
+and start with a double-click. It runs on Windows only, because MOTIS on Windows does not read data imported on Linux
+(tried 2026-12-26: "invalid static version"). It does not need Docker, and leaves an engine in Docker and
+`data/processed/` as they are.
+
+| In the folder | What it is |
+|---|---|
+| `Start.cmd` | Starts the engine and opens the browser |
+| `README.txt`, `LICENCES.txt` | Instructions in Finnish and English; licences and credits |
+| `app/` | The production build, with the data of `data/processed/` |
+| `engine/` | MOTIS for Windows and its imported data |
+
+**Making it.**
+
+1. Use the timetables and street map already downloaded; `npm run data` renews them first. This way the
+   timetables match the rest of `data/processed/`.
+2. Download MOTIS, in the version of `compose.yaml`, to `motis-data/download/`. Its SHA-256 must be the one written in the code.
+3. Build the app with `VITE_ROUTING_BASE_URL` and `VITE_CAR_ROUTING_BASE_URL` set to `/`: the address the page itself came from.
+4. Import with the settings of `routing-engine/config.yml`, changed only in paths, port and the folder of web pages. All
+   paths are relative, so the folder can be moved, and nothing in it tells where it was made.
+5. Start the engine from the finished folder, make the check of 6.8, step 5, and work out the walks (6.3) for this package.
+6. Stop it, remove logs, and compress.
+
+**Starting it.** `Start.cmd` runs the engine in its own window; closing the window stops everything. The browser is opened
+once the engine answers. If the same package is already running, only the browser is opened. If something else
+has the port, it says so and stops. It never picks another port: browsers keep profiles and homes by address, port
+included, so they would seem to be lost. The engine answers on this computer only (`127.0.0.1`).
+
+**Newer data.** The package does not update itself. A new one replaces the folder; profiles and homes stay in the
+browser, as the address is the same. The timetables end when Nysse's feed does.
+
 ## 7. Processed data files
 
 | File | Content |
@@ -933,6 +971,7 @@ tells when the engine has fallen behind.
 | D14 | Single trips only from an engine of one's own | Each place looked at is a request, and homes' positions stay on the computer; the hosted service allows 720 routing requests a day |
 | D15 | Walks between stops and hexagons are worked out ahead, by the engine's own data script | They do not depend on time; asking for them with every departure took 6 to 15 s instead of 0.1 s |
 | D16 | Texts in typed modules without a translation library; a change of language reloads the page | Two languages need no more, and nothing has to be drawn again piece by piece |
+| D17 | MOTIS serves the packaged app, started by a batch file | One program for both, nothing to install, and no second language or runtime; Electron or a bundled Node.js would only add size |
 
 ## 9. Known limitations and risks
 
@@ -958,6 +997,8 @@ tells when the engine has fallen behind.
   Nysse's feed runs to 11 April). An engine of one's own covers the whole feed.
 - **An engine of one's own can fall behind.** It keeps the timetables it imported, while the
   dates on offer follow the latest `npm run data`. `npm run engine` renews both (6.8), but has to be run by hand.
+- **The package grows old.** Its timetables, prices and streets are those of the day it was made (6.9).
+- **The package is not signed.** Windows may warn of an unknown publisher at the first start.
 - **MOTIS API stability.** The API has changed between versions; pin the version
   when self-hosting and keep all calls inside `MotisProvider`.
 - **Rents are coarse.** Statistics Finland's current rent table has only three

@@ -5,28 +5,15 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { unzipSync } from 'fflate';
-import { defaultView, services, studyArea } from '../../src/config';
-import type { LonLat } from '../../src/geo';
-import { MotisWalkProvider } from '../../src/routing/MotisWalkProvider';
-import { createRoutingProvider } from '../../src/routing/create';
-import { finnishDate, finnishTimeToInstant, nextWeekday } from '../../src/time';
-import type { TransitMeta } from '../../src/transit/types';
-import { readColumns } from '../csv';
+import { services } from '../../src/config';
 import { writeProcessed } from '../output';
 import { rail } from '../rail';
 import { buildDatasets, fetchDatasets } from '../run';
 import { transit } from '../transit';
+import { checkTimetable, findWalks, waitForEngine, walksFile } from './ready';
 import { changedInputs, inputs, readImported, readInputs, streetMap, writeImported } from './state';
-import { buildStopWalks } from './walks';
 
-const walksFile = 'transit/walks.json';
 const { ownEngineUrl } = services;
-/** The engine loads its data in a few seconds; a slow disk gets much longer. */
-const START_TIMEOUT_MS = 180_000;
-/** Fewer stops within an hour of the centre on a weekday morning mean that a timetable is missing. */
-const MIN_STOPS = 500;
 
 async function main(): Promise<void> {
   if (!existsSync(streetMap))
@@ -40,8 +27,9 @@ async function main(): Promise<void> {
     console.log('The engine has the newest data.');
     // A stopped engine is started, and nothing happens to a running one.
     await compose('up', '-d');
-    await waitForEngine();
-    if (!existsSync(`data/processed/${walksFile}`)) await writeWalks();
+    await waitForEngine(ownEngineUrl);
+    if (!existsSync(`data/processed/${walksFile}`))
+      await writeProcessed(walksFile, await findWalks(ownEngineUrl));
     return;
   }
   console.log(`To import: ${isForced ? 'everything' : changed.join(', ')}`);
@@ -52,9 +40,9 @@ async function main(): Promise<void> {
   await compose('stop', 'motis');
   await compose('run', '--rm', 'import');
   await compose('up', '-d', '--force-recreate');
-  await waitForEngine();
-  await checkTimetable();
-  await writeWalks();
+  await waitForEngine(ownEngineUrl);
+  await checkTimetable(ownEngineUrl);
+  await writeProcessed(walksFile, await findWalks(ownEngineUrl));
   // Last, so that a run that failed half-way is done again.
   await writeImported(now);
   console.log('The engine has the newest data. Reload the page to use it.');
@@ -72,61 +60,6 @@ function compose(...command: string[]): Promise<void> {
       code === 0 ? resolve() : reject(new Error(`docker compose ${command[0]} failed (${code})`)),
     );
   });
-}
-
-async function waitForEngine(): Promise<void> {
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(`${ownEngineUrl}/api/v1/health`);
-      if (response.ok) return;
-    } catch {
-      // Not listening yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error(`The engine did not answer at ${ownEngineUrl}`);
-}
-
-/** The import does not fail when a timetable has nothing to offer. */
-async function checkTimetable(): Promise<void> {
-  const meta = JSON.parse(
-    await readFile('data/processed/transit/meta.json', 'utf8'),
-  ) as TransitMeta;
-  const date = nextWeekday({ min: meta.validFrom, max: meta.validTo }, finnishDate());
-  const stops = await createRoutingProvider(ownEngineUrl).reachableStops({
-    origin: defaultView.center,
-    time: finnishTimeToInstant(date, '08:00'),
-    maxMinutes: 60,
-  });
-  console.log(`${stops.length} stops are within an hour of the centre on ${date} at 08:00`);
-  if (stops.length < MIN_STOPS) throw new Error('Too few stops: the import looks incomplete.');
-}
-
-async function writeWalks(): Promise<void> {
-  console.log('Working out walks from every stop');
-  const stops = [
-    ...(await readStops(inputs.nysse)),
-    ...(await readStops(inputs.rail)).filter(isInStudyArea),
-  ];
-  const walks = await buildStopWalks(new MotisWalkProvider({ baseUrl: ownEngineUrl }), stops);
-  await writeProcessed(walksFile, walks);
-  console.log(
-    `  built walks from ${Object.keys(walks.stops).length} stops to ${walks.cells.length} hexagons`,
-  );
-}
-
-async function readStops(feedFile: string): Promise<LonLat[]> {
-  const file = unzipSync(await readFile(feedFile), { filter: ({ name }) => name === 'stops.txt' });
-  const bytes = file['stops.txt'];
-  if (!bytes) throw new Error(`${feedFile} has no stops.txt`);
-  const rows = readColumns(new TextDecoder().decode(bytes), ['stop_lon', 'stop_lat']);
-  return Array.from(rows, ([lon, lat]): LonLat => [Number(lon), Number(lat)]);
-}
-
-function isInStudyArea([lon, lat]: LonLat): boolean {
-  const [west, south, east, north] = studyArea.bounds;
-  return lon >= west && lon <= east && lat >= south && lat <= north;
 }
 
 try {

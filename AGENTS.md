@@ -19,7 +19,7 @@ Read these before changing anything:
 
 ## Current state
 
-Phases 0 to 5 are done. Phase 7 (area score) is built; its acceptance checks are open. Phase 8 (stability of the ranking, ratings and notes, trips) is built and checked. Phase 9 (travel-time gradient, transfer boundaries, stop timetables) is built. Phase 10 (Finnish) and Phase 11 (services on the map) are built. The map shows every Nysse line
+Phases 0 to 5 are done. Phase 7 (area score) is built; its acceptance checks are open. Phase 8 (stability of the ranking, ratings and notes, trips) is built and checked. Phase 9 (travel-time gradient, transfer boundaries, stop timetables) is built. Phase 10 (Finnish) and Phase 11 (services on the map) are built. Phase 12 (package without installation) is built for Windows. The map shows every Nysse line
 and stop, and the local trains M and R, with popups, timetables by date, highlighting and filters, the area reachable to or from a
 chosen place, or two places at once, Tampere's green cover and parks, region-wide land cover, housing prices and rents, and everyday services (shops, daycares, schools, health). "Find places" scores residential areas by travel time, by public transport or car, walks to green areas, forests, lakes, grocery shops and optionally other services, and price, estimated where none is published. Homes pasted from copied ads or added by hand are ranked by the same score, and can be edited, filtered, rated and noted (`src/listings/`). Car times, single trips and address search need the local engine in `routing-engine/`, which can also serve public transport, with walks along streets (see README). Run
 `npm run data` once before `npm run dev`; without it the map has no transit, park or price data.
@@ -34,6 +34,7 @@ chosen place, or two places at once, Tampere's green cover and parks, region-wid
 | `npm run build` | Type check and production build to `dist/` |
 | `npm run data` | Data pipeline: downloads changed sources and rebuilds `data/processed/` |
 | `npm run engine` | Renews the local routing engine's data when timetables, streets or its settings changed. Needs Docker |
+| `npm run package` | Makes the package for Windows in `release/`: app, routing engine and data, nothing to install. Runs on Windows, without Docker (spec 6.9) |
 
 Run `npm test` and `npm run lint` before calling a change done.
 
@@ -71,7 +72,8 @@ Do not introduce a second language or a backend without updating the spec first.
    `data/processed/` and `data/listings/` are git-ignored. The pipeline must be
    able to rebuild `data/processed/` from scratch.
 7. **Treat downloaded archives as untrusted input.** Parse them; never execute
-   anything from them.
+   anything from them. The one exception is the routing engine: a fixed version of MOTIS,
+   run only when its SHA-256 matches the one in `pipeline/package/settings.ts`.
 
 ## Data and legal rules
 

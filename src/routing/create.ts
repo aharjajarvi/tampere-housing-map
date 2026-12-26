@@ -35,6 +35,14 @@ function isHosted(baseUrl: string): boolean {
   return hostname === 'transitous.org' || hostname.endsWith('.transitous.org');
 }
 
+/**
+ * The address of a server from a setting; null when it is not set. "/" means the server the
+ * page came from: in the package, the engine serves the app too (spec section 6.9).
+ */
+export function resolveServer(setting: string | undefined, page: string): string | null {
+  return setting ? new URL(setting, page).href : null;
+}
+
 /** Where a routing server runs, for telling the user which one is in use. */
 export interface RoutingServer {
   readonly host: string;

@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist/', 'coverage/', 'data/']),
+  globalIgnores(['dist/', 'release/', 'coverage/', 'data/']),
   js.configs.recommended,
   tseslint.configs.strict,
   { files: ['src/**/*.ts'], languageOptions: { globals: globals.browser } },

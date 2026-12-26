@@ -1,8 +1,13 @@
 /** Browser-side settings that can be overridden in `.env.local`. */
 import { services } from './config';
+import { resolveServer } from './routing/create';
 
 export const routingBaseUrl: string =
-  import.meta.env.VITE_ROUTING_BASE_URL || services.defaultRoutingBaseUrl;
+  resolveServer(import.meta.env.VITE_ROUTING_BASE_URL, location.href) ??
+  services.defaultRoutingBaseUrl;
 
 /** An engine of one's own for car times. Without it they are not offered. */
-export const carRoutingBaseUrl: string | null = import.meta.env.VITE_CAR_ROUTING_BASE_URL || null;
+export const carRoutingBaseUrl: string | null = resolveServer(
+  import.meta.env.VITE_CAR_ROUTING_BASE_URL,
+  location.href,
+);

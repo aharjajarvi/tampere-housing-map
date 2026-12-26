@@ -18,7 +18,8 @@
     "lint": "eslint . && prettier --check . && npm run typecheck",
     "format": "prettier --write .",
     "data": "tsx pipeline/index.ts",
-    "engine": "tsx pipeline/engine/index.ts"
+    "engine": "tsx pipeline/engine/index.ts",
+    "package": "tsx pipeline/package/index.ts"
   },
   "dependencies": {
     "h3-js": "^4.5.0",

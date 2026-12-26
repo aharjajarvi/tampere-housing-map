@@ -495,7 +495,11 @@ P12-6, checked 2026-12-26 on Linux. The archive went from 493 MB to 50 MB, as `.
 engine in Docker, with the full map: all 137,417 walks between stops and hexagons were equal, and so were car times
 from all 8,582 hexagons to 11 places, some in the corners of the study area. 30 trips between towns of the region took the same times.
 The same stops were within an hour of 12 places, in both directions, except the stations of Vammala and Parkano outside the clipped map. For 12 of 14 addresses the first
-answer was the same; the others were in Helsinki and Kihniö, outside the map, and something else was found in their place. Not yet made on Windows.
+answer was the same; the others were in Helsinki and Kihniö, outside the map, and something else was found in their place.
+
+On Windows, checked 2026-12-26 on the developer's computer: the zip went from 481 MB to 75 MB, and from 1.2 GB to 0.28 GB extracted. Against the engine in
+Docker, car times from all 8,582 hexagons to 8 places were equal, and so were 5 addresses. The same stops were within an hour of the 8 places, in both directions and at the same
+times, except the stations of Vammala and Parkano, as on Linux. Started from a folder with a space and "ä" in its path, it answered in two seconds. The zip is in release 1.0.0.
 
 ## Phase 13: Find places in one panel
 

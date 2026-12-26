@@ -6,6 +6,31 @@ single homes by what matters to you. It runs on your own computer, with open dat
 
 ![Residential areas around Tampere coloured by score, with a card listing one area's travel times, walks and price](docs/images/find-places.jpg)
 
+## Getting started
+
+Download the package for your computer from the [latest release](https://github.com/aharjajarvi/tampere-housing-map/releases/latest).
+It has everything, and nothing is installed.
+
+**Windows** 10 (version 1803) or newer, 64-bit:
+
+1. Download the file ending in `-windows.zip`. Right-click it and choose "Extract All".
+2. In the extracted folder, double-click `Start.cmd`. Windows may warn of an unknown publisher, as the program is not signed;
+   to go on, choose "More info" and "Run anyway".
+
+**Linux**, 64-bit Intel or AMD:
+
+1. Download the file ending in `-linux.tar.xz` and extract it.
+2. Run `start.sh` in the extracted folder, from the file manager or a terminal.
+
+The map opens in your browser. Keep the window that opened with it: closing it stops the map. To remove
+the program, delete the folder.
+
+The package needs about 0.4 GB of space, and the internet for the background and nature maps. Its streets and addresses cover the Tampere
+region only. It does not update itself, and its timetables end in time ("About" at the bottom of the menu tells
+the version). With a newer release, delete the old folder; your profiles and homes stay in your browser.
+
+To change the code or use newer data, see [For developers](#for-developers).
+
 ## What it does
 
 ### Find the best places to live
@@ -43,7 +68,7 @@ The homes in these pictures are made up.
 
 The area within reach of any spot by public transport and walking, for a chosen date, time
 and longest trip, leaving or arriving. Add a second place, such as another workplace, to see what is within
-reach of both. With your own routing engine, you can also see the typical time over an hour of departures. Night schedules work too. Lines and labels show where another
+reach of both. You can also see the typical time over an hour of departures. Night schedules work too. Lines and labels show where another
 transfer is needed.
 
 ![Area within 45 minutes of the centre of Tampere, coloured by travel time, with outlines by number of transfers](docs/images/travel-time.jpg)
@@ -68,35 +93,6 @@ Click a stop to open its timetable for any date: every departure of the day, how
 runs, and a warning on days with an unusual number of departures.
 
 ![Timetable of a stop in the centre: intervals by line, and departures by hour](docs/images/timetable.jpg)
-
-## Getting started
-
-You need Node.js 22.12 or newer and git.
-
-```
-git clone https://github.com/aharjajarvi/tampere-housing-map.git
-cd tampere-housing-map
-npm install
-npm run data
-npm run dev
-```
-
-Then open http://localhost:5173. `npm run data` downloads the timetables, prices and nature
-data; run it again now and then to update them. Other commands are listed in
-[AGENTS.md](AGENTS.md).
-
-Some things need [a routing engine of your own](#your-own-routing-engine), run in Docker:
-
-| | Without your own engine | With it |
-|---|---|---|
-| Public transport times | From the hosted Transitous service | Yes, faster and for the whole timetable |
-| Car times | No | Yes |
-| Routes of trips in "Find places", by public transport and car | No | Yes |
-| Homes from ads | Set each on the map by hand | Addresses are found for you |
-| Destinations | Click them on the map | Also by searching for an address or place |
-| Walks to and from stops | Estimated from straight lines | Along streets |
-| Typical travel time over an hour | No | Yes |
-| Everything else | Yes | Yes |
 
 ## Adding homes from ads
 
@@ -134,14 +130,45 @@ keep a backup.
 ## Privacy
 
 Your destinations, criteria and homes are saved only in your browser, and in the files you
-export, which hold your notes on homes too. Without an engine of
-your own, the places you measure travel times from or to are sent to Transitous. Addresses
-of homes and destinations are only ever looked up on your own engine. The background map is loaded from
+export, which hold your notes on homes too. The packages work out routes and look up addresses on your own computer.
+If you run from source without [an engine of your own](#your-own-routing-engine), the places you measure travel times from or to are sent to
+Transitous, but addresses are never sent anywhere. The background map is loaded from
 OpenFreeMap, and the nature and green cover layers from Syke and the City of Tampere.
 
-## Your own routing engine
+## For developers
 
-Car times in "Find places" need this, and so does finding the addresses of imported homes. Public transport can use it too: it is faster, does
+### Run from source
+
+You need Node.js 22.12 or newer and git.
+
+```
+git clone https://github.com/aharjajarvi/tampere-housing-map.git
+cd tampere-housing-map
+npm install
+npm run data
+npm run dev
+```
+
+Then open http://localhost:5173. `npm run data` downloads the timetables, prices and nature
+data; run it again now and then to update them. Other commands are listed in
+[AGENTS.md](AGENTS.md).
+
+From source, some things need [a routing engine of your own](#your-own-routing-engine), run in Docker:
+
+| | Without your own engine | With it, or in a package |
+|---|---|---|
+| Public transport times | From the hosted Transitous service | Yes, faster and for the whole timetable |
+| Car times | No | Yes |
+| Routes of trips in "Find places", by public transport and car | No | Yes |
+| Homes from ads | Set each on the map by hand | Addresses are found for you |
+| Destinations | Click them on the map | Also by searching for an address or place |
+| Walks to and from stops | Estimated from straight lines | Along streets |
+| Typical travel time over an hour | No | Yes |
+| Everything else | Yes | Yes |
+
+### Your own routing engine
+
+The packages have this built in. When you run from source, car times in "Find places" need it, and so does finding addresses. Public transport can use it too: it is faster, does
 not load the community service, and covers the whole timetable, which the hosted service
 did not (checked 25 December 2026: nothing after mid-March). The engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
 `routing-engine/`. It needs about 2 GB of disk, and about 0.5 GB of memory when running, but up to 3 GB
@@ -177,29 +204,22 @@ fallen behind. Also run it after updating the project, and after repeating step 
 Long-distance coaches are not in these timetables, so places by a main road can look
 farther than on the hosted service.
 
-## Package for others
-
-For people without Docker or Node.js, make a package that they extract and start with `Start.cmd` on
-Windows or `start.sh` on Linux. It has the app, the routing engine and all data, and needs 64-bit Windows 10 (version 1803) or newer,
-or 64-bit Linux (x86-64):
+### Make a package
 
 ```
 npm run data
 npm run package
 ```
 
-This makes the package for the system it runs on. It needs the street map of [step 1 above](#your-own-routing-engine) but not Docker,
-and takes a few minutes. The result is `release/tampere-housing-map-<version>-windows.zip` or `release/tampere-housing-map-<version>-linux.tar.xz`,
-about 50 MB on Linux and somewhat more on Windows, or 0.3 GB extracted. Its streets and addresses cover the Tampere region only. A package does not update
-itself: make a new one when Nysse publishes new timetables. Profiles and homes are kept when the folder is replaced.
+This makes the package for the system it runs on, 64-bit Windows or Linux (x86-64). It needs the street map of
+[step 1 above](#your-own-routing-engine) but not Docker, and takes a few minutes. The result is
+`release/tampere-housing-map-<version>-windows.zip` (75 MB) or `release/tampere-housing-map-<version>-linux.tar.xz` (50 MB),
+about 0.3 GB extracted. Only the Tampere region is cut out of the street map. Make a new one when Nysse publishes new timetables.
 
 Before sharing a new package, raise the version, also when only the data is newer: `npm version patch --no-git-tag-version`.
 The app shows it under "About".
 
-The program is not signed, so Windows may warn about it. The background map and nature layers still
-need the internet.
-
-## Documentation
+### Documentation
 
 | Document | Purpose |
 |---|---|
@@ -226,7 +246,7 @@ These files in the repository contain such data:
 | `docs/images/prices.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Prices and postal areas: [Statistics Finland](https://stat.fi/en/statistics/ashi), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 | `docs/images/transit.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Lines: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/). Parks: [City of Tampere](https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat). Both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 
-The app calls the community-run Transitous service by default, which allows only
+Run from source, the app calls the community-run Transitous service by default, which allows only
 light, non-commercial use. If you run your own copy, read its
 [usage policy](https://transitous.org/api/) first. The licence of Tampere's green
 cover layer is unconfirmed; the app only displays it from the city's server.

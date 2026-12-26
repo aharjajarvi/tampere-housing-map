@@ -51,7 +51,7 @@ area and a total for the size you want:
 ![Sale prices of one-room flats by postal code](docs/images/prices.jpg)
 
 Every Nysse bus and tram line, the local trains M and R, and their stops, with filters, along
-with parks, and forests and farmland across the region:
+with parks, forests and farmland across the region, and how green each part of it is:
 
 ![Tram, bus and train lines on top of parks](docs/images/transit.jpg)
 

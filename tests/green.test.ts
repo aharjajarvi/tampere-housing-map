@@ -1,11 +1,15 @@
 import type { Position } from 'geojson';
+import { latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildParks, parkName, type ParkPartCollection } from '../pipeline/green/convert';
+import { buildGreenShares } from '../pipeline/score/greenShare';
 import { simplifyRing } from '../pipeline/simplify';
+import type { Raster } from '../pipeline/tiff';
 import { landCover } from '../src/config';
 import { greenCoverOverlay } from '../src/green/cover';
 import { landCoverOverlay } from '../src/green/landCover';
 import { parkPopup } from '../src/green/parks';
+import { shareShapes } from '../src/green/share';
 import { recolor } from '../src/green/recolor';
 
 vi.mock('maplibre-gl', () => ({ Popup: vi.fn(), addProtocol: vi.fn() }));
@@ -112,4 +116,64 @@ it('gives every land cover colour to one category only', () => {
   const source = landCoverOverlay().sources['land-cover'];
   if (source?.type !== 'raster') throw new Error('not a raster source');
   expect(source.tiles?.[0]).toMatch(/^landcover:\/\/paikkatiedot.*&bbox=\{bbox-epsg-3857\}$/);
+});
+
+describe('green share', () => {
+  const position: [number, number] = [23.8505, 61.4505];
+  const cell = latLngToCell(position[1], position[0], 9);
+  /** Pixels of about 20 m over an area of about 1 km. */
+  const raster = (valueAt: (column: number, row: number) => number): Raster => ({
+    width: 50,
+    height: 50,
+    west: position[0] - 0.0095,
+    north: position[1] + 0.0045,
+    stepLon: 0.00038,
+    stepLat: 0.00018,
+    valueAt,
+  });
+  const FOREST = 3121;
+  const HOMES = 1121;
+  const LAKE = 5121;
+
+  it('is the part of the land, without water', () => {
+    // Columns take turns, so every hexagon has half of each.
+    const half = buildGreenShares(
+      raster((column) => (column % 2 ? FOREST : HOMES)),
+      () => true,
+    );
+    expect(Math.abs((half[cell] ?? 0) - 50)).toBeLessThanOrEqual(3);
+    const shore = buildGreenShares(
+      raster((column) => (column % 2 ? FOREST : LAKE)),
+      () => true,
+    );
+    expect(shore[cell]).toBe(100);
+  });
+
+  it('leaves out water, missing data and what is not wanted', () => {
+    expect(
+      buildGreenShares(
+        raster(() => LAKE),
+        () => true,
+      ),
+    ).toEqual({});
+    expect(
+      buildGreenShares(
+        raster(() => 65535),
+        () => true,
+      ),
+    ).toEqual({});
+    expect(
+      buildGreenShares(
+        raster(() => FOREST),
+        () => false,
+      ),
+    ).toEqual({});
+  });
+
+  it('is drawn as one hexagon per share', () => {
+    const { features } = shareShapes({ [cell]: 42 });
+    expect(features).toHaveLength(1);
+    expect(features[0]?.properties).toEqual({ share: 42 });
+    expect(features[0]?.geometry.coordinates[0]).toHaveLength(7);
+  });
 });

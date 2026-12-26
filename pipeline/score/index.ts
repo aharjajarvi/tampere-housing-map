@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { attributions, services, studyArea } from '../../src/config';
+import { areaAt } from '../../src/prices/lookup';
 import type { PostalAreaCollection } from '../../src/prices/types';
 import type { Dataset } from '../dataset';
 import { downloadIfChanged, readDownloadMeta } from '../download';
 import { writeProcessed } from '../output';
 import { readTiff } from '../tiff';
 import { buildScoreCells } from './convert';
+import { buildGreenShares } from './greenShare';
 import { parseShops, shopQuery } from './shops';
 
 const rawFile = 'data/raw/corine_2024.tif';
@@ -43,13 +45,17 @@ export const score: Dataset = {
       await readFile('data/processed/prices/postal-areas.geojson', 'utf8'),
     ) as PostalAreaCollection;
     const shops = parseShops(JSON.parse(await readFile(shopsFile, 'utf8')));
-    const cells = buildScoreCells(readTiff(await readFile(rawFile)), areas, shops);
+    const raster = readTiff(await readFile(rawFile));
+    const cells = buildScoreCells(raster, areas, shops);
     if (cells.length === 0) throw new Error('No residential hexagons found');
     await writeProcessed('score/cells.json', cells);
     console.log(`  built ${cells.length} residential hexagons, ${shops.length} grocery shops`);
+    const shares = buildGreenShares(raster, (position) => areaAt(areas, position) !== null);
+    await writeProcessed('green/shares.json', shares);
+    console.log(`  built the green share of ${Object.keys(shares).length} hexagons`);
     const { fetchedAt } = await readDownloadMeta(rawFile);
     return {
-      files: ['score/cells.json'],
+      files: ['score/cells.json', 'green/shares.json'],
       sourceUrl: url,
       fetchedAt,
       attribution: `${attributions.corineHomes} | ${attributions.openStreetMapShops}`,

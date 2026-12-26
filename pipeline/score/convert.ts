@@ -16,7 +16,18 @@ const FOREST = [3111, 3112, 3121, 3122, 3123, 3131, 3132, 3133];
  * (3241), power lines (3246), reed beds (411x) and peat works (4122), and without farmland,
  * golf courses and holiday homes.
  */
-const GREEN = new Set([1411, ...FOREST, 3242, 3243, 3244, 3211, 3221, 3321, 3331, 4121]);
+export const GREEN: ReadonlySet<number> = new Set([
+  1411,
+  ...FOREST,
+  3242,
+  3243,
+  3244,
+  3211,
+  3221,
+  3321,
+  3331,
+  4121,
+]);
 const LAKE = new Set([5121]);
 const METRES_PER_DEGREE = 111_195;
 

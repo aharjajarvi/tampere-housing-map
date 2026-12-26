@@ -96,6 +96,8 @@ export const attributions = {
     'Parks: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat">City of Tampere</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified)',
   corine:
     'Land cover: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured)',
+  corineShare:
+    'Green share: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   corineHomes:
     'Homes, green areas, forests and lakes: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   openStreetMapShops:
@@ -291,6 +293,18 @@ export const score = {
   /** How long the pointer rests on a place before its trips are previewed. */
   tripPreviewDelayMs: 200,
   opacity: 0.85,
+} as const;
+
+/** Green share of each hexagon. Lower limits of the classes, in per cent. */
+export const greenShare = {
+  classes: [
+    { from: 0, color: '#f3efdf' },
+    { from: 20, color: '#cfe3b4' },
+    { from: 40, color: '#97c98a' },
+    { from: 60, color: '#4fa067' },
+    { from: 80, color: '#1c6b45' },
+  ],
+  opacity: 0.75,
 } as const;
 
 export const parks = { color: '#2e8b57' } as const;

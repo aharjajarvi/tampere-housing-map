@@ -1,6 +1,6 @@
 # Specification
 
-Status: draft 1, 25 December 2026. Phases 0 to 4 are implemented, except for the optional FR-4.4.
+Status: draft 1, 25 December 2026. Phases 0 to 4 are implemented.
 Of the area score (FR-7, section 6.7), the panel, travel time, price,
 closeness to nature and shops, and the best places are built.
 
@@ -97,7 +97,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-4.1 | M | Overlay showing green space inside the City of Tampere. |
 | FR-4.2 | S | Green space for the rest of the study area from a region-wide source. |
 | FR-4.3 | S | Named parks and recreation areas are identifiable by click. |
-| FR-4.4 | C | A green-share figure per area or per hex cell (share of surface that is vegetated). |
+| FR-4.4 | C | Green share per hexagon: the part of its land that is forest, park, meadow, heath, rock or open bog, as a layer and in the hover box. |
 
 ### 4.5 Prices (FR-5)
 
@@ -447,6 +447,11 @@ TypeScript scripts under `pipeline/`, one per dataset, each with two steps:
 seven days if the server cannot tell) and
 `build` (write `data/processed/`). A top-level command runs all of them.
 
+The green share (FR-4.4, `pipeline/score/greenShare.ts`) counts the 20 m pixels of Corine 2024 by hexagon, with the
+classes of the score's green criterion (6.7) but without its size limit. Water is left out of both
+sides of the fraction, so a shore is not less green for its lake. Fields and gardens in housing areas do
+not count. Hexagons outside the postal areas of the study area, or with less than a tenth of land, have none.
+
 Rules: coordinates leave the pipeline as WGS84; every output is listed in
 `data/processed/manifest.json` with its source URL, fetch time, and attribution.
 
@@ -721,7 +726,7 @@ the panel covers the left one instead. From top to bottom it holds:
 An unacceptable value must be higher than the ideal one; otherwise the field is marked
 and the last valid values stay in use.
 
-Opening the panel shows the score and hides housing prices and the reachable area,
+Opening the panel shows the score and hides housing prices, the green share and the reachable area,
 whose colours would mix with it; closing it brings back what was visible before. While
 it is open, a click on the map keeps that hexagon's points in view in the panel, and
 does not move the chosen place. Clicks on lines, stops and parks work as usual.
@@ -800,6 +805,7 @@ the car is on: those go to the local engine.
 | `prices/municipal-sale.json` | The same by municipality name, for flats and terraced houses, to estimate missing prices |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
 | `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none) and `groceryM`, and `groceryName` (or null) |
+| `green/shares.json` | Green share by H3 cell, in whole per cent: 62,443 hexagons, 1.3 MB. Loaded when its layer is switched on |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 
 ## 8. Decisions

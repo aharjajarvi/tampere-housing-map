@@ -32,7 +32,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/map/` | Base map creation, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
 | `src/coverage/` | Reachable area: grid computation, request handling, colour scale, transfer boundaries, controls |
-| `src/green/` | Region-wide land cover, Tampere's green cover, parks |
+| `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
 | `src/listings/` | Homes the user has collected: reading copied ads, CSV files, storage, address search, ranking, ratings and notes, list and markers |
@@ -57,7 +57,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/green/` | Parks: joining, naming and simplification |
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
 | `pipeline/rail/` | Local train lines and stations from the national rail feed |
-| `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, with distances to green areas, forests, lakes and OpenStreetMap grocery shops, and the raster's reader |
+| `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, with distances to green areas, forests, lakes and OpenStreetMap grocery shops, the green share of all hexagons, and the raster's reader |
 | `pipeline/transit/` | Nysse timetable feed: inspection, conversion to GeoJSON, and departures by stop and day |
 | `tests/` | Unit tests |
 

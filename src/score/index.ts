@@ -81,7 +81,7 @@ const SCORE = 'score';
 const INCOMPLETE = `${SCORE}-incomplete`;
 const SELECTED = `${SCORE}-selected`;
 /** Their colours would mix with the score's. */
-const HIDDEN_WHILE_OPEN = ['prices', 'coverage'];
+const HIDDEN_WHILE_OPEN = ['prices', 'coverage', 'green-share'];
 /** How long settings must rest before the best places are tried with other weights. */
 const STABILITY_DELAY_MS = 150;
 

@@ -5,6 +5,7 @@ import { loadProcessed } from './data';
 import { carRoutingBaseUrl, routingBaseUrl } from './env';
 import { greenCoverOverlay } from './green/cover';
 import { landCoverOverlay } from './green/landCover';
+import { addGreenShare } from './green/share';
 import { parksOverlay } from './green/parks';
 import type { ParkCollection } from './green/types';
 import { addListings } from './listings';
@@ -112,6 +113,7 @@ const provider = createRoutingProvider(routingBaseUrl);
 const server = describeServer(routingBaseUrl);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
+addGreenShare(map, registry, readout, () => showStatus(strings.greenShareFailed));
 if (prices) addPrices(map, registry, readout, origin, prices);
 if (transit && prices && cells) {
   score = addScore(map, registry, {

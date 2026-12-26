@@ -1,7 +1,6 @@
 # Plan
 
-Status: draft 1, 25 December 2026. Phases 0 to 4 are done, except for
-the optional P3-5. Phase 7 is built; its travel times are checked, with open points under its acceptance.
+Status: draft 1, 25 December 2026. Phases 0 to 4 are done. Phase 7 is built; its travel times are checked, with open points under its acceptance.
 Phase 8 is built and checked.
 
 Phases are ordered so that each one ends with something usable on the map.
@@ -99,7 +98,7 @@ Outcome: green space is visible across the study area.
 - [x] P3-2 Pipeline `green`: fetch the parks layer as WGS84 GeoJSON, simplify, build `green/parks.geojson`; park popup (FR-4.3).
 - [x] P3-3 Compare region-wide candidates (OpenStreetMap extract, SYKE Corine, Urban Atlas, MML) on the map for three neighbouring municipalities; choose one and record why (spec open question 2). (Corine 2024, chosen by the user on 25 December 2026; reasons in `DATA_SOURCES.md`.)
 - [x] P3-4 Add the chosen region-wide layer (FR-4.2).
-- [ ] P3-5 Optional: green share per hex cell (FR-4.4).
+- [x] P3-5 Optional: green share per hex cell (FR-4.4). Built 2026-12-26, for the whole region. The shares of 300 hexagons equal a plain count of their pixels.
 
 Acceptance: Pyynikki, Kauppi and Hervanta's forests show as green in the city layer; the region-wide layer covers Pirkkala, Nokia and Kangasala.
 

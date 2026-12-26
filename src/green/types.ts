@@ -1,4 +1,4 @@
-/** Shape of data/processed/green/parks.geojson, shared with the pipeline. */
+/** Shapes of the files in data/processed/green/, shared with the pipeline. */
 import type { FeatureCollection, MultiPolygon } from 'geojson';
 
 export interface ParkProperties {
@@ -12,3 +12,9 @@ export interface ParkProperties {
 
 /** One feature per park; the source splits parks into maintenance parts. */
 export type ParkCollection = FeatureCollection<MultiPolygon, ParkProperties>;
+
+/**
+ * shares.json: by H3 cell, whole per cent of its land that is forest, park, meadow, heath, rock or
+ * open bog. Hexagons that are nearly all water are left out.
+ */
+export type GreenShares = Readonly<Record<string, number>>;

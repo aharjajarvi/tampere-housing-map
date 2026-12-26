@@ -99,6 +99,13 @@ export const strings = {
     trees15: 'Trees 15–20 m',
     trees20: 'Trees 20+ m',
   },
+  greenShare: 'Green share by hexagon (region)',
+  greenShareClass: (from: number, to: number) => `${from}–${to} %`,
+  greenShareNote:
+    'Part of the land that is forest, park, meadow or bog. Not counted: fields, and gardens in housing areas.',
+  greenShareAt: (percent: number) => `${percent} % green`,
+  greenShareFailed:
+    'The green share could not be loaded. Run "npm run data", then reload the page.',
   parks: 'Parks',
   unnamedPark: 'Unnamed green area',
   /** By the city's Finnish use class. Others are shown as they are. */

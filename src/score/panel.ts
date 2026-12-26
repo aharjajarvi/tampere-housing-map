@@ -3,6 +3,7 @@ import type { LonLat } from '../geo';
 import { colorLegend } from '../layers/legend';
 import { hatchingCss } from '../map/hatching';
 import type { ColorScale } from '../quantiles';
+import { locale } from '../language';
 import { strings } from '../strings';
 import { formatDate, isInRange, weekdayName, type DateRange } from '../time';
 import type { CarStatus } from './carTimes';
@@ -552,8 +553,8 @@ function criterionRow({
     rest.hidden = heading === undefined && !enabled.input.checked;
     weightValue.textContent = weight.value;
     summary.textContent = strings.limits(
-      used.ideal.toLocaleString('en-GB'),
-      used.unacceptable.toLocaleString('en-GB'),
+      used.ideal.toLocaleString(locale),
+      used.unacceptable.toLocaleString(locale),
       unit,
       ruleOut.input.checked ? strings.ruledOut(isHigherBetter) : '',
     );

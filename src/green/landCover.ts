@@ -1,5 +1,6 @@
 import { addProtocol } from 'maplibre-gl';
-import { attributions, baseMap, landCover, services } from '../config';
+import { attributions } from '../attributions';
+import { baseMap, landCover, services } from '../config';
 import type { Overlay } from '../layers/types';
 import { colorLegend } from '../layers/legend';
 import { strings } from '../strings';

@@ -1,4 +1,5 @@
 import { prices } from '../config';
+import { locale } from '../language';
 import { strings } from '../strings';
 import type { PostalAreaProperties } from './types';
 import { describePrice, describeTotal, priceIn, type PriceView } from './view';
@@ -64,7 +65,7 @@ function renderArea(area: PostalAreaProperties, view: PriceView): Node[] {
         y2: y(tick),
         class: 'trend-grid',
       }),
-      svgText(tick.toLocaleString('en-GB'), PLOT.left - 5, y(tick) + 3, 'end'),
+      svgText(tick.toLocaleString(locale), PLOT.left - 5, y(tick) + 3, 'end'),
     );
   }
   svg.append(

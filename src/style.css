@@ -1563,3 +1563,20 @@ body {
   line-height: 16px;
   text-align: center;
 }
+
+#language-panel {
+  padding-top: 8px;
+  border-top: 1px solid #ddd;
+  font-size: 12px;
+}
+
+#language-panel label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#language-panel select {
+  flex: 1;
+  font: inherit;
+}

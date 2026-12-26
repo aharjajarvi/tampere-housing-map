@@ -1,4 +1,5 @@
-import { attributions, baseMap, greenCover, services } from '../config';
+import { attributions } from '../attributions';
+import { baseMap, greenCover, services } from '../config';
 import { colorLegend } from '../layers/legend';
 import type { Overlay } from '../layers/types';
 import { strings } from '../strings';

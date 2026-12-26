@@ -1,3 +1,5 @@
+import { locale } from './language';
+
 /** Calendar dates are YYYY-MM-DD and clock times HH:MM, both in Finnish time. */
 const TIME_ZONE = 'Europe/Helsinki';
 
@@ -86,23 +88,23 @@ function easterSunday(year: number): string {
   return `${year}-${pad(Math.floor(n / 31))}-${pad((n % 31) + 1)}`;
 }
 
-/** For example "05:39", in Finnish time. */
+/** For example "05:39", in Finnish time. Written the same in every language, as timetables do. */
 export function finnishClock(instant: Date): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, timeStyle: 'short' }).format(
     instant,
   );
 }
 
-/** For example "Monday". */
+/** For example "Monday", in the language in use. */
 export function weekdayName(date: string): string {
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
   );
 }
 
 /** `date` is a plain YYYY-MM-DD calendar date, so it must not shift by time zone. */
 export function formatDate(date: string): string {
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
   );
 }

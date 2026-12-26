@@ -127,7 +127,7 @@ function priceLegend({ measure, type }: PriceView): HTMLElement {
   const { opacity, noDataColor } = prices;
   const { breaks, colors } = colorScale(measure, type);
   const { formatPrice } = measure;
-  const number = (price: number) => formatPrice(price).replace(/(\.00)? .*/, '');
+  const number = (price: number) => formatPrice(price).replace(/([.,]00)? .*/, '');
   const labels = colors.map((_, index) => {
     const from = breaks[index - 1];
     const to = breaks[index];

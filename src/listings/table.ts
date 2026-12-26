@@ -1,3 +1,4 @@
+import { locale } from '../language';
 import { strings } from '../strings';
 import { formatDate } from '../time';
 import { button } from './panel';
@@ -23,7 +24,7 @@ interface Column {
 const number = (value: number | null, digits = 0) =>
   value === null
     ? strings.noValue
-    : value.toLocaleString('en-GB', {
+    : value.toLocaleString(locale, {
         minimumFractionDigits: digits,
         maximumFractionDigits: Math.max(digits, 1),
       });
@@ -97,9 +98,7 @@ export function columnsFor(homes: readonly RankedHome[], reachOf: ReachOf | null
       text({ listing }) {
         if (isRightOfOccupancy(listing)) return strings.occupancy;
         const perM2 = pricePerM2(listing);
-        return listing.kind === 'sale'
-          ? number(perM2 && Math.round(perM2))
-          : (perM2?.toFixed(2) ?? strings.noValue);
+        return listing.kind === 'sale' ? number(perM2 && Math.round(perM2)) : number(perM2, 2);
       },
       value: ({ listing }) => pricePerM2(listing),
     },

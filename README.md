@@ -111,6 +111,11 @@ Edit them there, save as CSV and bring the changes back with "Import CSV"; keep 
 are recognised. A list of your own can be imported too: it needs a column named `address`, for example
 "Hämeenkatu 10, Tampere", and can have any of the others an exported file shows.
 
+## Language
+
+The app speaks Finnish and English. It follows the language of your browser, with English for all others;
+"Language" at the bottom of the menu changes it. Names of columns in CSV files are the same in both.
+
 ## Moving to another browser
 
 Profiles and lists of homes live in one browser. "Manage" next to either has "Export", which

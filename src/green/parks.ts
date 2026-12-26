@@ -1,5 +1,6 @@
 import { Popup, type Map as MapLibreMap } from 'maplibre-gl';
-import { attributions, baseMap, parks as style } from '../config';
+import { attributions } from '../attributions';
+import { baseMap, parks as style } from '../config';
 import type { Overlay } from '../layers/types';
 import { strings } from '../strings';
 import type { ParkCollection, ParkProperties } from './types';

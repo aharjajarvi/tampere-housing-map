@@ -60,6 +60,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-1.3 | M | Attribution for the base map and every visible data layer. |
 | FR-1.4 | S | Map position, visible layers, origin, time and departure are kept in the URL so a view can be bookmarked. |
 | FR-1.5 | C | Address search to move the map or set the origin. |
+| FR-1.6 | M | The interface is in Finnish and English. It follows the browser's language, or English when the browser prefers neither, until the user chooses one. |
 
 ### 4.2 Transit network (FR-2)
 
@@ -571,6 +572,15 @@ which one is open at a time. A layer's opacity, legend and selectors fold away t
 layer at a time, and unfold when it is switched on. Everything wraps to the panel's width,
 so it never scrolls sideways; in low windows it can still scroll up and down.
 
+**Language** (FR-1.6, `src/language.ts`). The first of the browser's preferred languages that is Finnish or
+English is used, else English. A choice made in the menu goes before it and is kept in local storage; "As in the browser"
+removes it. A change reloads the page, so modules can read their texts once; the address keeps the
+map view, places and settings. All texts are in `src/strings/`, one file per language, and the Finnish one has the type
+of the English one, so that none can be missing. The language also sets how numbers and dates are written, the
+names of MapLibre's controls, the credits, and Finnish instead of English names on the base map. Not translated: names in the
+data, columns of CSV files, names the user has given or that were given when a first profile, list or destination was made, and
+messages in the console. Whether a CSV file has decimal commas follows the browser, not this choice.
+
 ### 6.7 Area score
 
 Status: built (25 December 2026).
@@ -891,6 +901,7 @@ tells when the engine has fallen behind.
 | D13 | Car times only from a self-hosted engine, set apart from public transport | A default limit of 128 places per request makes a whole region a bulk job on the hosted service; the rest of the app keeps working without the engine |
 | D14 | Single trips only from an engine of one's own | Each place looked at is a request, and homes' positions stay on the computer; the hosted service allows 720 routing requests a day |
 | D15 | Walks between stops and hexagons are worked out ahead, by the engine's own data script | They do not depend on time; asking for them with every departure took 6 to 15 s instead of 0.1 s |
+| D16 | Texts in typed modules without a translation library; a change of language reloads the page | Two languages need no more, and nothing has to be drawn again piece by piece |
 
 ## 9. Known limitations and risks
 

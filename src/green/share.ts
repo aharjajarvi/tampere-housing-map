@@ -1,7 +1,8 @@
 import { cellToBoundary } from 'h3-js';
 import type { FeatureCollection, Polygon } from 'geojson';
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
-import { attributions, baseMap, greenShare } from '../config';
+import { attributions } from '../attributions';
+import { baseMap, greenShare } from '../config';
 import { cellAt } from '../coverage/grid';
 import { loadProcessed } from '../data';
 import { colorLegend } from '../layers/legend';

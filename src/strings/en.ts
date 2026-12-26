@@ -1,5 +1,20 @@
-/** All user-facing text, so that a Finnish version can be added later. */
-export const strings = {
+/** All user-facing text in English. `fi.ts` has the same in Finnish. */
+export const en = {
+  appTitle: 'Tampere housing map',
+  language: 'Language',
+  browserLanguage: (name: string) => `As in the browser (${name})`,
+  languageNotSaved: 'The browser did not save the choice, so the language stays.',
+  /** Names that MapLibre gives to its own controls. */
+  mapControls: {
+    'AttributionControl.ToggleAttribution': 'Toggle attribution',
+    'Map.Title': 'Map',
+    'Marker.Title': 'Map marker',
+    'NavigationControl.ResetBearing': 'Drag to rotate map, click to reset north',
+    'NavigationControl.ZoomIn': 'Zoom in',
+    'NavigationControl.ZoomOut': 'Zoom out',
+    'Popup.Close': 'Close popup',
+  },
+
   layerPanelTitle: 'Layers',
   noLayers: 'No layers yet.',
   layerOptions: 'Options',
@@ -251,7 +266,7 @@ export const strings = {
   salesAYearOf: (perYear: number, sales: string) =>
     `${perYear.toLocaleString('en-GB')} sold a year (${sales})`,
   scorePriceKinds: { sale: 'Sale price', rent: 'Rent (archived)' },
-  priceUnit: (kind: 'sale' | 'rent') => (kind === 'sale' ? '€/m²' : '€/m² a month'),
+  priceUnit: (kind: 'sale' | 'rent'): string => (kind === 'sale' ? '€/m²' : '€/m² a month'),
   minutesUnit: 'min',
   weight: 'Weight',
   weightOf: (criterion: string) => `Weight of: ${criterion}`,
@@ -342,7 +357,7 @@ export const strings = {
   estimatePrices: 'Estimate where no price is published',
   priceEstimated: 'price estimated',
 
-  sourceSummary: (isFailing: boolean, isOnline: boolean) =>
+  sourceSummary: (isFailing: boolean, isOnline: boolean): string =>
     isFailing
       ? 'Data: a routing engine does not answer'
       : isOnline
@@ -628,3 +643,5 @@ export const strings = {
   feedNotCurrent: 'It does not cover today; run "npm run data" to update it.',
   transitFailed: 'Transit data could not be loaded. Run "npm run data", then reload the page.',
 };
+
+export type Strings = typeof en;

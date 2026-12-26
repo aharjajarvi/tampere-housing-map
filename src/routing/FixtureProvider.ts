@@ -1,4 +1,4 @@
-import { attributions } from '../config';
+import { attributions } from '../attributions';
 import { parseReachable } from './motisResponse';
 import type { ReachedStop, ReachQuery, RoutingProvider } from './types';
 

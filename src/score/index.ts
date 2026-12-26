@@ -6,7 +6,8 @@ import {
   type GeoJSONSource,
   type Map as MapLibreMap,
 } from 'maplibre-gl';
-import { attributions, baseMap, coverage, score as config } from '../config';
+import { attributions } from '../attributions';
+import { baseMap, coverage, score as config } from '../config';
 import { loadProcessed } from '../data';
 import type { StreetWalks } from '../coverage/walks';
 import type { LonLat } from '../geo';

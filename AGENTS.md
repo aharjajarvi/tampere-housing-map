@@ -19,7 +19,7 @@ Read these before changing anything:
 
 ## Current state
 
-Phases 0 to 5 are done. Phase 7 (area score) is built; its acceptance checks are open. Phase 8 (stability of the ranking, ratings and notes, trips) is built and checked. Phase 9 (travel-time gradient, transfer boundaries, stop timetables) is built. The map shows every Nysse line
+Phases 0 to 5 are done. Phase 7 (area score) is built; its acceptance checks are open. Phase 8 (stability of the ranking, ratings and notes, trips) is built and checked. Phase 9 (travel-time gradient, transfer boundaries, stop timetables) is built. Phase 10 (Finnish) is built. The map shows every Nysse line
 and stop, and the local trains M and R, with popups, timetables by date, highlighting and filters, the area reachable to or from a
 chosen place, or two places at once, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. "Find places" scores residential areas by travel time, by public transport or car, walks to green areas, forests, lakes and grocery shops, and price, estimated where none is published. Homes pasted from copied ads or added by hand are ranked by the same score, and can be edited, filtered, rated and noted (`src/listings/`). Car times, single trips and address search need the local engine in `routing-engine/`, which can also serve public transport, with walks along streets (see README). Run
 `npm run data` once before `npm run dev`; without it the map has no transit, park or price data.
@@ -98,7 +98,8 @@ Do not introduce a second language or a backend without updating the spec first.
   Request `srsName=EPSG:4326` from WFS services so no reprojection is needed.
 - Times: store and send UTC ISO 8601; show `Europe/Helsinki` in the UI.
 - Durations in seconds, distances in metres, prices in euros.
-- User-facing text in English for now; keep strings in one module so Finnish can
-  be added.
+- User-facing text in English and Finnish, only in `src/strings/`: add each text to both `en.ts` and
+  `fi.ts` (the type check finds missing ones). Use `locale` from `src/language.ts` for numbers and
+  dates, never a fixed one. Take credits in the app from `src/attributions.ts`, not from `config.ts`.
 - Commit messages: imperative mood, one logical change per commit. Commit only
   when the user asks.

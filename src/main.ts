@@ -1,5 +1,5 @@
 import './style.css';
-import { attributions } from './config';
+import { attributions } from './attributions';
 import { addCoverage } from './coverage';
 import { StreetWalks, type StopWalks } from './coverage/walks';
 import { loadProcessed } from './data';
@@ -9,11 +9,13 @@ import { landCoverOverlay } from './green/landCover';
 import { addGreenShare } from './green/share';
 import { parksOverlay } from './green/parks';
 import type { ParkCollection } from './green/types';
+import { language } from './language';
+import { renderLanguageChoice } from './languageChoice';
 import { addListings } from './listings';
 import { MotisGeocoder } from './listings/geocode';
 import { renderLayerPanel } from './layers/panel';
 import { LayerRegistry } from './layers/registry';
-import { createMap, raiseWater } from './map/createMap';
+import { createMap, raiseWater, showFinnishNames } from './map/createMap';
 import { addOriginPicking, Origins, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
@@ -47,6 +49,9 @@ const fromUrl = parseUrlState(location.hash);
 // Opening another bookmark in the same tab changes only the hash.
 window.addEventListener('hashchange', () => location.reload());
 
+document.documentElement.lang = language;
+document.title = strings.appTitle;
+renderLanguageChoice(element('language-panel'), () => location.reload());
 element('travel-title').textContent = strings.coverageTitle;
 element('layer-title').textContent = strings.layerPanelTitle;
 element('transit-title').textContent = strings.transitTitle;
@@ -112,6 +117,7 @@ map.on('error', ({ error }) => {
 await map.once('style.load');
 styleLoaded = true;
 raiseWater(map);
+showFinnishNames(map);
 registry.attach(map);
 let score: AreaScore | null = null;
 // With the score open, clicks show the points of a place instead.

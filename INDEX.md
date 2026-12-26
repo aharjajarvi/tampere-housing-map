@@ -27,9 +27,11 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/main.ts` | Entry point; overlays are registered here |
 | `src/config.ts` | Study area, default view, walking and coverage parameters, service URLs |
 | `src/env.ts` | Settings that `.env.local` can override |
-| `src/strings.ts` | All user-facing text |
+| `src/strings/` | All user-facing text: `en.ts` in English, `fi.ts` in Finnish, `index.ts` picks the one in use |
+| `src/language.ts`, `src/languageChoice.ts` | Language in use, from the user's choice or the browser; the control to choose it |
+| `src/attributions.ts` | Credits of data sources in the language in use |
 | `src/geo.ts` | Shared coordinate type and distance |
-| `src/map/` | Base map creation, hatching pattern |
+| `src/map/` | Base map creation, Finnish place names, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
 | `src/coverage/` | Reachable area: grid computation, walks along streets, typical time over an hour, two places together, request handling, colour scale, transfer boundaries, controls |
 | `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |

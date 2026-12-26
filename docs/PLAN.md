@@ -441,6 +441,13 @@ Trips were reported to be straight between stops. They were until the import wit
 P8-10. After it, in about 860 rides on six dates, none was: buses, trams and local trains follow the lines of the map.
 Trips already loaded in an open page stay as they were until it is reloaded.
 
+## Phase 10: Finnish
+
+Status: built 2026-12-26, on request.
+
+- [x] P10-1 Every text in Finnish and English, with numbers, dates, credits and place names to match (FR-1.6).
+- [x] P10-2 Follow the browser's language, with English for others, and a choice in the menu (FR-1.6).
+
 ## Decisions needed from the user
 
 | When | Decision |

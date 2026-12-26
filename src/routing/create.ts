@@ -1,4 +1,4 @@
-import { attributions } from '../config';
+import { attributions } from '../attributions';
 import { MotisProvider } from './MotisProvider';
 import { MotisTripProvider } from './MotisTripProvider';
 import { MotisWalkProvider } from './MotisWalkProvider';

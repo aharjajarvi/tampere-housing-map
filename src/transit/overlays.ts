@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
-import { attributions, transitStyle } from '../config';
+import { attributions } from '../attributions';
+import { transitStyle } from '../config';
 import type { Overlay } from '../layers/types';
 import { strings } from '../strings';
 import type { TransitMode } from './types';

@@ -1,5 +1,6 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
-import { attributions, baseMap, prices } from '../config';
+import { attributions } from '../attributions';
+import { baseMap, prices } from '../config';
 import { loadProcessed } from '../data';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';

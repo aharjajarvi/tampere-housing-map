@@ -15,11 +15,17 @@ import type { PriceData } from '../prices';
 import { colorOf, type ColorScale } from '../quantiles';
 import type { Readout } from '../readout';
 import type { RoutingServer } from '../routing/create';
-import type { CarRoutingProvider, RoutingProvider } from '../routing/types';
+import type { CarRoutingProvider, RoutingProvider, TripProvider } from '../routing/types';
 import { Shelf } from '../shelf';
 import { strings } from '../strings';
 import { createSwitcher } from '../switcher';
-import { finnishDate, isInRange, nextWeekday, selectableDates } from '../time';
+import {
+  finnishDate,
+  finnishTimeToInstant,
+  isInRange,
+  nextWeekday,
+  selectableDates,
+} from '../time';
 import type { TransitMeta } from '../transit/types';
 import { bestPlaces } from './best';
 import { carMinutes, DestinationCarTimes } from './carTimes';
@@ -46,6 +52,15 @@ import {
 import type { ScoreCell } from './types';
 import type { DwellingType } from '../prices/types';
 import type { PanelTab } from './panel';
+import {
+  describeTrip,
+  toLines,
+  TripLoader,
+  tripOverlay,
+  TRIPS,
+  type TripCache,
+  type TripRequest,
+} from './trips';
 import {
   assess,
   describeParts,
@@ -97,6 +112,8 @@ export interface AreaScore {
   colorOf(home: ScoredHome): string | undefined;
   /** Shows a home's details in place of a hexagon's; `onReplaced` when they go away. */
   showHome(home: SelectedPlace | null, onReplaced?: () => void): void;
+  /** Draws the trips from a home the pointer rests on; null when it has left. */
+  previewTrips(position: LonLat | null): void;
   flyTo(position: LonLat): void;
   /** Moves the map to show all of the positions. */
   fitTo(positions: readonly LonLat[]): void;
@@ -121,6 +138,8 @@ interface Options {
   readonly provider: RoutingProvider;
   /** Null when there is no engine for car times. */
   readonly carProvider: CarRoutingProvider | null;
+  /** Null when there is no engine for single trips. */
+  readonly tripProvider: TripProvider | null;
   /** Where the two get their times from. */
   readonly server: RoutingServer;
   readonly carServer: RoutingServer | null;
@@ -135,7 +154,8 @@ interface Options {
 
 /** Scores residential hexagons by the user's own criteria. The map's style must have loaded. */
 export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Options): AreaScore {
-  const { container, toggle, readout, provider, carProvider, feed, prices, cells } = options;
+  const { container, toggle, readout, provider, carProvider, tripProvider } = options;
+  const { feed, prices, cells } = options;
   const today = finnishDate();
   const dates = selectableDates(feed, today);
   /** A chosen day that has passed gives way to the next normal weekday. */
@@ -213,6 +233,13 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       },
     );
 
+  const knownTrips: TripCache = new Map();
+  const selectedTrips = tripProvider && new TripLoader(tripProvider, knownTrips, showTrips);
+  const previewedTrips = tripProvider && new TripLoader(tripProvider, knownTrips, drawTrips);
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The place whose trips are previewed, or about to be. */
+  let previewed: string | null = null;
+
   const panel = createScorePanel(
     container,
     dates,
@@ -275,6 +302,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
         flyTo(place.position);
       },
       onDeselect: () => select(null),
+      onRetryTrips: () => selectedTrips?.retry(),
     },
     homes,
     profileSwitcher.element,
@@ -359,6 +387,60 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     showSettings();
   }
 
+  /** The trips behind the scored times of a place; those too long to be scored have none. */
+  function tripsFrom(origin: LonLat, cell: string): TripRequest[] {
+    return settings.destinations.flatMap(({ id, name, position, time, transit }) => {
+      const scoredTime = transit.enabled ? times.times(id)?.get(cell) : undefined;
+      if (!scoredTime) return [];
+      const latest = finnishTimeToInstant(arrivalDay(), time).getTime();
+      const arriveBy = new Date(latest - scoredTime.waitMinutes * 60_000);
+      const maxMinutes = config.transit.maxMinutes + config.tripExtraMin;
+      const query = { origin, destination: position, arriveBy, maxMinutes };
+      return [{ name, query, scoredSeconds: scoredTime.seconds }];
+    });
+  }
+
+  function loadSelectedTrips(): void {
+    const origin = home
+      ? home.details.position
+      : selectedCell === null
+        ? undefined
+        : placesByCell.get(selectedCell)?.position;
+    // A home can stand just outside the hexagon it is scored by.
+    const cell = origin && nearestPlace(cellAt(origin), placesByCell)?.cell;
+    selectedTrips?.show(origin && cell !== undefined ? tripsFrom(origin, cell) : []);
+    showTrips();
+  }
+
+  function showTrips(): void {
+    const trips = selectedTrips?.trips ?? [];
+    panel.showTrips(
+      trips.map(({ request, state }) => describeTrip(request, state)),
+      trips.some(({ state }) => state.status === 'failed'),
+    );
+    drawTrips();
+  }
+
+  function drawTrips(): void {
+    const lines = toLines(selectedTrips?.trips ?? [], previewedTrips?.trips);
+    map.getSource<GeoJSONSource>(TRIPS)?.setData(lines);
+  }
+
+  /** Waits until the pointer rests, so that moving across the map sends nothing. */
+  function previewFrom(origin: LonLat | null, cell: string | null): void {
+    const key = origin && cell !== null ? origin.join() : null;
+    if (key !== previewed) {
+      previewed = null;
+      previewedTrips?.show([]);
+    }
+    clearTimeout(previewTimer);
+    if (!origin || cell === null || key === previewed) return;
+    previewTimer = setTimeout(() => {
+      previewed = key;
+      previewedTrips?.show(tripsFrom(origin, cell));
+    }, config.tripPreviewDelayMs);
+  }
+
   function flyTo(center: LonLat): void {
     map.flyTo({ center, zoom: Math.max(map.getZoom(), 13), padding: padding() });
   }
@@ -413,6 +495,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   /** Recalculates everything that depends on the settings and travel times. */
   function refresh(): void {
+    previewFrom(null, null);
     times.update(settings.destinations, arrivalDay());
     carTimes?.update(settings.destinations);
     showMarkers();
@@ -509,6 +592,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   function select(cell: string | null): void {
     selectedCell = cell;
+    previewFrom(null, null);
     showHome(null);
     for (const layer of [`${SELECTED}-casing`, SELECTED]) map.setFilter(layer, isCell(cell));
     showSelected();
@@ -527,6 +611,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   }
 
   function showSelected(): void {
+    showDetails();
+    loadSelectedTrips();
+  }
+
+  function showDetails(): void {
     if (home) {
       panel.showSelected(home.details);
       return;
@@ -566,6 +655,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   function setOpen(open: boolean): void {
     if (open === isOpen) return;
     isOpen = open;
+    previewFrom(null, null);
     container.hidden = !open;
     document.body.classList.toggle('score-open', open);
     // Keeps the hover box out from under the panel.
@@ -590,6 +680,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       toggle.focus();
     }
     registry.setVisible(SCORE, open);
+    if (tripProvider) {
+      // Only now, as what is registered last is drawn on top of all lines.
+      if (!map.getSource(TRIPS)) registry.register(tripOverlay(tripProvider.attribution));
+      registry.setVisible(TRIPS, open);
+    }
     options.onToggle();
     notify();
   }
@@ -628,6 +723,22 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     const cell = cellAt(position);
     select(scored?.has(cell) ? cell : null);
   });
+  map.on('mousemove', ({ lngLat, originalEvent: { target } }) => {
+    if (!isOpen) return;
+    // Homes tell themselves when the pointer is on them.
+    if (target instanceof Element && target.closest('.home-marker')) return;
+    const cell = cellAt(lngLat.wrap().toArray());
+    const isFree =
+      !isAdding &&
+      !onPick &&
+      cell !== selectedCell &&
+      !(target instanceof Element && target.closest('.maplibregl-marker'));
+    const place = isFree ? scored?.get(cell)?.place : undefined;
+    previewFrom(place?.position ?? null, place?.cell ?? null);
+  });
+  for (const event of ['mouseout', 'movestart'] as const)
+    map.on(event, () => previewFrom(null, null));
+
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && isAdding) setAdding(false);
   });
@@ -697,6 +808,10 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       return result.status === 'scored' && scale ? colorOf(result.score, scale) : undefined;
     },
     showHome,
+    previewTrips(position) {
+      const place = position && isOpen && nearestPlace(cellAt(position), placesByCell);
+      previewFrom(place ? position : null, place ? place.cell : null);
+    },
     flyTo,
     fitTo(positions) {
       const [first] = positions;

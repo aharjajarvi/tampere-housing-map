@@ -1,0 +1,76 @@
+{
+  "direct": [],
+  "itineraries": [
+    {
+      "duration": 1860,
+      "startTime": "2027-01-12T05:29:00Z",
+      "endTime": "2027-01-12T06:00:00Z",
+      "legs": [
+        {
+          "mode": "WALK",
+          "startTime": "2027-01-12T05:29:00Z",
+          "endTime": "2027-01-12T05:39:00Z",
+          "duration": 600,
+          "legGeometry": {
+            "points": "aycitB{vtal@n@@lG_HvEaa@jS{]??@bXrAdM??nD_UvC{KhEaMzOiV??jXab@??v@bD??|d@dqBfBbN??lAzL??tCnGlEhD`FtApGRrEq@lCiB??|BoArJqSfJ}N??pg@kN??~@t@p@hCP~AGpA??rAl@??pAj@??]dG??g@vIa@fK",
+            "precision": 6,
+            "length": 49
+          },
+          "from": {
+            "name": "START",
+            "lat": 61.508,
+            "lon": 23.637
+          },
+          "to": {
+            "name": "Kohmankaari",
+            "lat": 61.503879,
+            "lon": 23.636687180000003
+          }
+        },
+        {
+          "mode": "BUS",
+          "routeShortName": "8B",
+          "startTime": "2027-01-12T05:39:00Z",
+          "endTime": "2027-01-12T05:58:00Z",
+          "duration": 1140,
+          "legGeometry": {
+            "points": "mw{htB}ktal@aCeQlSspCfAeUlBew@s@ax@iDakA_GkpA}Cof@yk@m`Hl@cHZgOw@{NiHyv@}BcQaGqYgAsIuLiuAkRw`BwOegAg\\}lBkSwaAuYiqAyJc`@gBiDyTmRaIiM__@ouDoI_i@mZiuAgEuVcFc`@zq@mg@`RgHo`@i_I_Baf@iMquF?sgBhFoeLx@{e@fGig@hJ{c@lMuh@lFga@lWynA`CmO~BmUd@uIhEikBvAo\\lHgw@zRqjBzRecBjKu|AjAoj@jH}wF|CwbAbBwXbHgq@n^mdCrC_]tLuiBlPqqC~C}[hJeu@bIkh@|d@u|B|Mub@xe@cpAxLc_@hIg]fUypApFyStmA_dDdNaZh~@saBtHcQjO_k@lG_PpIih@jCyUnAqQTsH{@iRb@ge@y@cdF`AiNdDaaCnNisC~G{cAdEohAjL_fElCa\\zA_f@tFqvCdDueCQwUeE}mAKaS~AeSxDyNxAiJlGsK`EmK`AuGl@_N_@uUwr@skUhRhmF",
+            "precision": 6,
+            "length": 109
+          },
+          "from": {
+            "name": "Kohmankaari",
+            "lat": 61.503879,
+            "lon": 23.636687180000003
+          },
+          "to": {
+            "name": "Keskustori E",
+            "lat": 61.49767,
+            "lon": 23.760439999999996
+          }
+        },
+        {
+          "mode": "WALK",
+          "startTime": "2027-01-12T05:58:00Z",
+          "endTime": "2027-01-12T06:00:00Z",
+          "duration": 120,
+          "legGeometry": {
+            "points": "sqohtBccfil@c@yMGaB@WHIb@KLC??JCFA??VG??MuD??OcE??[FMB??MDa@HKEEUG_BEcBu@oF_@uCGcAKcD??[H??c@J??c@J??WF??mBb@MD??MBe@J??MiF??_@rB??GgB??mF|]",
+            "precision": 6,
+            "length": 52
+          },
+          "from": {
+            "name": "Keskustori E",
+            "lat": 61.49767,
+            "lon": 23.760439999999996
+          },
+          "to": {
+            "name": "END",
+            "lat": 61.4981,
+            "lon": 23.761
+          }
+        }
+      ]
+    }
+  ]
+}

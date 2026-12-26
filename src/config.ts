@@ -255,6 +255,14 @@ export const score = {
   ruledOutColor: '#9a9a9a',
   incompleteColor: '#8a8a94',
   markerColor: '#80196f',
+  /** Walks of a trip; rides have the colour of their mode. */
+  walkColor: '#333',
+  /** A trip that takes this many minutes more than its scored time is remarked on. */
+  tripToleranceMin: 3,
+  /** Trips can be this much longer than the longest scored time, as walks are estimates there. */
+  tripExtraMin: 30,
+  /** How long the pointer rests on a place before its trips are previewed. */
+  tripPreviewDelayMs: 200,
   opacity: 0.85,
 } as const;
 

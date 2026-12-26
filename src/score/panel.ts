@@ -1,4 +1,5 @@
 import { score as config } from '../config';
+import type { LonLat } from '../geo';
 import { colorLegend } from '../layers/legend';
 import { hatchingCss } from '../map/hatching';
 import type { ColorScale } from '../quantiles';
@@ -19,6 +20,7 @@ import {
 } from './settings';
 import type { DwellingType } from '../prices/types';
 import type { SourceInfo } from './sources';
+import type { TripText } from './trips';
 import type { PartText } from './view';
 
 /** A ranked place in the list of the best ones. */
@@ -34,6 +36,8 @@ export interface SelectedPlace {
   readonly title: string;
   readonly result: string;
   readonly parts: readonly PartText[];
+  /** Where its trips start. */
+  readonly position?: LonLat;
   /** Goes below the title. */
   readonly facts?: string;
   /**
@@ -69,6 +73,7 @@ interface Handlers {
   onRetry(id: string, by: TravelMode): void;
   onBest(cell: string): void;
   onDeselect(): void;
+  onRetryTrips(): void;
 }
 
 /** Parts of the panel, of which one is shown at a time. */
@@ -97,6 +102,8 @@ export interface ScorePanel {
   /** Whether each of the best places, by cell, holds when weights change a little. */
   showStability(verdicts: ReadonlyMap<string, string>): void;
   showSelected(place: SelectedPlace | null): void;
+  /** Trips of the selected place. */
+  showTrips(trips: readonly TripText[], canRetry: boolean): void;
 }
 
 /** Fills `container` with the controls and results of the area score. */
@@ -139,6 +146,8 @@ export function createScorePanel(
   const results = element('div', 'score-list');
   const selected = element('section', 'score-selected');
   selected.hidden = true;
+  /** Filled apart from the rest of the details, as trips come later. */
+  const trips = element('div', 'trips');
   let isAdding = false;
   let isFull = false;
   const statuses = new Map<string, HTMLElement>();
@@ -361,7 +370,29 @@ export function createScorePanel(
       for (const child of [...selected.children]) if (child !== controls) child.remove();
       if (controls && !controls.parentElement) selected.append(controls);
       selected.prepend(top, ...(place.facts === undefined ? [] : [note(place.facts)]), result);
-      selected.append(partTable(place.parts), ...(place.actions ? [actions] : []));
+      selected.append(partTable(place.parts), trips, ...(place.actions ? [actions] : []));
+    },
+    showTrips(list, canRetry) {
+      trips.replaceChildren(
+        ...list.flatMap(({ title, legs, remark }) => {
+          const heading = element('p', 'mode');
+          heading.textContent = title;
+          const legList = document.createElement('ul');
+          legList.append(
+            ...legs.map((leg) => {
+              const item = document.createElement('li');
+              item.textContent = leg;
+              return item;
+            }),
+          );
+          return [
+            heading,
+            ...(legs.length > 0 ? [legList] : []),
+            ...(remark === null ? [] : [note(remark)]),
+          ];
+        }),
+        ...(canRetry ? [button(strings.retry, handlers.onRetryTrips)] : []),
+      );
     },
   };
 }

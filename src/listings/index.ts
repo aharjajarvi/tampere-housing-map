@@ -298,6 +298,8 @@ export function addListings(
       element.textContent = `${best.rank ?? '–'}${group.length > 1 ? '+' : ''}`;
       // The best lie on top.
       element.style.zIndex = String(groups.length - index);
+      element.addEventListener('mouseenter', () => score.previewTrips(position));
+      element.addEventListener('mouseleave', () => score.previewTrips(null));
       element.addEventListener('click', (event) => {
         // While picking, the map wants to know about the click.
         if (picking !== null) return;
@@ -361,6 +363,7 @@ export function addListings(
     score.showHome(
       {
         title: address,
+        ...(position ? { position } : {}),
         facts: [describeHome(listing), ...(note === null ? [] : [note])].join('. '),
         result:
           rank === null ? result : `${result}, ${strings.homeRank(rank, countRanked(ranked))}`,

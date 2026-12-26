@@ -86,6 +86,13 @@ function easterSunday(year: number): string {
   return `${year}-${pad(Math.floor(n / 31))}-${pad((n % 31) + 1)}`;
 }
 
+/** For example "05:39", in Finnish time. */
+export function finnishClock(instant: Date): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, timeStyle: 'short' }).format(
+    instant,
+  );
+}
+
 /** For example "Monday". */
 export function weekdayName(date: string): string {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(

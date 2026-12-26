@@ -15,7 +15,7 @@ import { createMap, raiseWater } from './map/createMap';
 import { addOriginPicking, Origin, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
-import { createRoutingProvider, describeServer } from './routing/create';
+import { createRoutingProvider, createTripProvider, describeServer } from './routing/create';
 import { MotisCarProvider } from './routing/MotisCarProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import type { Fetched } from './score/sources';
@@ -126,6 +126,7 @@ if (transit && prices && cells) {
             baseUrl: carRoutingBaseUrl,
             attribution: attributions.openStreetMapRoads,
           }),
+    tripProvider: createTripProvider(routingBaseUrl),
     server,
     carServer: carRoutingBaseUrl === null ? null : describeServer(carRoutingBaseUrl),
     fetched: await manifest,

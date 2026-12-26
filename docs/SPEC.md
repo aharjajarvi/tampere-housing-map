@@ -144,6 +144,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.15 | S | The panel is split into three parts, of which one is open at a time: homes, areas and criteria. A routing engine that does not answer is reported in all of them. |
 | FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in every part of the panel. Profiles can be exported to a file and imported. |
 | FR-7.17 | S | Each of the best places tells whether it stays one when any one weight is moved a step, or which criteria it depends on. |
+| FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and lists their legs; resting the pointer on one previews them. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ## 5. Non-functional requirements
@@ -232,6 +233,29 @@ conventions in `AGENTS.md`).
 
 A date outside the engine's timetable is not an error: only stops within walking
 distance come back. The UI must therefore limit dates itself (FR-3.3).
+
+**Single trips** (`TripProvider`, built 26 December 2026). `one-to-all` gives times but no routes, so
+the trip behind a time is a request of its own, to the engine's `plan`:
+
+```ts
+interface TripQuery {
+  origin: LonLat;
+  destination: LonLat;
+  arriveBy: Date;
+  maxMinutes: number; // trips that leave longer before arriveBy do not count
+}
+
+interface TripProvider {
+  readonly attribution: string;
+  /** The last trip that arrives in time; null when there is none. */
+  trip(query: TripQuery, signal?: AbortSignal): Promise<Trip | null>;
+}
+```
+
+`createTripProvider` returns null for the hosted service: every place looked at is a request, which
+does not suit its daily limit, and positions of homes should not leave the computer. Walks to the
+first stop may take 30 minutes, not the engine's default 15, because walks that the score
+estimates as shorter can be longer along the streets.
 
 ### 6.3 Coverage computation
 
@@ -692,6 +716,18 @@ nearly everything look steady. Estimated prices get no try of their own although
 (above): few of the best 3 % of places have one, 4 to 9 % when tried, and those are marked
 "price estimated".
 
+**The trip behind a time.** Shown for the selected place or home, for each destination that counts by public
+transport, on an engine of one's own (`src/score/trips.ts`). The arrival asked for is the set time less
+the wait, so that the trip is the one that was scored. For a home the trip starts at the home, while
+its score is that of its hexagon. Lines have the colour of their mode, and walks are dashed. Previews
+are thinner, start when the pointer has rested for 0.2 s, and are not kept waiting: leaving
+the place cancels them. Trips are kept for the visit.
+
+A trip can be longer than its scored time, whose walk at the home end is an estimate (6.3). When
+it is by more than 3 minutes, the details say so. Of about 200 hexagons each, that was 12 % to Keskustori
+and 6 % to Hervanta, and for 2 % no trip was found at all: the walk to the stop that the score counts on
+is over 30 minutes along the streets, or not possible.
+
 **Code.** `src/score/` holds the overlay. A criterion is a module that turns a hexagon
 into a value or null, so new ones can be added alone; scoring itself is a pure
 function with tests. `scoreHome(position, price)` scores a listing with its own price in place
@@ -736,6 +772,7 @@ the car is on: those go to the local engine.
 | D11 | Weighted score with limits, not a ratio | Handles any number of criteria, no single extreme wins, and each place's points explain its rank (6.7) |
 | D12 | Homes, green areas, forests and lakes for the score come from Corine 2024 | One source already in use covers them all for every municipality, with separate classes for each |
 | D13 | Car times only from a self-hosted engine, set apart from public transport | A default limit of 128 places per request makes a whole region a bulk job on the hosted service; the rest of the app keeps working without the engine |
+| D14 | Single trips only from an engine of one's own | Each place looked at is a request, and homes' positions stay on the computer; the hosted service allows 720 routing requests a day |
 
 ## 9. Known limitations and risks
 

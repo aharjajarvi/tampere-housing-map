@@ -555,6 +555,7 @@ describe('createScorePanel', () => {
       onRetry: vi.fn(),
       onBest: vi.fn(),
       onDeselect: vi.fn(),
+      onRetryTrips: vi.fn(),
     };
     const panel = createScorePanel(container, dates, hasCarTimes, handlers);
     panel.showSettings(settings, '2026-12-28', typesFor);

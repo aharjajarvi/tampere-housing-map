@@ -12,7 +12,8 @@ reverse_geocoding: false
 timetable:
   first_day: TODAY
   num_days: 180
-  with_shapes: false
+  # Rides are drawn along the streets and tracks they run on.
+  with_shapes: true
   railviz: false
   datasets:
     nysse:

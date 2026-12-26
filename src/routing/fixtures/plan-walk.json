@@ -1,0 +1,33 @@
+{
+  "direct": [
+    {
+      "duration": 162,
+      "startTime": "2027-01-12T05:57:00Z",
+      "endTime": "2027-01-12T06:00:00Z",
+      "legs": [
+        {
+          "mode": "WALK",
+          "startTime": "2027-01-12T05:57:00Z",
+          "endTime": "2027-01-12T06:00:00Z",
+          "duration": 180,
+          "legGeometry": {
+            "points": "gjphtBgagil@w@fF??kHhA??eAgl@??CiA??IyD??gFgE??u@iB??wAyEwCaI??w@{VKmD??MuFBgA??a@eF??U_I??UuL??hBt@~AH",
+            "precision": 6,
+            "length": 32
+          },
+          "from": {
+            "name": "START",
+            "lat": 61.4985,
+            "lon": 23.763
+          },
+          "to": {
+            "name": "END",
+            "lat": 61.4981,
+            "lon": 23.761
+          }
+        }
+      ]
+    }
+  ],
+  "itineraries": []
+}

@@ -1098,6 +1098,22 @@ body {
   white-space: nowrap;
 }
 
+/* The trips behind the travel times of the selected place. */
+.trips:empty {
+  display: none;
+}
+
+.trips {
+  padding: 6px 0;
+  border-top: 1px solid #eee;
+  font-size: 12px;
+}
+
+.trips ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
 /* What the user thinks of a home. */
 .verdict-controls {
   display: grid;

@@ -1,7 +1,8 @@
 import { attributions } from '../config';
 import { MotisProvider } from './MotisProvider';
+import { MotisTripProvider } from './MotisTripProvider';
 import { QueuedProvider } from './QueuedProvider';
-import type { RoutingProvider } from './types';
+import type { RoutingProvider, TripProvider } from './types';
 
 /** The provider for a MOTIS server: the hosted Transitous service, or one of one's own. */
 export function createRoutingProvider(baseUrl: string): RoutingProvider {
@@ -14,6 +15,13 @@ export function createRoutingProvider(baseUrl: string): RoutingProvider {
     attribution: attributions.ownRouting,
     hasRoutedTransfers: true,
   });
+}
+
+/** Null for the hosted service, which is not asked for single trips (spec section 6.2). */
+export function createTripProvider(baseUrl: string): TripProvider | null {
+  return isHosted(baseUrl)
+    ? null
+    : new MotisTripProvider({ baseUrl, attribution: attributions.ownRouting });
 }
 
 function isHosted(baseUrl: string): boolean {

@@ -199,6 +199,23 @@ export const strings = {
     `The unacceptable value must be ${isHigherBetter ? 'lower' : 'higher'} than the ideal one.`,
   invalidLimitsUpTo: (max: string) =>
     `The unacceptable value must be higher than the ideal one, and at most ${max}.`,
+  trips: 'Trips',
+  tripTo: (name: string) => `To ${name}`,
+  tripTimes: (title: string, start: string, end: string, minutes: number) =>
+    `${title}: ${start}–${end}, ${minutes} min`,
+  tripLoading: 'Loading the trip…',
+  tripFailed: 'The trip could not be loaded. Check that your routing engine is started.',
+  noTrip: (minutes: number) =>
+    `No trip was found. The score counts ${minutes} min, but the walk to the stop it counts on may be much longer along the streets.`,
+  tripDiffers: (minutes: number) =>
+    `The score counts ${minutes} min: it estimates the walk from here to the first stop from a straight line.`,
+  walkLeg: (minutes: number) => `Walk ${minutes} min`,
+  rideLeg: (
+    mode: string,
+    line: string,
+    { from, to, start, end }: Readonly<Record<'from' | 'to' | 'start' | 'end', string>>,
+  ) => `${mode}${line ? ` ${line}` : ''} ${start}–${end}, ${from} → ${to}`,
+  tripModes: { tram: 'Tram', bus: 'Bus', train: 'Train', other: 'Ride' },
   resetScore: 'Reset to starting values',
   bestPlaces: 'Best places',
   steady: 'steady',

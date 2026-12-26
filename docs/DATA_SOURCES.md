@@ -131,6 +131,25 @@ differ by about a minute or less, at most 3.5. The app turns it on for a local e
 remains: the hosted service also has long-distance coaches from the national feed, and it
 missed some changes on foot that Nysse's planner and the local engine find.
 
+### MOTIS `plan` (single trips)
+
+Used by `MotisTripProvider`, on an engine of one's own only. Tried on 2026-12-26 on the local engine (2.11.4) at `/api/v6/plan`, for four
+trips to Keskustori arriving by 08:00 on 12 January 2027, with `fromPlace` and `toPlace` as
+`latitude,longitude`, `time`, `arriveBy=true`, `useRoutedTransfers=true` and `realtimeMode=OFF`.
+
+- 200 with `Access-Control-Allow-Origin: *`, in 45 to 77 ms.
+- `numItineraries=1` alone still returned 2 to 5 trips (47 to 113 kB). With `searchWindow=0` too,
+  the one trip tried came back alone, 23 kB.
+- Each itinerary has `startTime`, `endTime`, `duration` in seconds, `transfers` and `legs`. A leg has
+  `mode`, `routeShortName`, `from`, `to`, its times, and `legGeometry`, an encoded polyline with
+  6 decimals.
+- Walks follow streets. Rides follow streets and tracks since the import has `with_shapes: true`
+  (2026-12-26; both feeds have `shapes.txt`). Before, they had one point per stop.
+- Trips on foot only come under `direct`, not `itineraries`.
+- Walks to the first stop are at most 15 minutes unless `maxPreTransitTime` (seconds) says more.
+  When no trip suits, one from much earlier can come back, even from the day before.
+- The hosted service counts `plan` towards its 720 requests a day. It was not tried.
+
 ### MOTIS `one-to-many` (car times)
 
 `https://api.transitous.org/api/v1/one-to-many`, read from the same documentation on

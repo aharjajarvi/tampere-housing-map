@@ -2,6 +2,7 @@
 
 Status: draft 1, 25 December 2026. Phases 0 to 4 are done, except for
 the optional P3-5. Phase 7 is built; its travel times are checked, with open points under its acceptance.
+Phase 8 is built and checked.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -17,6 +18,7 @@ done and keep this file current.
 | 5 | Self-hosted routing, better walking, departure windows | 2 |
 | 6 | Listings | 2, 4 |
 | 7 | Area score: the best places by travel time, nature, shops and price | 2, 4; car times also need P5-1 |
+| 8 | How steady the ranking is, own ratings and notes on homes, the trip behind a travel time | 6, 7; trips also need P5-1 |
 
 Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
 Phase 6, and can come before it.
@@ -244,6 +246,154 @@ shown values (Tesoma 78, Kaukajärvi 71, Lempäälä 66) equal the app's; recalc
 about 30 ms and sends no request; closing the panel brings the layers back. Travel times
 to a destination were not yet compared with Nysse's journey planner.
 
+## Phase 8: Trust and compare the results
+
+Status: built 2026-12-26. The ideas come from similar open-source projects:
+[FlatScorer](https://github.com/Aduneer/FlatScorer) (step A),
+[hemnet-commuter](https://github.com/ewels/hemnet-commuter) (step B) and
+[time2reach](https://github.com/econaxis/time2reach) (step C). Only the ideas are used, no code.
+
+Outcome: the user sees whether a ranking depends on one weight, can keep their own verdict on
+each home, and sees the trip behind a travel time.
+
+The steps do not depend on each other. A and B both change `src/listings/rank.ts` and `table.ts`,
+so they are done one after the other. Each step adds its requirements to `SPEC.md` in the same
+change.
+
+### Step A: Does the ranking hold? (new FR-7.17, FR-6.10)
+
+Every weight in use is moved one step down and one step up, one at a time, within 1 to 5. Limits,
+switches and values stay, so what is ruled out or incomplete stays so.
+
+- **Best places** say "steady" when a best place is found within 1 km in every try. Otherwise they
+  name the criteria that move them out, for example "depends on: price, forest".
+- **Homes** show the range of their rank over the tries, for example "2 (1–4)".
+
+One step and not FlatScorer's 20 %, after trying both on 2026-12-26 with starting weights, two-room
+flats for sale and arrivals at 08:00 on 12 January 2027. Tries in which each of the ten best
+places kept a best place within 1 km:
+
+| Destinations | Weights ± 20 % | Weights ± 1 step |
+|---|---|---|
+| Keskustori | 11 or 12 of 12 | 10 of 10 for the first six, 6 of 10 for the tenth |
+| Keskustori and Hervanta | 14 of 14 for eight, 11 of 14 for two | 12 of 12 for the first six, 7 of 12 for the last two |
+
+With 20 % nearly everything looks steady. A step is also what the slider does. The tries took
+26 to 35 ms for all 8,582 hexagons.
+
+- [x] P8-1 `src/score/stability.ts`, pure functions: the weight variants, and scores worked out again from the points in `Score.parts` without assessing the places anew. Tests: weights at 1 and 5 are moved one way only; criteria that are off are left out; one criterion alone gives no verdict, as its weight changes nothing.
+- [x] P8-2 Best places: the verdict for each, with the names of the criteria. Worked out after the map is drawn and dropped when settings change again, so that sliders stay as fast as now.
+- [x] P8-3 Homes: range of ranks in the list, hover card, details and table. Ranks are counted as in `rankHomes`, where equal whole points share one.
+- [x] P8-4 Measure how far estimated prices are off, by estimating areas whose price is known. Then decide whether estimates also get a try with a higher and a lower price. In the trial 60 % of the hexagons had an estimated price, but only 4 to 9 % of the best 3 % did.
+  Measured: a median of 5 to 23 points for the price, one in five by more than 13 to 45 (spec 6.7). Decided against a try of its own: it would say little about the best places, and estimates are marked.
+
+Acceptance:
+
+- For one best place marked as depending on a criterion, moving that slider by hand one step takes it off the list; one marked steady stays for every slider.
+- A home's range equals the ranks seen when moving the sliders by hand, for three homes.
+- Moving a weight still updates the map within 200 ms, with four destinations by both public transport and car.
+
+Checked on 2026-12-26 in the app, with Keskustori and Hervanta, all starting weights and six made-up
+homes: every slider was moved by hand one step each way, 13 changes. The verdicts of all ten
+places and the ranges of all six homes were what the changes gave. With four destinations by
+both ways, a change of weight held the page for about 0.1 s in all, and the verdicts for
+another 0.1 s after it.
+
+### Step B: Own verdict on homes (new FR-6.11)
+
+Each home gets a rating, yes, maybe or no, and a free note. They belong to the home in its list and
+are kept, exported and imported with it.
+
+- The score does not change: it stays what the criteria say.
+- A home rated "no" loses its rank, goes last and is faded on the map; the others move up. It is
+  kept, so pasting its ad again does not bring it back as new, which removing it does.
+- Notes can hold names or phone numbers. They stay in the browser, but an exported file has them,
+  and the app says so at the export.
+
+- [x] P8-5 `Listing` gets `rating` (or null) and `note` (text, at most 2,000 characters). In `store.ts`, `upgrade` fills them in for homes saved earlier; a damaged rating or note is reset and does not lose the home. Tests: old saved lists load, pasting an ad again keeps both, export and import keep both.
+- [x] P8-6 Rating buttons and a note field in the home's details (`showSelected` in `src/listings/index.ts`; `SelectedPlace` in `src/score/panel.ts` needs a place for them). The details are drawn anew on every refresh, so the note field must be kept while its home is selected, and saving a note must not redraw: otherwise text is lost while travel times load, or a click right after typing does nothing.
+- [x] P8-7 `rankHomes` leaves out homes rated "no"; faded markers and rows; the rating in the list and hover card.
+- [x] P8-8 Table: columns for rating and note, both sortable. A filter for the list, table and map: all, without "no", or only "yes" and "maybe".
+
+Acceptance:
+
+- A list saved before this step opens with every home in place.
+- Rating and note survive a reload, pasting the same ad again, and export followed by import.
+- Typing a note while travel times load loses nothing.
+
+Checked on 2026-12-26 in the app: a list from before this step opened with its six homes; a note typed
+while times loaded was kept, and the click on "No" right after it counted. Pasting again, and export and
+import, are covered by tests.
+
+### Step C: The trip behind a travel time (new FR-7.18)
+
+Selecting a place or home draws its trip to each destination that counts by public transport, and
+lists the legs: walk 7 min, bus 8B 05:39–05:58, walk 2 min. Resting the pointer on a place
+previews it.
+
+**Only with an engine of one's own**, like car times (D13). Every place looked at is a request, which
+does not suit the hosted service's daily limit, and the positions of homes should not leave the
+computer. Without such an engine the panel looks as it does now.
+
+`one-to-all` tells no route, so this asks the engine's `plan` for one trip. Tried on 2026-12-26
+(`DATA_SOURCES.md`): four trips took 45 to 77 ms each. It gets an interface of its own beside
+`CarRoutingProvider`:
+
+```ts
+interface TripQuery {
+  origin: LonLat;
+  destination: LonLat;
+  arriveBy: Date;
+}
+
+interface TripProvider {
+  readonly attribution: string;
+  /** Null when there is no trip. */
+  trip(query: TripQuery, signal?: AbortSignal): Promise<Trip | null>;
+}
+```
+
+The arrival asked for is the destination's time minus `waitMinutes` of the place, so that the trip
+is the one that was scored.
+
+- [x] P8-9 Types, `MotisTripProvider` and its parser, created only for a server that is not the hosted one. The response is checked like the others; lines come as encoded polylines with 6 decimals. Tests with a recorded response, including a trip on foot only, which may come under `direct`.
+- [x] P8-10 Trips drawn like streets run: `with_shapes: true` in `routing-engine/config.yml`, then a new import. Now rides are straight lines from stop to stop, although the Nysse feed has shapes. Check the rail feed, and measure import time, memory and the size of a response.
+  Both feeds have usable shapes. The import took 84 s and up to 2.7 GB of memory; the data grew from 1.12 to 1.14 GB and a response by 2 to 5 %. Travel times to 2,526 stops stayed the same.
+- [x] P8-11 Overlay for the trip of the selected place or home, above the score, coloured by mode and dashed for walks; its legs in the details. Not listed among the layers. Earlier requests are cancelled, and trips are kept for the visit by place, destination and time.
+- [x] P8-12 Preview on hover after the pointer has rested for about 200 ms, drawn thinner, with the selected trip kept in view. Try it out before keeping it: it may be too restless on the map. Kept: thin lines that wait for the pointer to rest did not get in the way.
+- [x] P8-13 Compare the length of the trip with the scored time for a sample of about 200 hexagons. Scored times estimate the walk at the home end from a straight line (P5-4), so they can differ. When they differ by more than 3 minutes, say so by the legs.
+  Said only when the trip is longer: 24 of 199 to Keskustori and 13 of 206 to Hervanta. No trip was found for 5 and 4. Scored times can be up to a step (3 min) too long by design. The engine's 15-minute limit on the first walk had to be raised to 30: with it, more trips were missing or hours too early.
+
+Acceptance:
+
+- For the five places in the Phase 7 acceptance table, lines and departure times match Nysse's planner, or the difference is explained.
+- With the hosted service configured, no `plan` request is sent.
+- Moving the pointer across the map sends no request until it rests.
+- When the engine stops, the score stays usable and the details say that the trip could not be loaded.
+
+Checked on 2026-12-26. Trips to Keskustori by 08:00 on Monday 28 December, the engine's last one against
+the last one of Nysse's planner, from five places near those of Phase 7:
+
+| From | Engine | Nysse's planner |
+|---|---|---|
+| Tesoma | 07:29–08:00, bus 8B at 07:39 | 07:27–07:57, bus 4 at 07:36 |
+| Kaukajärvi | 07:30–07:57, bus 8A at 07:37 | 07:30–07:55, bus 8A at 07:37 |
+| Lempäälä | 07:17–07:46, train R at 07:23 | 07:17–07:46, train R at 07:23 |
+| Hervanta | 07:27–07:57, tram 3 at 07:32 | 07:30–07:55, tram 3 at 07:32 |
+| Lentävänniemi | 07:19–08:00, bus 21 at 07:33, tram 1 | 07:20–07:59, bus 21 at 07:33, tram 1 |
+
+From Tesoma the engine also has the planner's bus 4, at 07:36, but prefers a bus that leaves
+later and arrives at 08:00 sharp. In Hervanta its walks are 2 to 4 minutes longer. Moving the pointer sent
+nothing, and resting it one request per destination. With requests made to fail, the score stayed, the
+details said so, and "Try again" worked; the engine itself was not stopped. That the hosted service gets
+no such request follows from there being no provider for it, which a test checks.
+
+### Order
+
+A, then B, then C. A has the least to build and shows how far the current results can be trusted.
+B is the most useful once homes are being viewed. C is the largest, and P8-10 is best done
+together with P5-3, since both run the import again.
+
 ## Decisions needed from the user
 
 | When | Decision |
@@ -254,3 +404,4 @@ to a destination were not yet compared with Nysse's journey planner.
 | Phase 4 | Decided 2026-12-25: archived postal-code rents are shown, marked with their last quarter |
 | Phase 6 | Which listing sources to pursue beyond manual entry |
 | Phase 7 | Decided 2026-12-25: areas without a price get a marked estimate, which can be switched off |
+| Before P8-7 | Built as planned 2026-12-26: homes rated "no" lose their rank and go last. The alternative is that they keep it and are only faded |

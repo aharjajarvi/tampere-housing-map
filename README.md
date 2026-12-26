@@ -76,6 +76,7 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 |---|---|---|
 | Public transport times | From the hosted Transitous service | Yes, faster and for the whole timetable |
 | Car times | No | Yes |
+| Routes of trips in "Find places" | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
 | Everything else | Yes | Yes |
 
@@ -165,6 +166,7 @@ These files in the repository contain such data:
 
 | File | Source and licence |
 |---|---|
+| `src/routing/fixtures/plan-bus.json`, `plan-walk.json` | Trips from a local MOTIS engine. Timetables: Nysse, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Street data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL |
 | `src/routing/fixtures/keskustori-2027-01-12T0600Z.json` | Response recorded from [Transitous](https://transitous.org/sources/). Timetables and stops: Nysse, and Fintraffic / digitraffic.fi, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Street data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL |
 | `docs/images/green-comparison.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Land cover: Corine 2024, [Syke](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured |
 | `docs/images/find-places.jpg`, `homes.jpg`, `homes-table.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Shops and roads: © OpenStreetMap contributors, ODbL. Homes and nature: Corine 2024, [Syke](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms). Prices and postal areas: [Statistics Finland](https://stat.fi/en/statistics/ashi). Timetables: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/). All three [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |

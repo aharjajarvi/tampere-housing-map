@@ -47,3 +47,40 @@ export interface CarRoutingProvider {
    */
   carTimes(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
 }
+
+export interface TripQuery {
+  readonly origin: LonLat;
+  readonly destination: LonLat;
+  readonly arriveBy: Date;
+  /** Trips that leave longer before `arriveBy` do not count. */
+  readonly maxMinutes: number;
+}
+
+export type TripMode = 'walk' | 'tram' | 'bus' | 'train' | 'other';
+
+/** One walk or ride. */
+export interface TripLeg {
+  readonly mode: TripMode;
+  /** For example "8B"; empty for walks. */
+  readonly line: string;
+  /** Names of stops. At the ends of the trip they mean nothing. */
+  readonly from: string;
+  readonly to: string;
+  readonly start: Date;
+  readonly end: Date;
+  readonly path: readonly LonLat[];
+}
+
+export interface Trip {
+  readonly start: Date;
+  readonly end: Date;
+  readonly legs: readonly TripLeg[];
+}
+
+/** Single trips by public transport, which need an engine of one's own (spec section 6.2). */
+export interface TripProvider {
+  /** HTML, shown on the map while results from this provider are visible. */
+  readonly attribution: string;
+  /** The last trip that arrives in time; null when there is none. */
+  trip(query: TripQuery, signal?: AbortSignal): Promise<Trip | null>;
+}

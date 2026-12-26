@@ -8,11 +8,9 @@ import { writeProcessed } from '../output';
 import { readTiff } from '../tiff';
 import { buildScoreCells } from './convert';
 import { buildGreenShares } from './greenShare';
-import { parseShops, shopQuery } from './shops';
+import { parseShops, shopsFile, shopsUrl } from './shops';
 
 const rawFile = 'data/raw/corine_2024.tif';
-const shopsFile = 'data/raw/osm_shops.json';
-const shopsUrl = `${services.overpassUrl}?${new URLSearchParams({ data: shopQuery })}`;
 const WGS84 = 'http://www.opengis.net/def/crs/EPSG/0/4326';
 const [west, south, east, north] = studyArea.bounds;
 

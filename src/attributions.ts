@@ -5,6 +5,10 @@ type Credits = Readonly<Record<keyof typeof english, string>>;
 
 /** The words of the credits. Names of sources and licences stay as they are. */
 const finnish: readonly (readonly [string, string])[] = [
+  ['Daycares and schools', 'Päiväkodit ja koulut'],
+  ['daycares', 'päiväkodit'],
+  ['schools', 'koulut'],
+  ['Services', 'Palvelut'],
   ['Transit data', 'Joukkoliikennetiedot'],
   ['Trains', 'Junat'],
   ['Parks', 'Puistot'],

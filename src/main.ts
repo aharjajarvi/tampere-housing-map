@@ -28,6 +28,8 @@ import {
 import { MotisCarProvider } from './routing/MotisCarProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import type { Fetched } from './score/sources';
+import { addServices } from './services';
+import type { ServiceCollection } from './services/types';
 import { strings } from './strings';
 import { addTransit } from './transit';
 import { loadTransitData } from './transit/data';
@@ -89,6 +91,14 @@ const streetWalks =
       return null;
     });
 
+const serviceData = loadProcessed<ServiceCollection>('services/places.geojson').catch(
+  (error: unknown) => {
+    console.error(error);
+    showStatus(strings.servicesFailed);
+    return null;
+  },
+);
+
 const priceData = loadPriceData().catch((error: unknown) => {
   console.error(error);
   showStatus(strings.pricesFailed);
@@ -126,11 +136,12 @@ if (fromUrl.origin) origins.first.set(fromUrl.origin);
 if (fromUrl.second) origins.second.set(fromUrl.second);
 
 // Overlays are drawn in this order, so areas come before lines and stops.
-const [transit, parks, prices, cells] = await Promise.all([
+const [transit, parks, prices, cells, services] = await Promise.all([
   transitData,
   parkData,
   priceData,
   scoreCells,
+  serviceData,
 ]);
 const readout = new Readout(map, element('panel'));
 const provider = createRoutingProvider(routingBaseUrl);
@@ -168,8 +179,13 @@ if (transit && prices && cells) {
   });
 }
 if (parks) registry.register(parksOverlay(map, parks));
-renderLayerPanel(element('layer-panel'), registry);
-if (transit) {
+/** On top of all else, so call this last. */
+function showServices(): void {
+  if (services) addServices(map, registry, services, (position) => origins.first.set(position));
+  renderLayerPanel(element('layer-panel'), registry);
+}
+if (!transit) showServices();
+else {
   const coverage = addCoverage(map, registry, {
     panelContainer: element('coverage-panel'),
     origins,
@@ -196,7 +212,8 @@ if (transit) {
   addTransit(map, registry, element('transit-panel'), transit, (position) =>
     origins.first.set(position),
   );
-  renderLayerPanel(element('layer-panel'), registry);
+
+  showServices();
 
   // Browsers limit how often the address may change, so wait for a pause.
   let timer: ReturnType<typeof setTimeout> | undefined;

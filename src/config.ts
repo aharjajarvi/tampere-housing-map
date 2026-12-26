@@ -122,6 +122,10 @@ export const attributions = {
     'Homes, green areas, forests and lakes: <a href="https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms">Syke</a> Corine 2024 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   openStreetMapShops:
     'Grocery shops: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  tampereServices:
+    'Daycares and schools: City of Tampere, <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-paivakodit">daycares</a> and <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-koulut">schools</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
+  openStreetMapServices:
+    'Services: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   statFin:
     'Housing prices and postal areas: <a href="https://stat.fi/en/statistics/ashi">Statistics Finland</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   tampereLandCover: 'Green cover: City of Tampere, land cover 2025',
@@ -325,6 +329,21 @@ export const greenShare = {
     { from: 80, color: '#1c6b45' },
   ],
   opacity: 0.75,
+} as const;
+
+/** Shops, daycares, schools and health services on the map. */
+export const serviceStyle = {
+  /** Places appear from this zoom level, that of the first view. */
+  minZoom: 12,
+  /** Apart from the lines' colours. The icons differ too. */
+  colors: {
+    grocery: '#c2570c',
+    daycare: '#8a6d00',
+    school: '#00695c',
+    college: '#455a64',
+    health: '#b3261e',
+    pharmacy: '#2e7d32',
+  },
 } as const;
 
 export const parks = { color: '#2e8b57' } as const;

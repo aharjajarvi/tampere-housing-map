@@ -1580,3 +1580,21 @@ body {
   flex: 1;
   font: inherit;
 }
+
+.services {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.services label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.service-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}

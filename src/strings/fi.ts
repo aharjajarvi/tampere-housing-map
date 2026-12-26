@@ -160,6 +160,32 @@ export const fi: Strings = {
       : `${number(Math.round(squareMetres))} m²`,
   parksFailed: 'Puistoja ei voitu ladata. Suorita komento "npm run data" ja lataa sivu uudelleen.',
 
+  services: 'Palvelut (näkyvät lähennettäessä)',
+  serviceTypes: {
+    grocery: 'Ruokakaupat',
+    daycare: 'Päiväkodit',
+    school: 'Peruskoulut',
+    college: 'Lukiot ja muut oppilaitokset',
+    health: 'Terveysasemat ja sairaalat',
+    pharmacy: 'Apteekit',
+  },
+  serviceType: {
+    grocery: 'Ruokakauppa',
+    daycare: 'Päiväkoti',
+    school: 'Peruskoulu',
+    college: 'Lukio tai muu oppilaitos',
+    health: 'Terveysasema tai sairaala',
+    pharmacy: 'Apteekki',
+  },
+  servicesNote:
+    'Tampereen ulkopuolelta puuttuu paikkoja, varsinkin päiväkoteja. Yksityisiä lääkäriasemia ei näytetä. Lähin koulu ei aina ole lapsen oma lähikoulu.',
+  schoolGrades: (grades) => `luokat ${grades}`,
+  eveningCare: 'ilta- tai vuorohoitoa',
+  website: 'Verkkosivu',
+  chooseService: 'Valitse tämä paikka',
+  servicesFailed:
+    'Palveluja ei voitu ladata. Suorita komento "npm run data" ja lataa sivu uudelleen.',
+
   prices: 'Asuntojen hinnat',
   priceMeasure: 'Näytettävä hinta',
   dwellingType: 'Asuntotyyppi',

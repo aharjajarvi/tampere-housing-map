@@ -21,6 +21,7 @@ the same map.
   selectable travel time and departure date and time.
 - Green space overlay.
 - Area-level sale price and rent overlay.
+- Everyday services: shops, daycares, schools, health centres and pharmacies (Phase 11).
 - Area score (Phase 7): one figure per place that weighs travel times by public
   transport and car, closeness to nature and shops, and price.
 
@@ -150,6 +151,13 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and by car, and lists their legs; resting the pointer on one previews them. |
 | FR-7.19 | S | The hover box tells the number of transfers to each destination and, with an engine of one's own, the lines used. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
+
+### 4.8 Services (FR-8, Phase 11)
+
+| ID | P | Requirement |
+|---|---|---|
+| FR-8.1 | S | A layer of grocery shops, daycares, comprehensive schools, upper secondary and other schools, health centres and hospitals, and pharmacies. Each type can be hidden. Off at first. |
+| FR-8.2 | S | Selecting a place shows its name, type, address and web page as far as known, a school's grades and a daycare's evening or shift care, and offers it as the chosen place. |
 
 ## 5. Non-functional requirements
 
@@ -497,6 +505,16 @@ The green share (FR-4.4, `pipeline/score/greenShare.ts`) counts the 20 m pixels 
 classes of the score's green criterion (6.7) but without its size limit. Water is left out of both
 sides of the fraction, so a shore is not less green for its lake. Fields and gardens in housing areas do
 not count. Hexagons outside the postal areas of the study area, or with less than a tenth of land, have none.
+
+**Services** (FR-8, `pipeline/services/`). Inside Tampere, daycares and comprehensive schools come from the city's own
+layers and nothing of those types from OpenStreetMap, which lacks many (`DATA_SOURCES.md` has the comparison).
+Everything else is from OpenStreetMap, with the grocery shops of the score (6.7). Its schools rarely tell their level, so the
+name does: "koulu" without "lukio", "ammatti-", "Tredu", "opisto" or "konservatorio" is comprehensive. Of clinics, only those
+whose name says health centre ("terveysasema", "terveyskeskus", "lähiasema") or emergency ("päivystys") are kept; the rest are
+departments of hospitals and private clinics. Places outside the study area's postal areas are left out, and one of the same type
+and name within 200 m counts as the same. Links are kept only when they start with `http://` or `https://`. In the app (`src/services/`) places
+appear from zoom level 12, overlap rather than disappear, and have an icon of their own as well as a colour. Which types are hidden is
+not saved. Services do not affect the score, except grocery shops, as before.
 
 Rules: coordinates leave the pipeline as WGS84; every output is listed in
 `data/processed/manifest.json` with its source URL, fetch time, and attribution.
@@ -872,6 +890,7 @@ tells when the engine has fallen behind.
 | `transit/train-lines.geojson` | Tracks of the local trains, cut at the edge of the study area; same properties as `lines.geojson`, with one `routeId` per letter |
 | `transit/stations.geojson` | Stations where those trains stop; same properties as `stops.geojson`, with `zone` null |
 | `transit/timetables/<stopId>.json` | One file per stop and station with lines: the first date `from`, `patterns` of departures (`line`, `headsign`, `minutes` after midnight), and `days`, the pattern of each date. About 3,400 files, 9 MB; the largest 72 kB |
+| `services/places.geojson` | One point per service: `id`, `type` (`grocery`, `daycare`, `school`, `college`, `health` or `pharmacy`), `name`, `address`, `url` and `grades` (each null when not known), `hasEveningCare` |
 | `transit/walks.json` | Only with an engine of one's own, written by `npm run engine`: seconds on foot along streets, up to 20 minutes, from each place with a stop (`latitude,longitude`) to hexagons, as index in `cells` and seconds in turns. 3,487 places, 1.6 MB |
 | `transit/meta.json` | `validFrom` and `validTo` (first and last date with departures), `feedTimestamp` |
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |

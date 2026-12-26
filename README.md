@@ -56,6 +56,10 @@ with parks, forests and farmland across the region, and how green each part of i
 
 ![Tram, bus and train lines on top of parks](docs/images/transit.jpg)
 
+The "Services" layer has grocery shops, daycares, schools, health centres, hospitals and pharmacies, each with an icon of its
+own. Click one for its address and web page, or to measure travel times from it. Outside Tampere some are missing,
+daycares above all.
+
 Click a stop to open its timetable for any date: every departure of the day, how often each line
 runs, and a warning on days with an unusual number of departures.
 

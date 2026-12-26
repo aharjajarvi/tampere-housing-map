@@ -38,6 +38,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
 | `src/listings/` | Homes the user has collected: reading copied ads, form, CSV files, storage, address search, ranking, filters, ratings and notes, list and markers |
+| `src/services/` | Shops, daycares, schools and health services on the map: icons, switches by type, popups |
 | `src/shelf.ts`, `src/switcher.ts` | Named profiles and home lists: storage, files, and the controls to switch and manage them |
 | `src/csv.ts`, `src/saveFile.ts` | Reading and writing CSV, also used by the pipeline; saving a file from the browser |
 | `src/quantiles.ts` | Colour classes from the spread of values, for prices and scores |
@@ -61,6 +62,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/green/` | Parks: joining, naming and simplification |
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
 | `pipeline/rail/` | Local train lines and stations from the national rail feed |
+| `pipeline/services/`, `osm.ts` | Services from the City of Tampere and OpenStreetMap; Overpass queries and answers |
 | `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, with distances to green areas, forests, lakes and OpenStreetMap grocery shops, the green share of all hexagons, and the raster's reader |
 | `pipeline/transit/` | Nysse timetable feed: inspection, conversion to GeoJSON, and departures by stop and day |
 | `tests/` | Unit tests |

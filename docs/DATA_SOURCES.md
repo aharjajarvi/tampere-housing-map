@@ -13,6 +13,7 @@ Read on 2026-12-25 (plan item P0-6). Check again before publishing anything.
 | Nysse GTFS | CC BY 4.0 | Credit Tampere public transport (Nysse) and link the licence. The ITS Factory wiki names the older "Tampere City Open Data License" instead; the city's portal is taken as authoritative. | [data.tampere.fi](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) |
 | Nysse Journeys API | CC BY 4.0 | As above. | [data.tampere.fi](https://data.tampere.fi/data/en_GB/dataset/journeys-api) |
 | Tampere parks and green areas (`locus:Asemakaavoitettu_vihera_...`) | CC BY 4.0 | Credit the City of Tampere. | [data.tampere.fi](https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat) |
+| Tampere schools and daycares (`KOULUT_GSVIEW`, `PAIVAKODIT_GSVIEW`) | CC BY 4.0 | Credit the City of Tampere. | [Schools](https://data.tampere.fi/data/en_GB/dataset/tampereen-koulut), [daycares](https://data.tampere.fi/data/en_GB/dataset/tampereen-paivakodit) |
 | Tampere land cover (`maanpeite:...`) | **Not confirmed** | No entry found in the city's open data catalogue. The layer carries the keyword "julkinen" (public), and the service declares fees and access constraints "NONE", which is not a licence. Fine to display locally; do not publish derivatives before asking the city (avoindata@tampere.fi). | GeoServer capabilities |
 | Other Tampere GeoServer layers | Per dataset | Look each one up in the catalogue before use. | [data.tampere.fi](https://data.tampere.fi/) |
 | Statistics Finland tables (13mu, 13mx, 15fa, 13eb) | CC BY 4.0 | "Source: Statistics Finland", preferably with table and date. | [Terms of use](https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use) |
@@ -207,10 +208,24 @@ opens a search between two positions (encode `::` and `,`). Used in a browser on
 | Other Tampere layers seen | `maankaytto:PIRVIR_ALUE` (regional recreation areas), `locus:locus_t_RpaVegetation_gsview` (street and park trees), `metsavaratieto:metsikko_ja_puustotiedot` (forest stands), `julkinen:kkp_hakemusrajaus_20250324` (national urban park) | No | 2026-12-25 (listed only) | Present in capabilities; not sampled. |
 | OpenStreetMap extract for Finland (Geofabrik) | `https://download.geofabrik.de/europe/finland/finland-latest.osm.pbf` | No | 2026-12-25 (headers only) | 200 after a redirect to a dated file; 782 MB, updated daily, with `ETag`. No smaller regional extract is listed. Proposed for Phases 5 and 7; not downloaded. |
 | OpenStreetMap via Overpass | `https://overpass-api.de/api/interpreter` | No | 2026-12-25 | 200 when the request names its client in `User-Agent`; without one, 406. The pipeline sends one query for `shop=supermarket` and `convenience` in the study area and keeps the answer for 30 days: 240 shops, 146 kB, with `center` for buildings. Six have no name; duty-free shops and a kiosk are tagged as convenience shops and are left out. © OpenStreetMap contributors, ODbL. |
+| OpenStreetMap services via Overpass | As above | No | 2026-12-26 | A second query, for `amenity` = `kindergarten`, `school`, `clinic`, `doctors`, `hospital` and `pharmacy`, also kept for 30 days. 226 schools, 140 daycares, 57 pharmacies, 17 hospitals and 80 clinics in the whole rectangle. Many of the clinics are departments of a hospital. Levels of schools are rarely tagged: `isced:level` on five, `grades` on 34. |
+| Tampere schools and daycares | Layers `KOULUT_GSVIEW` and `PAIVAKODIT_GSVIEW`, WFS under `/geoserver/yleishyodylliset_ja_muut_julkiset_palvelut/` | No | 2026-12-26 | 63 schools for comprehensive education (one without a position) and 127 daycares, private ones included, with name, address, link as HTML, grades, and evening or shift care. Names tell of temporary premises. `srsName=EPSG:4326` works. |
 | Syke Corine Land Cover 2024, 20 m raster | WMS `https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wms`, layer `LC.LandCoverRaster.2024`; WCS under `/inspire_lc/wcs`, coverage `inspire_lc__LC.LandCoverRaster.2024` | No | 2026-12-25 | WMS: EPSG:3857 PNG with `Access-Control-Allow-Origin: *`, 0.1 to 0.3 s per tile at zoom 9 to 14. Pixels hold four-digit class codes, each class drawn in a fixed colour; a custom style (`sld_body`) was ignored, so the app recolours the tiles itself. The legend (`GetLegendGraphic` as JSON) lists the codes: 1111 blocks of flats, 1121 small houses, 1411 parks, 3111 to 3133 forest, 5111 rivers, 5121 lakes. For the area score, the pipeline fetches the WCS coverage once, already in WGS84 (`subsettingCrs` and `outputCrs` set to EPSG:4326, `subset=Long(...)` and `Lat(...)`): the whole study area is an uncompressed 16-bit GeoTIFF, 5,672 × 4,743 pixels, 60 MB, in 10 s. Sports areas, golf courses and holiday homes share one colour. WCS: `GetCoverage` with `subset=E(...)` and `subset=N(...)` in EPSG:3067 metres returned a 10 × 10 km GeoTIFF of class codes (16-bit, 2 MB) in 0.3 s. |
 | Copernicus Urban Atlas 2018 | `https://copernicus.discomap.eea.europa.eu/arcgis/rest/services/UrbanAtlas/UA_UrbanAtlas_2018/MapServer` | No | 2026-12-25 | 403, both from a script and from a browser. Not usable. |
 | MML topographic database and maps | `https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections`, `https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/WMTSCapabilities.xml` | Yes | 2026-12-25 | 401 without a key. Not compared. |
 | OpenStreetMap land cover in the OpenFreeMap tiles | Layers `landcover`, `landuse` and `park` of the base map's own vector source | No | 2026-12-25 | Already loaded with the base map; needs no further requests. |
+
+### Daycares and schools: comparison (plan item P11-1)
+
+Compared on 2026-12-26, inside Tampere. A place counts as missing when the other source has none of its type within 150 m.
+
+| | City of Tampere | OpenStreetMap | Of the city's, missing in OpenStreetMap |
+|---|---|---|---|
+| Daycares | 127 | 72 | 58 |
+| Comprehensive schools | 62 | 73 schools of all levels | 14 |
+
+So the city's data is used for both inside Tampere. The city's layer has no upper secondary schools. Elsewhere only OpenStreetMap
+was looked at, and it is thin for daycares: 2 in Valkeakoski, and none in Orivesi, Hämeenkyrö and Kuhmoinen. The app says so.
 
 ### Region-wide green: comparison (plan item P3-3)
 

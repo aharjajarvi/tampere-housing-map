@@ -1,5 +1,6 @@
-import { studyArea } from '../../src/config';
+import { services } from '../../src/config';
 import { distanceMetres, type LonLat } from '../../src/geo';
+import { overpassQuery, parseOverpass, type OsmPlace } from '../osm';
 
 export interface Shop {
   /** Null when the source has no name. */
@@ -10,33 +11,25 @@ export interface Shop {
 /** Tagged as grocery shops, but only for air passengers or for snacks. */
 const NOT_GROCERIES = /duty free|kioski/i;
 
-const [west, south, east, north] = studyArea.bounds;
+/** Grocery shops, mapped as points or as buildings. */
+const shopQuery = overpassQuery('shop', ['supermarket', 'convenience']);
+export const shopsUrl = `${services.overpassUrl}?${new URLSearchParams({ data: shopQuery })}`;
+/** Also used for the services on the map. */
+export const shopsFile = 'data/raw/osm_shops.json';
 
-/** Overpass query for grocery shops, mapped as points or as buildings. */
-export const shopQuery = `[out:json][timeout:60];nwr["shop"~"^(supermarket|convenience)$"](${south},${west},${north},${east});out center tags;`;
-
-/** Reads an Overpass answer. An empty or cut-off one is an error, not a region without shops. */
-export function parseShops(body: unknown): Shop[] {
-  const { elements, remark } = body as { elements?: unknown; remark?: unknown };
-  if (remark !== undefined) throw new Error(`Overpass: ${String(remark)}`);
-  if (!Array.isArray(elements)) throw new Error('Unexpected answer from Overpass');
-  const shops = elements.flatMap((element: OverpassElement): Shop[] => {
-    const { lon, lat } = element.center ?? element;
-    if (typeof lon !== 'number' || typeof lat !== 'number') return [];
-    const name = element.tags?.name ?? element.tags?.brand ?? null;
-    if (name !== null && NOT_GROCERIES.test(name)) return [];
-    return [{ name, position: [lon, lat] }];
-  });
+/** The grocery shops of an Overpass answer. None at all is an error. */
+export function parseGroceries(body: unknown): OsmPlace[] {
+  const shops = parseOverpass(body).filter(({ tags }) => !NOT_GROCERIES.test(nameOf(tags) ?? ''));
   if (shops.length === 0) throw new Error('Overpass returned no shops');
   return shops;
 }
 
-interface OverpassElement {
-  readonly lon?: number;
-  readonly lat?: number;
-  /** Instead of the above, for buildings. */
-  readonly center?: { readonly lon: number; readonly lat: number };
-  readonly tags?: { readonly name?: string; readonly brand?: string };
+export function parseShops(body: unknown): Shop[] {
+  return parseGroceries(body).map(({ tags, position }) => ({ name: nameOf(tags), position }));
+}
+
+function nameOf({ name, brand }: OsmPlace['tags']): string | null {
+  return name ?? brand ?? null;
 }
 
 export function nearestShop(shops: readonly Shop[], position: LonLat): Shop & { metres: number } {

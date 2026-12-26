@@ -154,6 +154,32 @@ export const en = {
       : `${Math.round(squareMetres)} m²`,
   parksFailed: 'Park data could not be loaded. Run "npm run data", then reload the page.',
 
+  services: 'Services (zoom in to see)',
+  serviceTypes: {
+    grocery: 'Grocery shops',
+    daycare: 'Daycares',
+    school: 'Comprehensive schools',
+    college: 'Upper secondary and other schools',
+    health: 'Health centres and hospitals',
+    pharmacy: 'Pharmacies',
+  },
+  /** Of a single place. */
+  serviceType: {
+    grocery: 'Grocery shop',
+    daycare: 'Daycare',
+    school: 'Comprehensive school',
+    college: 'Upper secondary or other school',
+    health: 'Health centre or hospital',
+    pharmacy: 'Pharmacy',
+  },
+  servicesNote:
+    "Outside Tampere some places are missing, daycares above all. Private clinics are not shown. The nearest school is not always a child's own.",
+  schoolGrades: (grades: string) => `grades ${grades}`,
+  eveningCare: 'evening or shift care',
+  website: 'Website',
+  chooseService: 'Choose this place',
+  servicesFailed: 'Services could not be loaded. Run "npm run data", then reload the page.',
+
   prices: 'Housing prices',
   priceMeasure: 'Price shown',
   dwellingType: 'Dwelling type',

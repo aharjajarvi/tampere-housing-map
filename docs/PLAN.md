@@ -448,6 +448,14 @@ Status: built 2026-12-26, on request.
 - [x] P10-1 Every text in Finnish and English, with numbers, dates, credits and place names to match (FR-1.6).
 - [x] P10-2 Follow the browser's language, with English for others, and a choice in the menu (FR-1.6).
 
+## Phase 11: Services on the map
+
+Status: built 2026-12-26, on request. Not scored, by the user's choice; walks to daycares and schools could become criteria later.
+
+- [x] P11-1 Compare the city's data with OpenStreetMap for daycares, schools and health services.
+- [x] P11-2 Pipeline: `services/places.geojson` from both (FR-8.1).
+- [x] P11-3 Layer with an icon and a switch for each type, and popups (FR-8.1, FR-8.2).
+
 ## Decisions needed from the user
 
 | When | Decision |

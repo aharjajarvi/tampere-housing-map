@@ -191,13 +191,13 @@ Outcome: housing ads appear on the map with travel time, green and price context
 - [x] P6-9 Rank homes by the area score with their own rent; list, numbered markers, hover card, details (FR-6.8).
 - [x] P6-12 Added on request 2026-12-26: several named lists of homes, with export and import as JSON (FR-6.9); a table that widens with the window.
 - [x] P6-13 Added on request 2026-12-26: homes for sale from copied Etuovi and Oikotie pages; right-of-occupancy homes are told apart by price per m² and not ranked by it.
-- [ ] P6-3 Manual entry form (FR-6.1, FR-6.2).
+- [x] P6-3 Form for adding a home by hand, and for editing any home (FR-6.1, FR-6.2). Built 2026-12-26.
 - [x] P6-4 Export and import of homes as CSV for spreadsheets, with ratings and notes (FR-6.3). Built 2026-12-26. JSON export and import came with P6-12.
 - [x] P6-5 Markers with a hover card showing travel time and area price (FR-6.4). Shown while "Find places" is open; times are to its destinations, not to the origin.
-- [ ] P6-6 Filters by price, size and coverage (FR-6.5).
+- [x] P6-6 Filters by price, size and coverage (FR-6.5). Built 2026-12-26, with the travel time from the chosen place in the table and a home's details (FR-6.4).
 - [ ] P6-7 Decide with the user which further sources to pursue: alert-email parsing, or asking a listing site for data access (FR-6.6).
 
-Acceptance: a listing added by hand appears at the right address with a travel time that matches the coverage layer.
+Acceptance: a listing added by hand appears at the right address with a travel time that matches the coverage layer. Checked 2026-12-26 with Hämeenkatu 10: found to the building, and 22 min without transfers both in the table and on the map.
 
 ## Phase 7: Area score
 

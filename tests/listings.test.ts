@@ -18,6 +18,8 @@ import type { Ad, Listing } from '../src/listings/types';
 import { createVerdict, passes, type RatingFilter } from '../src/listings/verdict';
 import { vuokraovi } from '../src/listings/vuokraovi';
 import type { ScoredHome } from '../src/score';
+import { applyFilter, createFilterControls, noFilter } from '../src/listings/filters';
+import { applyEdit, createHomeForm } from '../src/listings/form';
 import { homeCriteria, nearestPlace } from '../src/score/homes';
 import type { Criterion, Place } from '../src/score/view';
 import { fromFile, toFile } from '../src/shelf';
@@ -56,6 +58,13 @@ Matti Meikäläinen
 
 Yksityinen vuokranantaja
 `;
+
+const filterView = {
+  filter: noFilter,
+  kind: 'rent',
+  reach: { text: 'Within 30 min', canUse: true },
+  result: '',
+} as const;
 
 const ad = (change: Partial<Ad> = {}): Ad => ({
   kind: 'rent',
@@ -615,8 +624,9 @@ describe('ranking', () => {
     table.show(
       rankHomes([listing('a'), listing('b', { areaM2: 80 })], () => null),
       'a',
-      'all',
+      filterView,
       true,
+      ({ id }) => ({ seconds: 600, text: `${id}: 10 min` }),
     );
     table.open();
     const click = (selector: string) =>
@@ -624,6 +634,7 @@ describe('ranking', () => {
     click('[data-column=perM2]');
     expect(table.element.querySelector('[aria-sort=ascending]')?.textContent).toBe('€/m²');
     expect(table.element.querySelector('tbody tr')?.textContent).toContain('10.00');
+    expect(table.element.querySelector('tbody tr')?.textContent).toContain('b: 10 min');
     click('tbody .close');
     expect(onRemove).toHaveBeenCalledWith('b');
     click('tbody .link');
@@ -799,6 +810,7 @@ describe('createHomesPanel', () => {
     const onSelect = vi.fn();
     const none = () => undefined;
     const panel = createHomesPanel(container, document.createElement('div'), {
+      onAdd: none,
       onImportFile: () => undefined,
       onExport: () => undefined,
       onImport,
@@ -833,7 +845,7 @@ describe('createHomesPanel', () => {
     panel.show({
       rows: [{ ...row, id: 'a' }],
       hasHomes: true,
-      filter: 'all',
+      filter: filterView,
       selected: 'a',
       messages: ['1 ranked'],
       needsKind: null,
@@ -845,5 +857,161 @@ describe('createHomesPanel', () => {
     expect(item?.getAttribute('aria-current')).toBe('true');
     item?.click();
     expect(onSelect).toHaveBeenCalledWith('a');
+  });
+});
+
+describe('filters', () => {
+  const reach = {
+    of: ({ position }: Listing) => (position ? { seconds: position[0] * 60, text: '' } : null),
+    maxSeconds: 1800,
+  };
+  const shown = (home: Listing, change: Partial<typeof noFilter>, times: typeof reach | null) => {
+    const { isShown, isUnsure } = applyFilter(home, { ...noFilter, ...change }, times);
+    return isUnsure ? 'unsure' : isShown;
+  };
+
+  it('take homes at the limits, and those with unknown values', () => {
+    const area = { min: 50, max: 60 };
+    const of = (areaM2: number | null) => shown(listing('a', { areaM2 }), { area }, null);
+    expect([49, 50, 60, 61, null].map(of)).toEqual([false, true, true, false, 'unsure']);
+  });
+
+  it('keep rents and sale prices apart', () => {
+    const price = { sale: { min: null, max: 200_000 }, rent: { min: null, max: 700 } };
+    const of = (change: Partial<Listing>) => shown(listing('a', change), { price }, null);
+    expect(of({ priceEur: 800 })).toBe(false);
+    expect(of({ kind: 'sale', priceEur: 150_000 })).toBe(true);
+    expect(of({ kind: 'sale', priceEur: 250_000 })).toBe(false);
+    // The payment for a right of occupancy.
+    expect(of({ kind: 'sale', priceEur: 20_000 })).toBe('unsure');
+  });
+
+  it('compare with the travel time wanted', () => {
+    const of = (position: Listing['position'], times: typeof reach | null = reach) =>
+      shown(listing('a', { position }), { isWithinReach: true }, times);
+    expect([of([30, 61]), of([31, 61]), of([Infinity, 61])]).toEqual([true, false, false]);
+    expect([of(null), of([99, 61], null)]).toEqual(['unsure', 'unsure']);
+  });
+
+  it('do not bring back a home that another filter hides', () => {
+    const home = listing('a', { areaM2: null, rating: 'no' });
+    expect(shown(home, { rating: 'liked', area: { min: 1, max: null } }, null)).toBe(false);
+  });
+
+  it('are read as they are typed, and cleared together', () => {
+    const onFilter = vi.fn();
+    const { element, show } = createFilterControls(onFilter);
+    show(filterView);
+    const [from, to] = element.querySelectorAll<HTMLInputElement>('.range-filter input');
+    if (!from || !to) throw new Error('no fields');
+    const type = (input: HTMLInputElement, text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+    };
+    type(to, '1 200,50');
+    const filter = {
+      ...noFilter,
+      price: { ...noFilter.price, rent: { min: null, max: 1200.5 } },
+    };
+    expect(onFilter).toHaveBeenLastCalledWith(filter);
+    show({ ...filterView, filter });
+    expect(to.value).toBe('1 200,50');
+    type(from, 'x');
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    element.querySelector('button')?.click();
+    expect(onFilter).toHaveBeenLastCalledWith(noFilter);
+    expect(from.value + to.value).toBe('');
+  });
+});
+
+describe('the form for a home', () => {
+  function open(onSave: (ad: Ad, id: string | null) => Listing | null) {
+    const form = createHomeForm({ onSave });
+    document.body.append(form.element);
+    const field = (name: string) => {
+      const found = form.element.querySelector<HTMLInputElement | HTMLSelectElement>(
+        `.field-${name} :is(input, select)`,
+      );
+      if (!found) throw new Error(`no field ${name}`);
+      return found;
+    };
+    const save = () => form.element.querySelector('form')?.dispatchEvent(new Event('submit'));
+    return { form, field, save };
+  }
+
+  it('makes an ad of what is typed', () => {
+    const onSave = vi.fn(() => null);
+    const { form, field, save } = open(onSave);
+    form.add('sale');
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    field('street').value = ' Kokeilutie  2 ';
+    field('price').value = '99 000';
+    field('area').value = '57,5';
+    field('floor').value = '2 / 5';
+    save();
+    expect(form.element.open).toBe(false);
+    expect(onSave).toHaveBeenCalledWith(
+      {
+        ...ad({ kind: 'sale', address: 'Kokeilutie 2, Tampere', priceEur: 99_000, areaM2: 57.5 }),
+        ...{ rooms: null, layout: '', floor: '2/5', buildYear: null, available: null },
+      },
+      null,
+    );
+  });
+
+  it.each([
+    ['price', '99.000'],
+    ['area', '0'],
+    ['floor', 'top'],
+    ['year', '63'],
+    ['url', 'javascript:alert(1)'],
+    ['url', 'http://example.com'],
+  ])('refuses the %s "%s"', (name, text) => {
+    const onSave = vi.fn(() => null);
+    const { form, field, save } = open(onSave);
+    form.edit(listing('a'));
+    field(name).value = text;
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(form.element.open).toBe(true);
+  });
+
+  it('changes only what was edited, and clears what was emptied', () => {
+    const onSave = vi.fn<(ad: Ad, id: string | null) => null>(() => null);
+    const { form, field, save } = open(onSave);
+    // Neither would be taken if typed.
+    const saved = listing('a', { priceEur: 1545.455, floor: 'P', note: 'Nice', rating: 'yes' });
+    form.edit(saved);
+    field('area').value = '';
+    save();
+    const [edited, id] = onSave.mock.calls[0] ?? [];
+    if (!edited) throw new Error('not saved');
+    expect(id).toBe('a');
+    expect(applyEdit(saved, edited)).toEqual({ ...saved, areaM2: null });
+  });
+
+  it('has a home looked up again when its address changed', () => {
+    const saved = listing('a');
+    const moved = applyEdit(saved, ad({ address: 'Kokeilutie 3, Mallila, Tampere' }));
+    expect(moved.position).toBeNull();
+    // The district does not matter.
+    expect(applyEdit(saved, ad({ address: 'Kokeilutie 2, Tampere' })).position).not.toBeNull();
+  });
+
+  it('offers the home that is there already, with what was typed', () => {
+    const saved = listing('a', { buildYear: null });
+    const onSave = vi.fn((_: Ad, id: string | null) => (id === null ? saved : null));
+    const { form, field, save } = open(onSave);
+    form.add('rent');
+    field('street').value = 'Kokeilutie 2';
+    field('year').value = '1975';
+    save();
+    expect(form.element.open).toBe(true);
+    form.element.querySelector<HTMLButtonElement>('[role=alert] button')?.click();
+    expect(field('year').value).toBe('1975');
+    expect(field('price').value).toBe('800');
+    save();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ buildYear: 1975 }), 'a');
   });
 });

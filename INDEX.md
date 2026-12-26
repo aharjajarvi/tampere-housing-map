@@ -35,7 +35,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
-| `src/listings/` | Homes the user has collected: reading copied ads, CSV files, storage, address search, ranking, ratings and notes, list and markers |
+| `src/listings/` | Homes the user has collected: reading copied ads, form, CSV files, storage, address search, ranking, filters, ratings and notes, list and markers |
 | `src/shelf.ts`, `src/switcher.ts` | Named profiles and home lists: storage, files, and the controls to switch and manage them |
 | `src/csv.ts`, `src/saveFile.ts` | Reading and writing CSV, also used by the pipeline; saving a file from the browser |
 | `src/quantiles.ts` | Colour classes from the spread of values, for prices and scores |

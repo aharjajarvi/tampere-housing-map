@@ -85,7 +85,7 @@ export function addressKey(address: string): string {
 }
 
 /** The ad's details, and the saved ones where it has none or knows less exactly. */
-function combine(old: Listing, ad: Ad): Listing {
+export function combine(old: Listing, ad: Ad): Listing {
   const isMoved = addressKey(old.address) !== addressKey(ad.address);
   const isRounded =
     old.priceEur !== null && ad.priceEur !== null && ad.priceEur === Math.round(old.priceEur);

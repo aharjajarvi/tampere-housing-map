@@ -1238,14 +1238,137 @@ body {
   color: #8a5a00;
 }
 
-.rating-filter {
+.home-filter {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.home-filter > * {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 
-.homes-table > .rating-filter {
+.home-filter [hidden],
+.home-filter > [hidden] {
+  display: none;
+}
+
+.range-filter > span {
+  min-width: 56px;
+}
+
+.home-filter input[type='text'] {
+  box-sizing: border-box;
+  width: 84px;
+  font: inherit;
+}
+
+.home-filter input[aria-invalid='true'] {
+  outline: 2px solid #b3261e;
+}
+
+.home-filter input[type='checkbox'] {
+  flex: none;
+}
+
+.filter-result {
+  justify-content: space-between;
+}
+
+.filter-result button {
+  flex: none;
+}
+
+.homes-table > .home-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  box-sizing: border-box;
   padding: 0 16px 8px;
+}
+
+.homes-table .range-filter > span {
+  min-width: 0;
+}
+
+.homes-table .filter-result button {
+  color: #0b57a4;
+  text-decoration: underline;
+}
+
+.home-form {
+  box-sizing: border-box;
+  width: 460px;
+  max-width: calc(100% - 40px);
+  max-height: calc(100% - 40px);
+  padding: 16px;
+  border: 0;
+  border-radius: 6px;
+}
+
+.home-form :is(h2, p) {
+  margin: 0;
+}
+
+.home-form h2 {
+  font-size: 16px;
+}
+
+.home-form form {
+  display: grid;
+  gap: 12px;
+}
+
+.home-form :is(input, select, button) {
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.home-form .fields {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+
+.home-form label {
+  display: grid;
+  grid-column: span 2;
+  gap: 2px;
+  align-content: start;
+}
+
+.home-form label[hidden] {
+  display: none;
+}
+
+.home-form label > * {
+  width: 100%;
+  height: 28px;
+}
+
+.home-form :is(.field-street, .field-url) {
+  grid-column: span 6;
+}
+
+.home-form :is(.field-district, .field-municipality) {
+  grid-column: span 3;
+}
+
+.home-form [role='alert']:empty {
+  display: none;
+}
+
+.home-form [role='alert'] {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.home-form .actions {
+  display: flex;
+  gap: 8px;
 }
 
 #score-panel .is-out .rank,

@@ -2,7 +2,8 @@ import { strings } from '../strings';
 import { formatDate } from '../time';
 import { button } from './panel';
 import { ratings } from './types';
-import { createFilter, type RatingFilter } from './verdict';
+import { createFilterControls, type FilterView, type HomeFilter } from './filters';
+import type { ReachOf } from './reach';
 import { describeRank, isRightOfOccupancy, pricePerM2, type RankedHome } from './rank';
 
 /** One column: what it shows, and what it is sorted by. */
@@ -34,7 +35,7 @@ export function aboveArea({ listing, home }: RankedHome): number | null {
 }
 
 /** The home's own columns, and then one for each criterion in use, except the price. */
-export function columnsFor(homes: readonly RankedHome[]): Column[] {
+export function columnsFor(homes: readonly RankedHome[], reachOf: ReachOf | null = null): Column[] {
   const criteria = homes.find(({ home }) => home)?.home?.criteria ?? [];
   const score = ({ home }: RankedHome) =>
     home?.scored.result.status === 'scored' ? home.scored.result.score : null;
@@ -145,6 +146,17 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
       // "now" comes before any date.
       value: ({ listing: { available } }) => (available === 'now' ? '' : available),
     },
+    ...(reachOf === null
+      ? []
+      : [
+          {
+            id: 'reach',
+            title: strings.columns.reach,
+            hint: strings.reachHint,
+            text: ({ listing }: RankedHome) => reachOf(listing)?.text ?? strings.noValue,
+            value: ({ listing }: RankedHome) => reachOf(listing)?.seconds ?? null,
+          },
+        ]),
     ...criteria
       .filter(({ id, settings }) => id !== 'price' && settings.enabled)
       .map(({ id, brief }): Column => {
@@ -198,7 +210,7 @@ interface Handlers {
   /** The user wants to see a home on the map. */
   onSelect(id: string): void;
   onRemove(id: string): void;
-  onFilter(filter: RatingFilter): void;
+  onFilter(filter: HomeFilter): void;
 }
 
 export interface HomesTable {
@@ -208,8 +220,10 @@ export interface HomesTable {
   show(
     homes: readonly RankedHome[],
     selected: string | null,
-    filter: RatingFilter,
+    filter: FilterView,
     hasHomes: boolean,
+    /** Travel times from the chosen place; null when there are none. */
+    reachOf: ReachOf | null,
   ): void;
 }
 
@@ -232,7 +246,7 @@ export function createHomesTable(handlers: Handlers): HomesTable {
   const frame = document.createElement('div');
   frame.className = 'homes-table-frame';
   frame.append(table);
-  const filterChoice = createFilter(handlers.onFilter);
+  const filterChoice = createFilterControls(handlers.onFilter);
   dialog.append(header, note, filterChoice.element, frame);
   // A click outside the box lands on the dialog itself.
   dialog.addEventListener('click', (event) => {
@@ -241,10 +255,11 @@ export function createHomesTable(handlers: Handlers): HomesTable {
 
   let homes: readonly RankedHome[] = [];
   let selected: string | null = null;
+  let reachOf: ReachOf | null = null;
   let sorting = { id: 'rank', isDescending: false };
 
   function render(): void {
-    const columns = columnsFor(homes);
+    const columns = columnsFor(homes, reachOf);
     // A criterion may have been switched off since.
     const by = columns.find(({ id }) => id === sorting.id) ?? columns[0];
     if (!by) return;
@@ -313,8 +328,9 @@ export function createHomesTable(handlers: Handlers): HomesTable {
       render();
       dialog.showModal();
     },
-    show(next, id, filter, hasHomes) {
+    show(next, id, filter, hasHomes, nextReach) {
       homes = next;
+      reachOf = nextReach;
       selected = id;
       filterChoice.show(filter);
       if (!dialog.open) return;

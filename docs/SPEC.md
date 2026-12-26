@@ -115,10 +115,10 @@ Priority: **M** must, **S** should, **C** could.
 | ID | Pri | Requirement |
 |---|---|---|
 | FR-6.1 | M | A listing is a map marker with price, size, rooms, type and a link to the original ad. |
-| FR-6.2 | M | The user can add a listing by hand from an address or a pasted link plus details. |
+| FR-6.2 | M | The user can add a listing by hand from an address, with a link and details if wanted, and edit any listing. |
 | FR-6.3 | S | The homes of a list can be exported to a CSV file for a spreadsheet, with the user's ratings and notes, and imported from one. Importing an edited export updates the homes. |
 | FR-6.4 | S | Each listing shows its travel time to the current origin and its area price. |
-| FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. |
+| FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. Ranks stay as they are. |
 | FR-6.7 | M | Homes for rent or for sale can be imported by pasting copied ads, and more added later. They stay in the browser. |
 | FR-6.8 | M | Imported homes are ranked by the area score with their own price, in a list and on numbered markers. Hovering a marker shows the home, its rank and its points. |
 | FR-6.9 | S | Homes can be kept in several named lists, of which one is shown at a time. Lists can be exported to a file and imported. |
@@ -333,7 +333,9 @@ The hover read-out gives the time to the cell under
 the pointer, rounded up to minutes, with the number of transfers. It covers the
 full 60 minutes whatever the slider says, and is hidden over water.
 
-`addCoverage` returns `travelTimeAt(position)`, for annotating listings.
+`addCoverage` returns `travelTimeAt(position)`, for annotating and filtering listings. It also tells the
+state of the times, as a missing time means "too far" only when they are ready, and calls back
+when the times or the settings change.
 
 Departure dates run from today to the end of the loaded feed; the default is 08:00
 on the next weekday that is not a public holiday.
@@ -371,7 +373,7 @@ Permitted ways for listing data to enter:
 
 1. **Text the user has copied** from a results page and pasted (built: `vuokraovi.ts`,
    `oikotie.ts`, `etuovi.ts`).
-2. **Manual entry** by the user (FR-6.2).
+2. **Manual entry** by the user (FR-6.2; built: `form.ts`).
 3. **File import** of JSON or CSV the user has prepared (FR-6.3; built: `csvFile.ts`).
 4. **The user's own alert emails**, parsed from files the user exports.
 5. **A licensed feed or API**, if a listing site grants access.
@@ -398,6 +400,14 @@ districts not at all, as sites name them differently. The merged home keeps what
 of 24 Oikotie ads tried, 17 were found among 50 Vuokraovi ones. So a home whose
 rent or price has changed is added again. A floor written "4" is the same as "4/5". Of 24
 Oikotie sale ads tried, 9 were found among 18 Etuovi ones.
+
+**Form** (`form.ts`). "Add by hand" opens it empty, and "Edit" in a home's details filled in. Only street
+and municipality are needed. A link is kept but never opened, and must start with `https://`. Numbers may
+have a comma or a point and at most two decimals; "99.000" is refused, as it can mean two things. A home that is
+on the list already (see "Adding more") is not added; the form offers to edit it instead, with what was typed. When
+editing, an emptied field clears the value, one left alone keeps it exactly, and a changed address is looked up
+again. Pasting the ad later can bring its own details back, or add the home again if its price or size
+was changed and there is no link; the form says so.
 
 **CSV files** (`csvFile.ts`). An export has one row for each home of the list, rated "no" or not, with
 the columns `address, kind, price, area_m2, rooms, layout, floor, floors, type, built, free, rating, note,
@@ -445,9 +455,16 @@ place, and saving a note redraws nothing, so that typing and the click after it 
 lost. The filter by rating lasts for the visit, and shows all homes again when new ones are
 added. Notes are in exported files, which the app says where files are exported.
 
+**Filters** (`filters.ts`). Next to the rating are limits for price and size, and "within reach": the time from the
+place, departure and slider of the travel-time map (6.3), with two places the longer time. They
+apply to the list, the table and the markers, last for the visit like the rating's, and change no rank. Sale prices
+and rents have limits of their own; the fields show those of the kind being scored. A home that lacks a value
+asked for stays in view, and the app tells how many do. The payment for a right of occupancy does not count
+as a price. While travel times are loading or missing, "within reach" hides nothing.
+
 **Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, rating, price, size,
 €/m², difference from the area's average, rooms, floor, year, when free, and a column for each
-criterion in use, and the note. Any column sorts; unknown values go last. The average is of non-subsidised
+criterion in use, the travel time from the chosen place when there is one, and the note. Any column sorts; unknown values go last. The average is of non-subsidised
 homes (*vapaarahoitteiset*), or an estimate, and the ads do not say which kind they are.
 
 The table is as wide as its columns need, up to the width of the window.

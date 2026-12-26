@@ -17,35 +17,6 @@ export function passes({ rating }: Pick<Listing, 'rating'>, filter: RatingFilter
   }
 }
 
-export interface FilterChoice {
-  readonly element: HTMLElement;
-  show(filter: RatingFilter): void;
-}
-
-export function createFilter(onFilter: (filter: RatingFilter) => void): FilterChoice {
-  const choice = document.createElement('select');
-  choice.append(
-    ...filters.map((filter) => {
-      const option = document.createElement('option');
-      option.value = filter;
-      option.textContent = strings.ratingFilters[filter];
-      return option;
-    }),
-  );
-  choice.addEventListener('input', () =>
-    onFilter(filters.find((filter) => filter === choice.value) ?? 'all'),
-  );
-  const label = document.createElement('label');
-  label.className = 'rating-filter';
-  label.append(strings.show, choice);
-  return {
-    element: label,
-    show(filter) {
-      choice.value = filter;
-    },
-  };
-}
-
 export interface VerdictControls {
   readonly element: HTMLElement;
   show(rating: Rating | null): void;

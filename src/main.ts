@@ -160,11 +160,6 @@ if (transit && prices && cells) {
       renderLayerPanel(element('layer-panel'), registry);
     },
   });
-  // Addresses go only to an engine of one's own.
-  const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
-    (url) => url !== null && describeServer(url).place !== 'hosted',
-  );
-  addListings(map, readout, score, ownEngine ? new MotisGeocoder(ownEngine) : null);
 }
 if (parks) registry.register(parksOverlay(map, parks));
 renderLayerPanel(element('layer-panel'), registry);
@@ -184,6 +179,14 @@ if (transit) {
     initial: fromUrl.settings,
     onSettings: saveSoon,
   });
+  // Addresses go only to an engine of one's own.
+  const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
+    (url) => url !== null && describeServer(url).place !== 'hosted',
+  );
+  if (score) {
+    const geocoder = ownEngine ? new MotisGeocoder(ownEngine) : null;
+    addListings(map, readout, score, geocoder, coverage);
+  }
   addTransit(map, registry, element('transit-panel'), transit, (position) =>
     origins.first.set(position),
   );

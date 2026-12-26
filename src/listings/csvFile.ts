@@ -221,7 +221,7 @@ function readDate(text: string): string | null {
 /** With spaces at its ends, so that a note comes back as it was. */
 const readNote = (text: string) => unguard(text).replace(/\r\n?/g, '\n').slice(0, MAX_NOTE_LENGTH);
 
-function isWebAddress(text: string): boolean {
+export function isWebAddress(text: string): boolean {
   return /^https:\/\//.test(text) && URL.canParse(text);
 }
 
@@ -297,7 +297,7 @@ export function mergeCsv(
   return { listings, added, updated, same, verdicts };
 }
 
-const emptyAd = (kind: Listing['kind']): Omit<Ad, 'address'> => ({
+export const emptyAd = (kind: Listing['kind']): Omit<Ad, 'address'> => ({
   kind,
   priceEur: null,
   areaM2: null,

@@ -1,4 +1,5 @@
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl';
+import type { Coverage } from '../coverage';
 import type { LonLat } from '../geo';
 import type { Readout } from '../readout';
 import type { AreaScore } from '../score';
@@ -11,6 +12,8 @@ import { finnishDate } from '../time';
 import type { Geocoder } from './geocode';
 import { decodeText, localCsvStyle, mergeCsv, readCsv, toCsv } from './csvFile';
 import { etuovi } from './etuovi';
+import { applyFilter, noFilter, type HomeFilter } from './filters';
+import { applyEdit, createHomeForm } from './form';
 import { saveFile } from '../saveFile';
 import { button, createHomesPanel, type HomeRow } from './panel';
 import {
@@ -23,11 +26,12 @@ import {
   type RankedHome,
 } from './rank';
 import { oikotie } from './oikotie';
-import { mergeAds, parseListings } from './store';
+import { describeReach, reachFrom } from './reach';
+import { isSameHome, mergeAds, parseListings } from './store';
 import { adLink, createHomesTable } from './table';
 import { vuokraovi } from './vuokraovi';
-import type { AdReader, Listing } from './types';
-import { createVerdict, passes, type RatingFilter, type VerdictControls } from './verdict';
+import type { Ad, AdReader, Listing } from './types';
+import { createVerdict, type VerdictControls } from './verdict';
 
 /** Ways of reading what the user pastes. Text from several sites can be pasted at once. */
 const readers: readonly AdReader[] = [vuokraovi, oikotie, etuovi];
@@ -41,6 +45,8 @@ export function addListings(
   score: AreaScore,
   /** Null when addresses would have to be sent to someone else. */
   geocoder: Geocoder | null,
+  /** Travel times from the place chosen on the map, for the filter. */
+  coverage: Coverage,
 ): void {
   const lists = new Shelf<readonly Listing[]>({
     storage: localStorage,
@@ -54,7 +60,7 @@ export function addListings(
   let ranked: readonly RankedHome[] = [];
   let selected: string | null = null;
   /** For the visit only, so that no home stays hidden unnoticed. */
-  let filter: RatingFilter = 'all';
+  let filter = noFilter;
   /** Of the selected home. The same home can be on two lists, with a note on each. */
   let verdict: { readonly key: string; readonly controls: VerdictControls } | null = null;
   let picking: string | null = null;
@@ -85,6 +91,11 @@ export function addListings(
   });
 
   const panel = createHomesPanel(score.homes, switcher.element, {
+    onAdd() {
+      stopPicking();
+      refresh();
+      form.add(score.priceKind);
+    },
     onImport: importAds,
     onImportFile: (file) => void importCsv(file),
     onExport() {
@@ -118,9 +129,33 @@ export function addListings(
     onRemove: remove,
     onFilter: setFilter,
   });
-  document.body.append(table.element);
+  const form = createHomeForm({ onSave: saveAd });
+  document.body.append(table.element, form.element);
 
-  function setFilter(next: RatingFilter): void {
+  /** Of the form. A home that is on the list already is not added again, but returned. */
+  function saveAd(ad: Ad, id: string | null): Listing | null {
+    if (id !== null) {
+      // Its address is in the names of the controls.
+      verdict = null;
+      change(listings.map((listing) => (listing.id === id ? applyEdit(listing, ad) : listing)));
+      void findAddresses();
+      return null;
+    }
+    const same = listings.find((listing) => isSameHome(listing, ad));
+    if (same) return same;
+    const merged = mergeAds(listings, [ad], { source: 'manual', today: finnishDate() });
+    const added = merged.listings.at(-1)?.id ?? null;
+    selected = added;
+    panel.foldImport(true);
+    addToList(merged.listings, new Set([ad.kind]), 1, strings.importResult(1, 0), false);
+    void findAddresses().then(() => {
+      // The user may have gone on to something else meanwhile.
+      if (added !== null && selected === added && score.isOpen) select(added, true);
+    });
+    return null;
+  }
+
+  function setFilter(next: HomeFilter): void {
     filter = next;
     refresh();
   }
@@ -179,15 +214,29 @@ export function addListings(
     added: number,
     result: string,
   ): void {
+    addToList(next, kinds, added, result, true);
+    void findAddresses().then(showAll);
+  }
+
+  function addToList(
+    next: readonly Listing[],
+    kinds: ReadonlySet<Listing['kind']>,
+    added: number,
+    result: string,
+    /** Whether the text that was pasted has been read. */
+    isPasteDone: boolean,
+  ): void {
     // What was just added should be ranked.
     const [kind] = kinds;
     const needsKind = kind && !kinds.has(score.priceKind) ? kind : null;
-    panel.showImported(needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result, true);
+    panel.showImported(
+      needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result,
+      isPasteDone,
+    );
     // New homes have no rating yet, and should be seen.
-    if (added > 0) filter = 'all';
+    if (added > 0) filter = noFilter;
     change(next);
     if (needsKind) score.setPriceKind(needsKind);
-    void findAddresses().then(showAll);
   }
 
   function remove(id: string): void {
@@ -269,11 +318,27 @@ export function addListings(
       return score.scoreHome(position, { kind, perM2: pricePerM2(listing), rooms: listing.rooms });
     });
     const count = countRanked(ranked);
-    const shown = ranked.filter(({ listing }) => passes(listing, filter));
+    const reachOf = reachFrom(coverage);
+    const reach = reachOf && { of: reachOf, maxSeconds: coverage.settings.maxMinutes * 60 };
+    let unsure = 0;
+    const shown = ranked.filter(({ listing }) => {
+      const { isShown, isUnsure } = applyFilter(listing, filter, reach);
+      if (isUnsure) unsure++;
+      return isShown;
+    });
+    const filterView = {
+      filter,
+      kind: score.priceKind,
+      reach: { text: describeReach(coverage), canUse: reach !== null },
+      result: [
+        strings.homesShown(shown.length, listings.length),
+        ...(unsure > 0 ? [strings.homesUnsure(unsure)] : []),
+      ].join(' '),
+    };
     panel.show({
       rows: shown.map(toRow),
       hasHomes: listings.length > 0,
-      filter,
+      filter: filterView,
       selected,
       messages: [
         ...(searching > 0 ? [strings.findingAddresses(searching)] : []),
@@ -284,9 +349,6 @@ export function addListings(
         ...(count === 0 && (listings.length === 0 || needsKind)
           ? []
           : [score.isWaiting ? strings.scoreWaiting : strings.homesRanked(count, listings.length)]),
-        ...(shown.length === listings.length
-          ? []
-          : [strings.homesShown(shown.length, listings.length)]),
         ...(listings.some(isRightOfOccupancy) ? [strings.occupancyNote] : []),
         ...(listings.length === 0 || score.hasDestinations ? [] : [strings.noDestinations]),
       ],
@@ -294,7 +356,7 @@ export function addListings(
       canRetry: hasSearchFailed,
       picking: listings.find(({ id }) => id === picking)?.address ?? null,
     });
-    table.show(shown, selected, filter, listings.length > 0);
+    table.show(shown, selected, filterView, listings.length > 0, reachOf);
     showMarkers(groupByPosition(shown));
     showSelected();
   }
@@ -383,6 +445,7 @@ export function addListings(
     const rank = describeRank(found);
     const { id, address, url, position, accuracy } = listing;
     const result = home ? describeResult(home.scored.result) : strings.scoreIncomplete;
+    const reach = reachFrom(coverage)?.(listing);
     const actions: HTMLElement[] = [];
     const key = `${lists.active.id} ${id}`;
     if (verdict?.key !== key) {
@@ -395,6 +458,12 @@ export function addListings(
     verdict.controls.show(listing.rating);
     if (url !== null) actions.push(adLink(url));
     actions.push(
+      button(strings.editHome, () => {
+        stopPicking();
+        refresh();
+        const current = listings.find((other) => other.id === id);
+        if (current) form.edit(current);
+      }),
       button(position ? strings.moveOnMap : strings.setOnMap, () => startPicking(id)),
       button(strings.removeHome, () => remove(id)),
     );
@@ -407,7 +476,11 @@ export function addListings(
       {
         title: address,
         ...(position ? { position } : {}),
-        facts: [describeHome(listing), ...(note === null ? [] : [note])].join('. '),
+        facts: [
+          describeHome(listing),
+          ...(reach ? [strings.reachFact(reach.text, coverage.placeCount)] : []),
+          ...(note === null ? [] : [note]),
+        ].join('. '),
         result:
           rank === null ? result : `${result}, ${strings.homeRank(rank, countRanked(ranked))}`,
         parts: home ? describeParts(home.scored, home.criteria) : [],
@@ -480,6 +553,9 @@ export function addListings(
     panel.foldImport(true);
   }
   score.onChange(refresh);
+  coverage.onChange(() => {
+    if (score.isOpen) refresh();
+  });
   refresh();
   // The engine may have been off when the homes were imported.
   if (listings.some(isUnsearched)) void findAddresses();

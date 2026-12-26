@@ -95,6 +95,9 @@ Open "Find places", then Homes and "Add homes from copied ads". Select and copy 
 a page of ads on Vuokraovi, Etuovi or Oikotie, for rent or for sale, paste it and press "Add
 homes"; repeat for more pages. A home that is on two sites is added once. Homes can be kept in several named lists.
 
+"Add by hand" opens a form for a single home, and "Edit" in a home's details changes any of them. Homes can be
+filtered by your rating, price, size, and whether they are within the travel time chosen for the map.
+
 The app fetches no ads itself; check that the site's terms allow what you do with them.
 
 Select a home to rate it yes, maybe or no and to write a note. The score stays as it is, but

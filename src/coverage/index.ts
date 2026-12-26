@@ -29,6 +29,12 @@ export interface Coverage {
    * says; with two places, the longer one. Null beyond the maximum, or while there is no result.
    */
   travelTimeAt(position: LonLat): TravelTime | null;
+  /** Without "ready", a missing travel time says nothing. */
+  readonly status: CoverageState['status'];
+  /** How many places are chosen, from 0 to 2. */
+  readonly placeCount: number;
+  /** Calls back when the travel times, their state or the settings have changed. */
+  onChange(listener: () => void): void;
 }
 
 interface Options {
@@ -52,6 +58,11 @@ export function addCoverage(map: MapLibreMap, registry: LayerRegistry, options: 
   const { panelContainer, origins, readout, provider, walks, feed, initial, onSettings } = options;
   const places = [origins.first, origins.second];
   let times: TravelTimes = new Map();
+  let status: CoverageState['status'] = 'idle';
+  const listeners: (() => void)[] = [];
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
 
   const states: CoverageState[] = places.map(() => ({ status: 'idle' }));
   const loaders = places.map(
@@ -73,12 +84,14 @@ export function addCoverage(map: MapLibreMap, registry: LayerRegistry, options: 
 
   function show(): void {
     const state = combineStates(inUse());
+    status = state.status;
     // Shading for an earlier departure must not stay up while a new one loads.
     times = state.status === 'ready' ? state.times : new Map();
     map.getSource<GeoJSONSource>(COVERAGE)?.setData(toGeoJson(times));
     showBoundaries();
     panel.update(state);
     readout.hide();
+    notify();
   }
 
   function showBoundaries(): void {
@@ -115,6 +128,7 @@ export function addCoverage(map: MapLibreMap, registry: LayerRegistry, options: 
         map.setPaintProperty(COVERAGE, 'fill-color', fillColor(panel.settings));
         showBoundaries();
         onSettings();
+        notify();
       },
       onDeparture() {
         reload();
@@ -231,7 +245,16 @@ export function addCoverage(map: MapLibreMap, registry: LayerRegistry, options: 
     get settings() {
       return panel.settings;
     },
+    get status() {
+      return status;
+    },
+    get placeCount() {
+      return places.filter(({ position }) => position).length;
+    },
     travelTimeAt,
+    onChange(listener) {
+      listeners.push(listener);
+    },
   };
 }
 

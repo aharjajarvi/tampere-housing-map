@@ -1,7 +1,7 @@
 import type { PriceKind } from '../score/settings';
 import { strings } from '../strings';
 import type { Rating } from './types';
-import { createFilter, type RatingFilter } from './verdict';
+import { createFilterControls, type FilterView, type HomeFilter } from './filters';
 
 /** A home in the ranked list. */
 export interface HomeRow {
@@ -24,7 +24,7 @@ export interface HomesView {
   readonly rows: readonly HomeRow[];
   /** Whether there are any homes, shown or not. */
   readonly hasHomes: boolean;
-  readonly filter: RatingFilter;
+  readonly filter: FilterView;
   readonly selected: string | null;
   /** What is going on, or went wrong. */
   readonly messages: readonly string[];
@@ -37,6 +37,8 @@ export interface HomesView {
 }
 
 interface Handlers {
+  /** Opens the form for a new home. */
+  onAdd(): void;
   onImport(text: string, html: string): void;
   onImportFile(file: File): void;
   onExport(): void;
@@ -44,7 +46,7 @@ interface Handlers {
   /** The pointer or focus is on a home in the list, or has left it. */
   onPoint(id: string | null): void;
   onTable(): void;
-  onFilter(filter: RatingFilter): void;
+  onFilter(filter: HomeFilter): void;
   onRemoveAll(): void;
   onKind(kind: PriceKind): void;
   onRetry(): void;
@@ -104,7 +106,7 @@ export function createHomesPanel(
   exportFile.title = strings.exportCsvHint;
   const files = document.createElement('div');
   files.className = 'home-files';
-  files.append(importFile, exportFile, file);
+  files.append(button(strings.addHome, handlers.onAdd), importFile, exportFile, file);
   box.append(
     summary,
     paragraph(strings.importHint, 'note'),
@@ -119,7 +121,7 @@ export function createHomesPanel(
   const foot = document.createElement('div');
   foot.className = 'score-list';
   const table = button(strings.openTable, handlers.onTable);
-  const filterChoice = createFilter(handlers.onFilter);
+  const filterChoice = createFilterControls(handlers.onFilter);
   container.replaceChildren(
     title,
     lists,
@@ -232,5 +234,12 @@ export function button(text: string, onClick: () => void): HTMLButtonElement {
   created.type = 'button';
   created.textContent = text;
   created.addEventListener('click', onClick);
+  return created;
+}
+
+export function option(value: string, text: string): HTMLOptionElement {
+  const created = document.createElement('option');
+  created.value = value;
+  created.textContent = text;
   return created;
 }

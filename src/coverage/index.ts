@@ -2,16 +2,17 @@ import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'map
 import { baseMap, coverage } from '../config';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
-import type { Origin } from '../origin';
+import type { Origins } from '../origin';
 import type { Readout } from '../readout';
 import type { RoutingProvider } from '../routing/types';
 import { strings } from '../strings';
 import { finnishDate, selectableDates } from '../time';
 import type { TransitMeta } from '../transit/types';
+import { combineStates } from './both';
 import { lookUp, toGeoJson, type TravelTime, type TravelTimes } from './compute';
 import { describe } from './describe';
 import { gradientColor } from './gradient';
-import { CoverageLoader } from './loader';
+import { CoverageLoader, type CoverageState } from './loader';
 import { renderCoveragePanel } from './panel';
 import { initialSettings, type CoverageSettings } from './settings';
 import { noBoundaries, transferBoundaries } from './transfers';
@@ -25,18 +26,20 @@ export interface Coverage {
   readonly settings: CoverageSettings;
   /**
    * Travel time between the chosen place and a position, whatever the slider
-   * says. Null beyond the maximum, or while there is no result.
+   * says; with two places, the longer one. Null beyond the maximum, or while there is no result.
    */
   travelTimeAt(position: LonLat): TravelTime | null;
 }
 
 interface Options {
   readonly panelContainer: HTMLElement;
-  readonly origin: Origin;
+  readonly origins: Origins;
   readonly readout: Readout;
   readonly provider: RoutingProvider;
   /** Null when walks have to be estimated. */
   readonly walks: StreetWalks | null;
+  /** Whether the provider may be asked for many departures at once. */
+  readonly canSample: boolean;
   /** Where travel times come from, in words. */
   readonly source: string;
   readonly feed: TransitMeta;
@@ -45,25 +48,38 @@ interface Options {
 }
 
 /** Shades the area reachable from the origin. The map's style must have loaded. */
-export function addCoverage(
-  map: MapLibreMap,
-  registry: LayerRegistry,
-  { panelContainer, origin, readout, provider, walks, source, feed, initial, onSettings }: Options,
-): Coverage {
+export function addCoverage(map: MapLibreMap, registry: LayerRegistry, options: Options): Coverage {
+  const { panelContainer, origins, readout, provider, walks, feed, initial, onSettings } = options;
+  const places = [origins.first, origins.second];
   let times: TravelTimes = new Map();
 
-  const loader = new CoverageLoader(
-    provider,
-    (state) => {
-      // Shading for an earlier departure must not stay up while a new one loads.
-      times = state.status === 'ready' ? state.times : new Map();
-      map.getSource<GeoJSONSource>(COVERAGE)?.setData(toGeoJson(times));
-      showBoundaries();
-      panel.update(state);
-      readout.hide();
-    },
-    { walks },
+  const states: CoverageState[] = places.map(() => ({ status: 'idle' }));
+  const loaders = places.map(
+    (_, index) =>
+      new CoverageLoader(
+        provider,
+        (state) => {
+          states[index] = state;
+          if (!isReloading) show();
+        },
+        { walks },
+      ),
   );
+  /** While true, the results of the two places can be for different departures. */
+  let isReloading = false;
+
+  /** The second place counts only while there is one. */
+  const inUse = () => states.filter((_, index) => index === 0 || places[index]?.position);
+
+  function show(): void {
+    const state = combineStates(inUse());
+    // Shading for an earlier departure must not stay up while a new one loads.
+    times = state.status === 'ready' ? state.times : new Map();
+    map.getSource<GeoJSONSource>(COVERAGE)?.setData(toGeoJson(times));
+    showBoundaries();
+    panel.update(state);
+    readout.hide();
+  }
 
   function showBoundaries(): void {
     const { transfers, maxMinutes } = panel.settings;
@@ -73,10 +89,16 @@ export function addCoverage(
   }
 
   function reload(): void {
-    const { position } = origin;
     const { instant } = panel;
-    const { arriveBy } = panel.settings;
-    loader.load(position && instant ? { origin: position, time: instant, arriveBy } : null);
+    const { arriveBy, typical: isTypical } = panel.settings;
+    isReloading = true;
+    for (const [index, { position }] of places.entries()) {
+      const departure =
+        position && instant ? { origin: position, time: instant, arriveBy, isTypical } : null;
+      loaders[index]?.load(departure);
+    }
+    isReloading = false;
+    show();
   }
 
   const today = finnishDate();
@@ -85,7 +107,8 @@ export function addCoverage(
     panelContainer,
     dates,
     initialSettings(initial, dates, today),
-    source,
+    options.source,
+    options.canSample,
     {
       onShading() {
         map.setFilter(COVERAGE, withinLimit(panel.settings));
@@ -97,7 +120,10 @@ export function addCoverage(
         reload();
         onSettings();
       },
-      onRetry: () => loader.retry(),
+      onRetry() {
+        for (const [index, loader] of loaders.entries())
+          if (states[index]?.status === 'failed') loader.retry();
+      },
     },
   );
 
@@ -180,11 +206,26 @@ export function addCoverage(
 
   const travelTimeAt = (position: LonLat) => lookUp(times, position);
   readout.add(({ lngLat }) => {
-    const time = registry.isVisible(COVERAGE) ? travelTimeAt(lngLat.wrap().toArray()) : null;
-    return time && describe(time);
+    if (!registry.isVisible(COVERAGE)) return null;
+    const position = lngLat.wrap().toArray();
+    const each = inUse().map((state) =>
+      state.status === 'ready' ? lookUp(state.times, position) : null,
+    );
+    if (each.every((time) => time === null)) return null;
+    if (each.length === 1) return each[0] ? describe(each[0]) : null;
+    const lines = document.createElement('div');
+    for (const [index, time] of each.entries()) {
+      const line = document.createElement('div');
+      line.textContent = strings.timeFrom(
+        index + 1,
+        time ? describe(time) : strings.beyondMaximum(coverage.maxTravelTimeSec / 60),
+      );
+      lines.append(line);
+    }
+    return lines;
   });
 
-  origin.onChange(reload);
+  for (const place of places) place.onChange(reload);
   reload();
   return {
     get settings() {

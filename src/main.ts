@@ -14,7 +14,7 @@ import { MotisGeocoder } from './listings/geocode';
 import { renderLayerPanel } from './layers/panel';
 import { LayerRegistry } from './layers/registry';
 import { createMap, raiseWater } from './map/createMap';
-import { addOriginPicking, Origin, renderOriginPanel } from './origin';
+import { addOriginPicking, Origins, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
 import {
@@ -58,8 +58,8 @@ const scoreToggle = element('score-toggle').querySelector('button');
 if (!scoreToggle) throw new Error('Missing score button');
 scoreToggle.textContent = strings.findPlaces;
 
-const origin = new Origin();
-renderOriginPanel(element('origin-panel'), origin);
+const origins = new Origins();
+renderOriginPanel(element('origin-panel'), origins);
 
 const transitData = loadTransitData().catch((error: unknown) => {
   console.error(error);
@@ -115,8 +115,9 @@ raiseWater(map);
 registry.attach(map);
 let score: AreaScore | null = null;
 // With the score open, clicks show the points of a place instead.
-addOriginPicking(map, registry, origin, () => score?.isOpen ?? false);
-if (fromUrl.origin) origin.set(fromUrl.origin);
+addOriginPicking(map, registry, origins, () => score?.isOpen ?? false);
+if (fromUrl.origin) origins.first.set(fromUrl.origin);
+if (fromUrl.second) origins.second.set(fromUrl.second);
 
 // Overlays are drawn in this order, so areas come before lines and stops.
 const [transit, parks, prices, cells] = await Promise.all([
@@ -132,7 +133,7 @@ const server = describeServer(routingBaseUrl);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
 addGreenShare(map, registry, readout, () => showStatus(strings.greenShareFailed));
-if (prices) addPrices(map, registry, readout, origin, prices);
+if (prices) addPrices(map, registry, readout, origins.first, prices);
 if (transit && prices && cells) {
   score = addScore(map, registry, {
     container: element('score-panel'),
@@ -154,7 +155,10 @@ if (transit && prices && cells) {
     feed: transit.meta,
     prices,
     cells,
-    onToggle: () => renderLayerPanel(element('layer-panel'), registry),
+    onToggle() {
+      origins.setAdding(false);
+      renderLayerPanel(element('layer-panel'), registry);
+    },
   });
   // Addresses go only to an engine of one's own.
   const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
@@ -167,10 +171,11 @@ renderLayerPanel(element('layer-panel'), registry);
 if (transit) {
   const coverage = addCoverage(map, registry, {
     panelContainer: element('coverage-panel'),
-    origin,
+    origins,
     readout,
     provider,
     walks,
+    canSample: server.place !== 'hosted',
     source: [
       strings.coverageSource(server.host, server.place === 'hosted'),
       ...(walkProvider && !walks ? [strings.walksEstimated] : []),
@@ -179,7 +184,9 @@ if (transit) {
     initial: fromUrl.settings,
     onSettings: saveSoon,
   });
-  addTransit(map, registry, element('transit-panel'), transit, (position) => origin.set(position));
+  addTransit(map, registry, element('transit-panel'), transit, (position) =>
+    origins.first.set(position),
+  );
   renderLayerPanel(element('layer-panel'), registry);
 
   // Browsers limit how often the address may change, so wait for a pause.
@@ -189,7 +196,8 @@ if (transit) {
     timer = setTimeout(() => {
       const state = formatUrlState({
         view: { center: map.getCenter().toArray(), zoom: map.getZoom() },
-        origin: origin.position,
+        origin: origins.first.position,
+        second: origins.second.position,
         settings: coverage.settings,
         // The score's panel starts closed, so save what closing it would bring back.
         visibleLayers: registry.states
@@ -202,6 +210,7 @@ if (transit) {
     }, 300);
   }
   map.on('moveend', saveSoon);
-  origin.onChange(saveSoon);
+  origins.first.onChange(saveSoon);
+  origins.second.onChange(saveSoon);
   registry.onChange(saveSoon);
 }

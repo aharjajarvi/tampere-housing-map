@@ -9,6 +9,8 @@ export interface CoverageSettings {
   readonly time: string;
   /** Arrive at the place by the given time, rather than leave from it. */
   readonly arriveBy: boolean;
+  /** The typical time over an hour, which needs an engine of one's own. */
+  readonly typical: boolean;
   /** Colour by travel time, rather than show one area. */
   readonly bands: boolean;
   /** Outline areas by number of transfers. */
@@ -26,6 +28,7 @@ export function initialSettings(
     maxMinutes: coverage.initialTravelTimeSec / 60,
     time: coverage.initialDepartureTime,
     arriveBy: false,
+    typical: false,
     bands: true,
     transfers: true,
     ...given,

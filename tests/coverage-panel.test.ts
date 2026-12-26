@@ -4,12 +4,12 @@ import { renderCoveragePanel } from '../src/coverage/panel';
 import { describe as describeTime } from '../src/coverage/describe';
 import { initialSettings } from '../src/coverage/settings';
 
-function setUp() {
+function setUp({ canSample = true, typical = false } = {}) {
   const container = document.createElement('div');
   const handlers = { onShading: vi.fn(), onDeparture: vi.fn(), onRetry: vi.fn() };
   const dates = { min: '2026-12-25', max: '2027-04-11' };
-  const initial = initialSettings({}, dates, '2026-12-25');
-  const panel = renderCoveragePanel(container, dates, initial, 'From a test', handlers);
+  const initial = initialSettings({ typical }, dates, '2026-12-25');
+  const panel = renderCoveragePanel(container, dates, initial, 'From a test', canSample, handlers);
   const input = (type: string, value?: string): HTMLInputElement => {
     const found = container.querySelector<HTMLInputElement>(`input[type=${type}]`);
     if (!found) throw new Error(`no ${type} input`);
@@ -74,6 +74,26 @@ it('switches between leaving and arriving', () => {
   expect(handlers.onDeparture).toHaveBeenCalledOnce();
 });
 
+it('says which departures or arrivals the typical time is of', () => {
+  const { container, handlers, panel, input } = setUp({ typical: true });
+  expect(panel.settings.typical).toBe(true);
+  expect(container.textContent).toContain('13 times, leaving between 08:00 and 09:00');
+  const direction = container.querySelector('select');
+  if (!direction) throw new Error('no direction');
+  direction.value = 'arrive';
+  direction.dispatchEvent(new Event('input'));
+  expect(container.textContent).toContain('arriving between 07:00 and 08:00');
+  input('time', '23:30');
+  expect(container.textContent).toContain('arriving between 22:30 and 23:30');
+  expect(handlers.onDeparture).toHaveBeenCalledTimes(2);
+});
+
+it('does not offer the typical time on the hosted service, also when an address asks for it', () => {
+  const { container, panel } = setUp({ typical: true, canSample: false });
+  expect(panel.settings.typical).toBe(false);
+  expect(container.textContent).toContain('needs a routing engine of your own');
+});
+
 it('marks minutes along the colour scale, which always ends at the limit', () => {
   const { container, input } = setUp();
   const ticks = () =>
@@ -113,7 +133,14 @@ it('describes travel times in whole minutes, rounded up', () => {
 
 it('keeps given settings, except a date that is not available', () => {
   const dates = { min: '2026-12-25', max: '2027-04-11' };
-  const given = { maxMinutes: 45, time: '23:30', arriveBy: true, bands: false, transfers: true };
+  const given = {
+    maxMinutes: 45,
+    time: '23:30',
+    arriveBy: true,
+    bands: false,
+    transfers: true,
+    typical: true,
+  };
   expect(initialSettings({ ...given, date: '2027-01-12' }, dates, '2026-12-25')).toEqual({
     ...given,
     date: '2027-01-12',

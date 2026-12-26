@@ -9,9 +9,16 @@ export const strings = {
   baseMapFailed: 'The base map could not be loaded. Check your connection and reload the page.',
 
   noOrigin: 'Click an empty spot on the map, or a stop, to choose a place.',
-  originAt: (lat: string, lon: string) => `${lat}, ${lon}. Drag the marker to move it.`,
-  originMarker: 'Chosen place',
+  originAt: (lat: string, lon: string) => `${lat}, ${lon}`,
+  originMarker: 'Chosen place. Drag to move it.',
+  originNumber: (number: number) => `Place ${number}. Drag to move it.`,
   clearOrigin: 'Remove',
+  clearOriginNumber: (number: number) => `Remove place ${number}`,
+  addSecondOrigin: 'Add a second place',
+  cancelSecondOrigin: 'Cancel',
+  pickSecondOrigin: 'Click the map to choose the second place.',
+  bothOrigins:
+    'Shaded: within the limit of both places, by the longer of the two travel times. A click on the map moves place 1.',
   startHere: 'Choose this stop',
 
   coverageTitle: 'Travel time',
@@ -22,6 +29,10 @@ export const strings = {
   gradientLabel: (max: number) => `Colour scale from 0 to ${max} minutes`,
   showTransfers: 'Outline by number of transfers',
   transfersNote: 'Lines: the number of transfers changes. Areas are labelled with it.',
+  typical: 'Typical time over an hour',
+  typicalNote: (from: string, to: string, count: number, arriveBy: boolean) =>
+    `The middle one of ${count} times, ${arriveBy ? 'arriving' : 'leaving'} between ${from} and ${to}, so that one lucky or unlucky minute does not decide.`,
+  typicalUnavailable: 'This needs a routing engine of your own; see README.md.',
   direction: 'Direction',
   departAt: 'Leave the place at',
   arriveBy: 'Arrive at the place by',
@@ -40,6 +51,9 @@ export const strings = {
       : `Travel times: your own routing engine (${host})`,
   walksEstimated:
     'Walks are estimated from straight lines. Run "npm run engine" for walks along streets.',
+  nothingReachable: 'Nothing is within an hour of both places.',
+  timeFrom: (number: number, time: string) => `Place ${number}: ${time}`,
+  beyondMaximum: (minutes: number) => `over ${minutes} min`,
   coverageFailed:
     'Travel times could not be loaded. If routing runs on your own computer, check that the engine is started.',
   retry: 'Try again',

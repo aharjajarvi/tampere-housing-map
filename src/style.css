@@ -111,8 +111,44 @@ body {
   margin: 0;
 }
 
-#origin-panel button {
+#origin-panel > button {
   margin-top: 6px;
+}
+
+.origin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.origin-row button {
+  margin-left: auto;
+}
+
+.origin-badge {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* In the white dot of the marker, which is there only to be numbered when there are two. */
+.origin-marker[data-number]::after {
+  content: attr(data-number);
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 27px;
+  color: #222;
+  font: 700 11px/15px sans-serif;
+  text-align: center;
+  pointer-events: none;
 }
 
 #coverage-panel:not(:empty),

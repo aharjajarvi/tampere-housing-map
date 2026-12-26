@@ -38,7 +38,8 @@ The homes in these pictures are made up.
 ### See how far you get
 
 The area within reach of any spot by public transport and walking, for a chosen date, time
-and longest trip, leaving or arriving. Night schedules work too. Lines and labels show where another
+and longest trip, leaving or arriving. Add a second place, such as another workplace, to see what is within
+reach of both. With your own routing engine, you can also see the typical time over an hour of departures. Night schedules work too. Lines and labels show where another
 transfer is needed.
 
 ![Area within 45 minutes of the centre of Tampere, coloured by travel time, with outlines by number of transfers](docs/images/travel-time.jpg)
@@ -85,6 +86,7 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 | Routes of trips in "Find places", by public transport and car | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
 | Walks to and from stops | Estimated from straight lines | Along streets |
+| Typical travel time over an hour | No | Yes |
 | Everything else | Yes | Yes |
 
 ## Adding homes from ads

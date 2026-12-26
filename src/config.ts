@@ -57,6 +57,11 @@ export const coverage = {
   initialTravelTimeSec: 30 * 60,
   /** Finnish time, on the next weekday. */
   initialDepartureTime: '08:00',
+  /**
+   * Departures looked at for the typical travel time: this many minutes from the chosen time,
+   * or before it for arrivals.
+   */
+  window: { minutes: 60, stepMin: 5 },
   /** Used when colouring by travel time is off. */
   color: '#f4a952',
   opacity: 0.75,
@@ -70,6 +75,9 @@ export const coverage = {
   /** Smaller areas with their own number of transfers are outlined but not labelled. */
   minLabelledCells: 6,
 } as const;
+
+/** Markers of the chosen place and the second one. */
+export const originColors = ['#222', '#0b6e78'] as const;
 
 /** The base map, and the layers in its style that overlays are placed around. */
 export const baseMap = {

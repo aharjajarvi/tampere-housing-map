@@ -2,6 +2,7 @@ import { coverage } from '../config';
 import type { LonLat } from '../geo';
 import type { RoutingProvider } from '../routing/types';
 import { computeTravelTimes, type TravelTimes } from './compute';
+import { typicalTimes, windowStarts } from './typical';
 import type { StreetWalks } from './walks';
 
 /** What travel times are computed for. */
@@ -10,6 +11,8 @@ export interface Departure {
   /** Departure, or arrival when `arriveBy` is true. */
   readonly time: Date;
   readonly arriveBy: boolean;
+  /** The typical time over an hour of departures, or of arrivals, rather than that of one. */
+  readonly isTypical?: boolean;
 }
 
 export interface LoaderOptions {
@@ -78,7 +81,7 @@ export class CoverageLoader {
   }
 
   async #request(
-    { origin, time, arriveBy }: Departure,
+    { origin, time, arriveBy, isTypical }: Departure,
     key: string,
     signal: AbortSignal,
   ): Promise<void> {
@@ -86,16 +89,20 @@ export class CoverageLoader {
       // Always the maximum, so that the slider never needs another request.
       const maxMinutes = this.#maxMinutes;
       const walks = this.#walks;
-      const [fromOrigin, stops] = await Promise.all([
+      const [fromOrigin, ...answers] = await Promise.all([
         walks?.fromPlace(origin, maxMinutes * 60) ?? null,
-        this.#provider.reachableStops({ origin, time, arriveBy, maxMinutes }, signal),
+        ...(isTypical ? windowStarts(time, arriveBy) : [time]).map((at) =>
+          this.#provider.reachableStops({ origin, time: at, arriveBy, maxMinutes }, signal),
+        ),
       ]);
       if (signal.aborted) return;
       const known = walks && {
         fromOrigin,
         fromStop: (position: LonLat) => walks.fromStop(position),
       };
-      const times = computeTravelTimes(origin, stops, maxMinutes * 60, known);
+      const times = typicalTimes(
+        answers.map((stops) => computeTravelTimes(origin, stops, maxMinutes * 60, known)),
+      );
       this.#remember(key, times);
       this.#onState({ status: 'ready', times });
     } catch (error) {
@@ -115,6 +122,7 @@ export class CoverageLoader {
 }
 
 /** Five decimals is about a metre, which is also what the provider sends. */
-function cacheKey({ origin, time, arriveBy }: Departure): string {
-  return [...origin.map((value) => value.toFixed(5)), time.toISOString(), arriveBy].join(' ');
+function cacheKey({ origin, time, arriveBy, isTypical = false }: Departure): string {
+  const place = origin.map((value) => value.toFixed(5));
+  return [...place, time.toISOString(), arriveBy, isTypical].join(' ');
 }

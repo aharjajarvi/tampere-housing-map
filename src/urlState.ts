@@ -11,6 +11,8 @@ export interface MapView {
 export interface UrlState {
   readonly view: MapView;
   readonly origin: LonLat | null;
+  /** The second place, if any. */
+  readonly second: LonLat | null;
   readonly settings: CoverageSettings;
   /** Ids of the overlays that are switched on. */
   readonly visibleLayers: readonly string[];
@@ -19,6 +21,7 @@ export interface UrlState {
 export interface ParsedUrlState {
   readonly view?: MapView;
   readonly origin?: LonLat;
+  readonly second?: LonLat;
   readonly settings: Partial<CoverageSettings>;
   readonly visibleLayers?: readonly string[];
 }
@@ -27,12 +30,20 @@ export interface ParsedUrlState {
  * The state goes after `#`, which browsers never send to a server, so the chosen
  * place does not leak to the map or routing services through the page address.
  */
-export function formatUrlState({ view, origin, settings, visibleLayers }: UrlState): string {
+export function formatUrlState({
+  view,
+  origin,
+  second,
+  settings,
+  visibleLayers,
+}: UrlState): string {
   const parts = [
     ['map', [view.zoom.toFixed(2), ...latLon(view.center)].join('/')],
     ...(origin ? [['place', latLon(origin).join('/')]] : []),
+    ...(second ? [['place2', latLon(second).join('/')]] : []),
     ['max', String(settings.maxMinutes)],
     [settings.arriveBy ? 'arrive' : 'depart', `${settings.date}T${settings.time}`],
+    ...(settings.typical ? [['typical', '1']] : []),
     ['bands', settings.bands ? '1' : '0'],
     ['transfers', settings.transfers ? '1' : '0'],
     ['layers', visibleLayers.map(encodeURIComponent).join(',')],
@@ -46,12 +57,15 @@ export function parseUrlState(hash: string): ParsedUrlState {
   const [zoom, ...center] = numbers(parameters.get('map'));
   const viewCenter = toLonLat(center);
   const origin = toLonLat(numbers(parameters.get('place')));
+  const second = toLonLat(numbers(parameters.get('place2')));
   const layers = parameters.get('layers');
   return {
     ...(viewCenter && zoom !== undefined && zoom >= 0 && zoom <= 24
       ? { view: { center: viewCenter, zoom } }
       : {}),
     ...(origin ? { origin } : {}),
+    // It has no meaning alone.
+    ...(origin && second ? { second } : {}),
     settings: parseSettings(parameters),
     ...(layers === null ? {} : { visibleLayers: layers.split(',').filter(Boolean) }),
   };
@@ -76,6 +90,7 @@ function parseSettings(parameters: URLSearchParams): Partial<CoverageSettings> {
   if (/^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date))) settings.date = date;
   if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) settings.time = time;
 
+  if (parameters.get('typical') === '1') settings.typical = true;
   const bands = parameters.get('bands');
   if (bands === '0' || bands === '1') settings.bands = bands === '1';
   const transfers = parameters.get('transfers');

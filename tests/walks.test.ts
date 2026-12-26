@@ -2,8 +2,11 @@ import { cellToChildren, cellToLatLng, gridDisk } from 'h3-js';
 import { expect, it, vi } from 'vitest';
 import { changedInputs } from '../pipeline/engine/state';
 import { buildStopWalks } from '../pipeline/engine/walks';
-import { computeTravelTimes } from '../src/coverage/compute';
+import { bothTimes, combineStates } from '../src/coverage/both';
+import { computeTravelTimes, lookUp, type TravelTimes } from '../src/coverage/compute';
 import { cellAt } from '../src/coverage/grid';
+import { CoverageLoader, type CoverageState } from '../src/coverage/loader';
+import { typicalTimes, windowStarts } from '../src/coverage/typical';
 import { stopKey, StreetWalks } from '../src/coverage/walks';
 import type { LonLat } from '../src/geo';
 import type { ReachedStop, WalkProvider, WalkQuery } from '../src/routing/types';
@@ -18,6 +21,10 @@ const stop: ReachedStop = {
   durationSec: 600,
   transfers: 1,
 };
+
+/** Minutes, with no transfers. */
+const times = (minutes: Record<string, number>): TravelTimes =>
+  new Map(Object.entries(minutes).map(([cell, m]) => [cell, { seconds: m * 60, transfers: 0 }]));
 
 /** Every place takes a minute, unless told otherwise. */
 function walker(answer: (place: LonLat, query: WalkQuery) => number | null = () => 60) {
@@ -85,6 +92,77 @@ it('works out walks from every stop, trying other points where the centre has no
       [beside, 3],
     ]),
   );
+});
+
+it('takes the middle time of a window, with places out of reach as the slowest', () => {
+  const typical = typicalTimes([
+    times({ a: 30, b: 10, c: 5 }),
+    times({ a: 10, b: 12 }),
+    times({ a: 20 }),
+  ]);
+  expect(typical).toEqual(times({ a: 20, b: 12 }));
+});
+
+it('looks at an hour of departures from the time, or of arrivals before it', () => {
+  const eight = new Date('2027-01-12T06:00:00Z');
+  const clock = (dates: Date[]) => dates.map((date) => date.toISOString().slice(11, 16));
+  expect(clock(windowStarts(eight, false)).slice(0, 2)).toEqual(['06:00', '06:05']);
+  expect(clock(windowStarts(eight, false)).at(-1)).toBe('07:00');
+  expect(clock(windowStarts(eight, true)).at(-1)).toBe('05:00');
+});
+
+it('loads the typical time with one request per departure and one for walks', async () => {
+  vi.useFakeTimers();
+  try {
+    let minutes = 0;
+    const reachableStops = vi.fn(() => Promise.resolve([{ ...stop, durationSec: 60 * ++minutes }]));
+    const walkTimes = walker(() => null);
+    const walks = new StreetWalks(file, { walkTimes });
+    const states: CoverageState[] = [];
+    const loader = new CoverageLoader(
+      { id: 'test', attribution: '', reachableStops },
+      (state) => states.push(state),
+      { walks },
+    );
+    const departure = { origin: centre, time: new Date('2027-01-12T06:00:00Z'), arriveBy: false };
+    loader.load({ ...departure, isTypical: true });
+    await vi.runAllTimersAsync();
+    expect(reachableStops).toHaveBeenCalledTimes(13);
+    expect(walkTimes).toHaveBeenCalledOnce();
+    // The seventh of 1 to 13 minutes, and 100 s on foot.
+    const state = states.at(-1);
+    expect(state?.status === 'ready' && state.times.get(near)?.seconds).toBe(7 * 60 + 100);
+    loader.load(departure);
+    await vi.runAllTimersAsync();
+    expect(reachableStops).toHaveBeenCalledTimes(14);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps what is within reach of both places, by the longer time and more transfers', () => {
+  const first: TravelTimes = new Map([
+    [near, { seconds: 600, transfers: 2 }],
+    [beside, { seconds: 300, transfers: null }],
+    [far, { seconds: 60, transfers: 0 }],
+  ]);
+  const second: TravelTimes = new Map([
+    [near, { seconds: 900, transfers: 0 }],
+    [beside, { seconds: 200, transfers: null }],
+  ]);
+  const both = bothTimes(first, second);
+  expect([...both.values()]).toEqual([
+    { seconds: 900, transfers: 2 },
+    { seconds: 300, transfers: null },
+  ]);
+  expect(lookUp(both, stopAt)?.seconds).toBe(900);
+});
+
+it('waits for both places, and reports the failure of either', () => {
+  const ready: CoverageState = { status: 'ready', times: times({ [near]: 5 }) };
+  expect(combineStates([ready])).toEqual(ready);
+  expect(combineStates([ready, { status: 'loading' }]).status).toBe('loading');
+  expect(combineStates([{ status: 'loading' }, { status: 'failed' }]).status).toBe('failed');
 });
 
 it('imports again when a timetable, the settings or the streets changed', () => {

@@ -1,6 +1,6 @@
 # Specification
 
-Status: draft 1, 25 December 2026. Phases 0 to 4, and Phase 5 up to P5-4, are implemented.
+Status: draft 1, 25 December 2026. Phases 0 to 5 are implemented.
 Of the area score (FR-7, section 6.7), the panel, travel time, price,
 closeness to nature and shops, and the best places are built.
 
@@ -85,7 +85,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-3.5 | M | Changing the travel time re-shades the map without a new routing request. |
 | FR-3.6 | S | Coverage is coloured by travel time on a continuous scale, or shown as one area. |
 | FR-3.7 | S | "Arrive by" mode: the area from which the selected spot can be reached by the chosen time. |
-| FR-3.8 | S | Departure-window mode: coverage based on several departures across a window, so a single lucky or unlucky minute does not distort the picture. |
+| FR-3.8 | S | Departure-window mode: coverage based on several departures across a window, so a single lucky or unlucky minute does not distort the picture. Needs an engine of one's own. |
 | FR-3.9 | S | Hovering a location shows its travel time and number of transfers. |
 | FR-3.10 | C | Two origins at once (for example two workplaces), showing the area that satisfies both. |
 | FR-3.11 | S | Lines show where the number of transfers changes, and labels how many each area needs. |
@@ -340,9 +340,19 @@ on the next weekday that is not a public holiday.
 
 The parameters in steps 2 and 4 live in one configuration module.
 
-Departure-window mode (FR-3.8) repeats step 1 for several departures and takes
-the median time per cell. It needs a self-hosted engine, because it multiplies
-the request count.
+**Departure-window mode** (FR-3.8, `src/coverage/typical.ts`), "Typical time over an hour", repeats steps 1 to
+4 for 13 departures, five minutes apart, in the hour from the chosen time, or for arrivals in the
+hour before it. Each cell gets the median time, waits included, with the transfers of that trip. A
+departure that does not reach the cell counts as the slowest, so a cell that most of them miss
+is not shaded. It needs a self-hosted engine, because it multiplies the request count; on
+the hosted service the choice is off.
+
+**Two places** (FR-3.10, `Origins` in `src/origin.ts`, `src/coverage/both.ts`). "Add a second place" makes the next
+click set another place. Each place has its own times, for the same departure. What is shaded is within
+the limit of both: a cell has the longer of the two times and the larger of the two numbers of
+transfers. The hover box tells both times. A click moves the first place, both markers can be dragged, and
+when the first place is removed the second takes over. The price trend follows the first. Both are in the
+bookmarkable address.
 
 ### 6.4 Listings: `src/listings/`
 
@@ -877,7 +887,7 @@ tells when the engine has fallen behind.
   own journey planner may not offer. Only local trains (M and R) are drawn;
   long-distance trains also stop at Nokia, Tesoma, Lempäälä and Orivesi, and count in
   coverage without being shown.
-- **Single-departure coverage is noisy.** Addressed by FR-3.8 in Phase 5. The same goes for
+- **Single-departure coverage is noisy.** The hour-long window of FR-3.8 evens it out, with an engine of one's own. The same goes for
   the arrival time of a destination in the area score, where it is evened out (6.7).
 - **Timetable horizon.** Coverage is only available for dates inside the feed.
 - **Hosted routing is a community service.** Its policy allows light,

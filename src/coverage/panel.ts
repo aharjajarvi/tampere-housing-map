@@ -1,9 +1,10 @@
 import { coverage } from '../config';
 import { strings } from '../strings';
-import { finnishTimeToInstant, formatDate, type DateRange } from '../time';
+import { finnishClock, finnishTimeToInstant, formatDate, type DateRange } from '../time';
 import { gradientCss, gradientTicks } from './gradient';
 import type { CoverageState } from './loader';
 import type { CoverageSettings } from './settings';
+import { windowStarts } from './typical';
 
 export interface CoveragePanel {
   readonly settings: CoverageSettings;
@@ -26,6 +27,8 @@ export function renderCoveragePanel(
   dates: DateRange,
   initial: CoverageSettings,
   source: string,
+  /** Whether the routing engine may be asked for many departures at once. */
+  canSample: boolean,
   handlers: Handlers,
 ): CoveragePanel {
   const slider = input('range');
@@ -72,6 +75,14 @@ export function renderCoveragePanel(
   departureFields.className = 'departure';
   departureFields.append(labelled(strings.date, date), labelled(strings.time, time));
 
+  const typical = input('checkbox');
+  typical.checked = initial.typical && canSample;
+  typical.disabled = !canSample;
+  const typicalLabel = document.createElement('label');
+  typicalLabel.append(typical, ` ${strings.typical}`);
+  const typicalNote = document.createElement('p');
+  typicalNote.className = 'note';
+
   const sourceNote = document.createElement('p');
   sourceNote.className = 'note';
   sourceNote.textContent = source;
@@ -89,6 +100,7 @@ export function renderCoveragePanel(
       date: date.value,
       time: time.value,
       arriveBy: direction.value === 'arrive',
+      typical: typical.checked,
       bands: bands.checked,
       transfers: transfers.checked,
     };
@@ -116,6 +128,25 @@ export function renderCoveragePanel(
     transfersNote.hidden = !transfers.checked;
   }
 
+  function showWindow(): void {
+    const chosen = instant();
+    typicalNote.hidden = canSample && !(typical.checked && chosen);
+    if (!canSample) {
+      typicalNote.textContent = strings.typicalUnavailable;
+    } else if (chosen) {
+      const { arriveBy } = settings();
+      const starts = windowStarts(chosen, arriveBy).sort((a, b) => a.getTime() - b.getTime());
+      const [from = chosen] = starts;
+      const to = starts.at(-1) ?? chosen;
+      typicalNote.textContent = strings.typicalNote(
+        finnishClock(from),
+        finnishClock(to),
+        starts.length,
+        arriveBy,
+      );
+    }
+  }
+
   function showStatus(): void {
     const failed = state.status === 'failed';
     const invalid = instant() === null;
@@ -126,7 +157,9 @@ export function renderCoveragePanel(
         ? strings.coverageFailed
         : state.status === 'loading'
           ? strings.coverageLoading
-          : '';
+          : state.status === 'ready' && state.times.size === 0
+            ? strings.nothingReachable
+            : '';
     status.hidden = status.textContent === '';
     retry.hidden = invalid || !failed;
   }
@@ -137,8 +170,9 @@ export function renderCoveragePanel(
       handlers.onShading();
     });
   }
-  for (const control of [direction, date, time]) {
+  for (const control of [direction, date, time, typical]) {
     control.addEventListener('input', () => {
+      showWindow();
       handlers.onDeparture();
       showStatus();
     });
@@ -152,11 +186,14 @@ export function renderCoveragePanel(
     transfersNote,
     direction,
     departureFields,
+    typicalLabel,
+    typicalNote,
     sourceNote,
     status,
     retry,
   );
   showLimit();
+  showWindow();
   showStatus();
   return {
     get settings() {

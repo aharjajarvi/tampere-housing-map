@@ -31,7 +31,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/geo.ts` | Shared coordinate type and distance |
 | `src/map/` | Base map creation, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
-| `src/coverage/` | Reachable area: grid computation, walks along streets, request handling, colour scale, transfer boundaries, controls |
+| `src/coverage/` | Reachable area: grid computation, walks along streets, typical time over an hour, two places together, request handling, colour scale, transfer boundaries, controls |
 | `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
@@ -43,7 +43,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/data.ts` | Loading of pipeline output |
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
-| `src/origin.ts` | Starting point: picking, marker, panel |
+| `src/origin.ts` | Chosen place and the optional second one: picking, markers, panel |
 | `src/routing/` | `RoutingProvider`, `CarRoutingProvider`, `WalkProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisWalkProvider`, `MotisTripProvider`, `FixtureProvider`, and recorded responses |
 | `src/transit/` | Lines and stops: loading, filtering, overlays, popups, stop timetables, controls |
 

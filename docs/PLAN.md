@@ -1,6 +1,6 @@
 # Plan
 
-Status: draft 1, 25 December 2026. Phases 0 to 4 are done, and Phase 5 up to P5-4. Phase 7 is built; its travel times are checked, with open points under its acceptance.
+Status: draft 1, 25 December 2026. Phases 0 to 5 are done. Phase 7 is built; its travel times are checked, with open points under its acceptance.
 Phase 8 is built and checked.
 
 Phases are ordered so that each one ends with something usable on the map.
@@ -129,8 +129,8 @@ Outcome: coverage no longer depends on a community service, walking follows the 
 - [x] P5-2 Point `VITE_ROUTING_BASE_URL` at the local server; confirm results match the hosted service for the Phase 2 acceptance cases (results below).
 - [x] P5-3 Script to refresh the engine's data when the timetable feed changes: `npm run engine` (spec 6.8).
 - [x] P5-4 Replace straight-line walking with street-network walking, using what P2-1 found the engine offers. Also in the area score's public transport times.
-- [ ] P5-5 Departure-window mode: sample several departures, show the median per cell (FR-3.8).
-- [ ] P5-6 Optional: two origins with an intersection view (FR-3.10).
+- [x] P5-5 Departure-window mode: sample several departures, show the median per cell (FR-3.8).
+- [x] P5-6 Optional: two origins with an intersection view (FR-3.10).
 
 Acceptance: with the routing URL set to the local server, coverage works for a fresh origin and the browser makes no request to the hosted routing service; lakeshore cells no longer show unrealistic walking reach.
 
@@ -157,7 +157,7 @@ December, Nysse's planner was nearer to the own engine. Minutes from leaving to 
 The browser made no request to the hosted service. Walking from the last stop was still a
 straight-line estimate then (P5-4).
 
-P5-3 and P5-4, checked 2026-12-26 on the own engine. The Phase 2 trips again, in minutes, with walks
+P5-3 to P5-6, checked 2026-12-26 on the own engine. The Phase 2 trips again, in minutes, with walks
 estimated as before and along streets:
 
 | Destination | Nysse | Estimated | Along streets |
@@ -172,6 +172,9 @@ estimated as before and along streets:
   Keskustori within 90 minutes, 111 lost it, as every stop is over 20 minutes away along the streets or the trip
   takes too long. Trips that take over 3 minutes longer than their scored time fell from 12 to 3 of about 100 to
   Keskustori, and from 7 to none to Hervanta.
+- Window: 13 departures from Keskustori take 0.2 s to load and 0.1 s to work out. Within the hour, a typical hexagon's
+  time varies by 10 minutes.
+- Two places: adding, moving, removing and the bookmarkable address were tried in the app.
 - The script took 40 s in all, walks included, and 2 s when nothing had changed. MOTIS found its own inputs
   unchanged and imported nothing. No newer timetable was out; in a separate trial MOTIS did import an altered copy of the feed under the
   same name again, and skipped an unchanged one.

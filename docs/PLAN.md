@@ -166,6 +166,7 @@ Outcome: housing ads appear on the map with travel time, green and price context
 - [x] P6-11 Sortable table of homes with €/m² and the area's average; "Find places" split into Homes, Areas and Criteria.
 - [x] P6-9 Rank homes by the area score with their own rent; list, numbered markers, hover card, details (FR-6.8).
 - [x] P6-12 Added on request 2026-12-26: several named lists of homes, with export and import as JSON (FR-6.9); a table that widens with the window.
+- [x] P6-13 Added on request 2026-12-26: homes for sale from copied Etuovi and Oikotie pages; right-of-occupancy homes are told apart by price per m² and not ranked by it.
 - [ ] P6-3 Manual entry form (FR-6.1, FR-6.2).
 - [ ] P6-4 File import of homes from a spreadsheet, as CSV (FR-6.3). JSON export and import came with P6-12.
 - [x] P6-5 Markers with a hover card showing travel time and area price (FR-6.4). Shown while "Find places" is open; times are to its destinations, not to the origin.

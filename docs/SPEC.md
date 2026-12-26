@@ -117,7 +117,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-6.3 | S | Listings can be imported from a file. |
 | FR-6.4 | S | Each listing shows its travel time to the current origin and its area price. |
 | FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. |
-| FR-6.7 | M | Homes can be imported by pasting copied ads, and more added later. They stay in the browser. |
+| FR-6.7 | M | Homes for rent or for sale can be imported by pasting copied ads, and more added later. They stay in the browser. |
 | FR-6.8 | M | Imported homes are ranked by the area score with their own price, in a list and on numbered markers. Hovering a marker shows the home, its rank and its points. |
 | FR-6.9 | S | Homes can be kept in several named lists, of which one is shown at a time. Lists can be exported to a file and imported. |
 | FR-6.6 | C | Further sources (alert emails, a licensed feed) plug in without changes outside the listings module. |
@@ -298,7 +298,7 @@ interface AdReader {
 Permitted ways for listing data to enter:
 
 1. **Text the user has copied** from a results page and pasted (built: `vuokraovi.ts`,
-   `oikotie.ts`).
+   `oikotie.ts`, `etuovi.ts`).
 2. **Manual entry** by the user (FR-6.2).
 3. **File import** of JSON or CSV the user has prepared (FR-6.3).
 4. **The user's own alert emails**, parsed from files the user exports.
@@ -311,8 +311,10 @@ to them is up to the user.
 
 **Reading copied text.** In a Vuokraovi ad one line has the form "Kerrostalo | 2h + k + s"; the
 address follows it, and rent, size and year follow their labels. In an Oikotie ad the address
-is the line before the rent ("845 € / kk"); it tells the floor, but not the layout or when
-the home comes free. Only rental ads are read so far. Text from both can be pasted at once. Names of landlords are in the text but are not kept. If the browser put
+is the line before the rent ("845 € / kk") or the sale price ("99 000 €"); it tells the floor, but
+not the layout or when the home comes free. In an Etuovi ad the address is the line before the
+type of building ("Kerrostalo, 1966"), and the price comes after it. Text from all of them can be
+pasted at once. Names of landlords, sellers and agents are in the text but are not kept. If the browser put
 formatted text on the clipboard too, links to the ads are taken from it by address; this has
 been tested only with made-up pages.
 
@@ -322,7 +324,16 @@ layout and floor do not differ: two alike flats in one building are often on dif
 and must not become one. Rents are compared in whole euros, as Oikotie rounds them, and
 districts not at all, as sites name them differently. The merged home keeps what either ad tells;
 of 24 Oikotie ads tried, 17 were found among 50 Vuokraovi ones. So a home whose
-rent has changed is added again.
+rent or price has changed is added again. A floor written "4" is the same as "4/5". Of 24
+Oikotie sale ads tried, 9 were found among 18 Etuovi ones.
+
+**Right of occupancy.** Pages of homes for sale also have right-of-occupancy homes
+(*asumisoikeus*), whose ads give only the payment for moving in: 19 700 to 48 600 € in those tried,
+against 92 000 € and up for the rest. Taken for a price, it would put them first. Copied text does
+not reliably say what they are, so flats, terraced and semi-detached homes under 800 €/m² are taken
+for them (`isRightOfOccupancy` in `rank.ts`). They have no price per m², so they get no rank
+while the price criterion is on, and are marked "probably right of occupancy". In those tried they
+cost at most 700 €/m², and the others at least 1 240.
 
 **Finding addresses.** `Geocoder` has one implementation, which asks the user's own MOTIS
 engine (`geocoding: true` in its config). Addresses are never sent to the hosted service;
@@ -335,7 +346,7 @@ and marked "street only". The user can move any home.
 per m² takes the place of the area's, whose average for homes with as many rooms is shown
 beside it, and availability is left out. Travel times and walks are those of the residential hexagon the home is in, or one
 within two hexagons of it. Homes are ranked only while the score is set to the same kind of price;
-importing rentals switches it to renting. Equal whole scores share a rank.
+importing homes of the other kind only switches it to that kind. Equal whole scores share a rank.
 
 **Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, price, size,
 €/m², difference from the area's average, rooms, floor, year, when free, and a column for each

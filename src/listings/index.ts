@@ -9,8 +9,16 @@ import { strings } from '../strings';
 import { createSwitcher } from '../switcher';
 import { finnishDate } from '../time';
 import type { Geocoder } from './geocode';
+import { etuovi } from './etuovi';
 import { button, createHomesPanel, type HomeRow } from './panel';
-import { describeHome, groupByPosition, pricePerM2, rankHomes, type RankedHome } from './rank';
+import {
+  describeHome,
+  groupByPosition,
+  isRightOfOccupancy,
+  pricePerM2,
+  rankHomes,
+  type RankedHome,
+} from './rank';
 import { oikotie } from './oikotie';
 import { mergeAds, parseListings } from './store';
 import { adLink, createHomesTable } from './table';
@@ -18,7 +26,7 @@ import { vuokraovi } from './vuokraovi';
 import type { AdReader, Listing } from './types';
 
 /** Ways of reading what the user pastes. Text from several sites can be pasted at once. */
-const readers: readonly AdReader[] = [vuokraovi, oikotie];
+const readers: readonly AdReader[] = [vuokraovi, oikotie, etuovi];
 /** Markers of the best homes stand out. */
 const TOP_COUNT = 10;
 
@@ -78,7 +86,7 @@ export function addListings(
       stopPicking();
       change([]);
     },
-    onRent: () => score.setPriceKind('rent'),
+    onKind: (kind) => score.setPriceKind(kind),
     onRetry: () => void findAddresses(),
     onCancelPicking() {
       stopPicking();
@@ -94,8 +102,11 @@ export function addListings(
     let next = listings;
     let added = 0;
     let known = 0;
+    const kinds = new Set<Listing['kind']>();
     for (const reader of readers) {
-      const merged = mergeAds(next, reader.read(text, html), { source: reader.id, today });
+      const ads = reader.read(text, html);
+      for (const { kind } of ads) kinds.add(kind);
+      const merged = mergeAds(next, ads, { source: reader.id, today });
       next = merged.listings;
       added += merged.added;
       known += merged.known;
@@ -104,11 +115,13 @@ export function addListings(
       panel.showImported(strings.importNone, false);
       return;
     }
-    const needsRent = score.priceKind === 'sale' && next.every(({ kind }) => kind === 'rent');
+    // What was just added should be ranked.
+    const [kind] = kinds;
+    const needsKind = kind && !kinds.has(score.priceKind) ? kind : null;
     const result = strings.importResult(added, known);
-    panel.showImported(needsRent ? `${result} ${strings.switchedToRent}` : result, true);
+    panel.showImported(needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result, true);
     change(next);
-    if (needsRent) score.setPriceKind('rent');
+    if (needsKind) score.setPriceKind(needsKind);
     void findAddresses().then(showAll);
   }
 
@@ -173,7 +186,7 @@ export function addListings(
       showMarkers([]);
       return;
     }
-    const needsRent = listings.some(({ kind }) => kind !== score.priceKind);
+    const needsKind = listings.find(({ kind }) => kind !== score.priceKind)?.kind ?? null;
     ranked = rankHomes(listings, (listing) => {
       const { position, kind } = listing;
       // Limits for buying say nothing of a rent.
@@ -190,12 +203,13 @@ export function addListings(
         ...(!geocoder && listings.some(({ position }) => !position)
           ? [strings.noAddressSearch]
           : []),
-        ...(listings.length === 0 || needsRent
+        ...(count === 0 && (listings.length === 0 || needsKind)
           ? []
           : [score.isWaiting ? strings.scoreWaiting : strings.homesRanked(count, listings.length)]),
+        ...(listings.some(isRightOfOccupancy) ? [strings.occupancyNote] : []),
         ...(listings.length === 0 || score.hasDestinations ? [] : [strings.noDestinations]),
       ],
-      needsRent,
+      needsKind,
       canRetry: hasSearchFailed,
       picking: listings.find(({ id }) => id === picking)?.address ?? null,
     });

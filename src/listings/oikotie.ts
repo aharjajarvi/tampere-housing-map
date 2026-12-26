@@ -8,39 +8,48 @@ import {
 } from './reading';
 import type { Ad, AdReader } from './types';
 
-const RENT = '€ / kk';
+/** Rent and sale price. */
+const UNITS = { rent: '€ / kk', sale: '€' } as const;
 /** "Kerrostalo, 1963", or without the year. */
 const BUILDING = new RegExp(`^(${anyHousingType})(?:, (\\d{4}))?$`, 'i');
 
 /**
- * Reads rental ads from the text of an Oikotie results page that the user has copied. In each,
- * the address comes right before the rent. Names of landlords and agents, which come before or
+ * Reads rental and sale ads from the text of an Oikotie results page that the user has copied. In each,
+ * the address comes right before the price. Names of landlords and agents, which come before or
  * after, are left out.
  */
 export const oikotie: AdReader = {
   id: 'oikotie',
   read(text, html) {
     const lines = cleanLines(text);
-    const rents = lines.flatMap((line, index) => (readNumber(line, RENT) === null ? [] : [index]));
-    const ads = rents.flatMap((rent, index) => {
-      const ad = readAd(lines[rent - 1] ?? '', lines.slice(rent, rents[index + 1]));
+    const prices = lines.flatMap((line, index) => (readPrice(line) ? [index] : []));
+    const ads = prices.flatMap((price, index) => {
+      const ad = readAd(lines[price - 1] ?? '', lines.slice(price, prices[index + 1]));
       return ad ? [ad] : [];
     });
     return withLinks(ads, html);
   },
 };
 
-function readAd(before: string, [rent = '', ...rest]: readonly string[]): Ad | null {
+function readPrice(line: string): Pick<Ad, 'kind' | 'priceEur'> | null {
+  for (const kind of ['rent', 'sale'] as const) {
+    const priceEur = readNumber(line, UNITS[kind]);
+    if (priceEur !== null) return { kind, priceEur };
+  }
+  return null;
+}
+
+function readAd(before: string, [first = '', ...rest]: readonly string[]): Ad | null {
   const address = readAddress(before);
-  if (address === null) return null;
+  const price = readPrice(first);
+  if (address === null || !price) return null;
   const find = <T>(read: (line: string) => T | null) =>
     rest.map(read).find((found) => found !== null) ?? null;
   const building = find((line) => BUILDING.exec(line));
   const floor = rest.indexOf('Kerros');
   return {
-    kind: 'rent',
+    ...price,
     address,
-    priceEur: readNumber(rent, RENT),
     areaM2: find((line) => readNumber(line, 'm²')),
     rooms: find((line) => Number(/^Huoneita (\d+)$/.exec(line)?.[1] ?? NaN) || null),
     // The page does not tell.

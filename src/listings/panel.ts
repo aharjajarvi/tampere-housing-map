@@ -1,3 +1,4 @@
+import type { PriceKind } from '../score/settings';
 import { strings } from '../strings';
 
 /** A home in the ranked list. */
@@ -18,8 +19,8 @@ export interface HomesView {
   readonly selected: string | null;
   /** What is going on, or went wrong. */
   readonly messages: readonly string[];
-  /** Offers to switch the scores to renting. */
-  readonly needsRent: boolean;
+  /** Offers to switch the scores to this, as some homes are not scored now. */
+  readonly needsKind: PriceKind | null;
   /** Homes that wait to be looked up again. */
   readonly canRetry: boolean;
   /** Address of the home that is being set on the map. */
@@ -33,7 +34,7 @@ interface Handlers {
   onPoint(id: string | null): void;
   onTable(): void;
   onRemoveAll(): void;
-  onRent(): void;
+  onKind(kind: PriceKind): void;
   onRetry(): void;
   onCancelPicking(): void;
 }
@@ -92,15 +93,15 @@ export function createHomesPanel(
   container.replaceChildren(title, lists, box, imported, messages, table, list, foot);
 
   return {
-    show({ rows, selected, messages: texts, needsRent, canRetry, picking }) {
+    show({ rows, selected, messages: texts, needsKind, canRetry, picking }) {
       messages.replaceChildren(
         ...texts.map((text) => paragraph(text, 'note')),
-        ...(needsRent
-          ? [
-              paragraph(strings.homesNeedKind, 'warning'),
-              button(strings.scoreForRent, handlers.onRent),
-            ]
-          : []),
+        ...(needsKind === null
+          ? []
+          : [
+              paragraph(strings.homesNeedKind[needsKind], 'warning'),
+              button(strings.scoreForKind[needsKind], () => handlers.onKind(needsKind)),
+            ]),
         ...(canRetry ? [button(strings.retry, handlers.onRetry)] : []),
         ...(picking === null
           ? []

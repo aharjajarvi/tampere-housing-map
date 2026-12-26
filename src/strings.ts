@@ -318,16 +318,26 @@ export const strings = {
   homes: 'Homes to compare',
   importHomes: 'Add homes from copied ads',
   importHint:
-    'On a page of rental ads, select everything, copy it and paste it here. Add more pages the same way. Homes are saved only in this browser.',
+    'On a page of ads for rent or for sale, select everything, copy it and paste it here. Add more pages the same way. Homes are saved only in this browser.',
   importLabel: 'Copied ads',
   importButton: 'Add homes',
   importNone:
-    'No rental ads were found in the text. Results pages of Vuokraovi and Oikotie can be read.',
+    'No ads were found in the text. Results pages of Vuokraovi, Etuovi and Oikotie can be read.',
   importResult: (added: number, known: number) =>
     `${added} ${added === 1 ? 'home' : 'homes'} added${known > 0 ? `, ${known} there already` : ''}.`,
-  switchedToRent: 'Scores now use prices for renting.',
-  homesNeedKind: 'These homes are for rent, but scores are set for buying.',
-  scoreForRent: 'Score for renting',
+  switchedToKind: {
+    sale: 'Scores now use prices for buying.',
+    rent: 'Scores now use prices for renting.',
+  },
+  homesNeedKind: {
+    sale: 'Homes for sale have no score now, as scores are set for renting.',
+    rent: 'Homes for rent have no score now, as scores are set for buying.',
+  },
+  scoreForKind: { sale: 'Score for buying', rent: 'Score for renting' },
+  rightOfOccupancy: 'probably right of occupancy',
+  occupancy: 'occupancy',
+  occupancyNote:
+    'Homes under 800 €/m² are taken for right-of-occupancy homes (asumisoikeus). Their ads tell only the payment for moving in, not the monthly charge, so they get no rank while price counts.',
   findingAddresses: (left: number) =>
     `Looking for ${left} ${left === 1 ? 'address' : 'addresses'}…`,
   addressSearchFailed:
@@ -370,7 +380,7 @@ export const strings = {
     free: 'Free',
   },
   aboveAreaHint:
-    'Compared with the average €/m² of homes with as many rooms in the postal area. For rents that is what tenants of non-subsidised homes paid in the last years on record. It is estimated where none is published.',
+    'Compared with the average €/m² of homes with as many rooms in the postal area. For homes on sale the ads do not tell the charges paid each month. For rents the average is what tenants of non-subsidised homes paid in the last years on record. It is estimated where none is published.',
   signedPercent: (share: number) => {
     const percent = Math.round(share * 100);
     return `${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)} %`;

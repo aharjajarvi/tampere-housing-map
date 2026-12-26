@@ -64,8 +64,14 @@ function isAlike(a: Ad, b: Ad): boolean {
     a.areaM2 === b.areaM2 &&
     isSamePrice &&
     (layouts.includes('') || layouts[0] === layouts[1]) &&
-    (a.floor === null || b.floor === null || a.floor === b.floor)
+    isSameFloor(a.floor, b.floor)
   );
+}
+
+/** One site may write "4" where another writes "4/5". */
+function isSameFloor(a: string | null, b: string | null): boolean {
+  if (a === null || b === null || a === b) return true;
+  return !(a.includes('/') && b.includes('/')) && parseInt(a, 10) === parseInt(b, 10);
 }
 
 /** Street, number and municipality: "Petäjässuonkatu 4A, Atala, Tampere" is the same as "4 A". */
@@ -80,6 +86,7 @@ function combine(old: Listing, ad: Ad): Listing {
   const isMoved = addressKey(old.address) !== addressKey(ad.address);
   const isRounded =
     old.priceEur !== null && ad.priceEur !== null && ad.priceEur === Math.round(old.priceEur);
+  const knowsFloors = !!old.floor?.includes('/') && isSameFloor(old.floor, ad.floor);
   return {
     ...old,
     ...(isMoved ? { address: ad.address, position: null, accuracy: null } : {}),
@@ -87,7 +94,7 @@ function combine(old: Listing, ad: Ad): Listing {
     areaM2: ad.areaM2 ?? old.areaM2,
     rooms: ad.rooms ?? old.rooms,
     layout: ad.layout || old.layout,
-    floor: ad.floor ?? old.floor,
+    floor: knowsFloors ? old.floor : (ad.floor ?? old.floor),
     housingType: ad.housingType === 'other' ? old.housingType : ad.housingType,
     buildYear: ad.buildYear ?? old.buildYear,
     available: ad.available ?? old.available,

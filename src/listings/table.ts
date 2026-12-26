@@ -1,7 +1,7 @@
 import { strings } from '../strings';
 import { formatDate } from '../time';
 import { button } from './panel';
-import { pricePerM2, type RankedHome } from './rank';
+import { isRightOfOccupancy, pricePerM2, type RankedHome } from './rank';
 
 /** One column: what it shows, and what it is sorted by. */
 interface Column {
@@ -36,7 +36,7 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
   const criteria = homes.find(({ home }) => home)?.home?.criteria ?? [];
   const score = ({ home }: RankedHome) =>
     home?.scored.result.status === 'scored' ? home.scored.result.score : null;
-  return [
+  const columns: Column[] = [
     {
       id: 'rank',
       title: strings.columns.rank,
@@ -82,7 +82,13 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
     {
       id: 'perM2',
       title: strings.columns.perM2,
-      text: ({ listing }) => pricePerM2(listing)?.toFixed(2) ?? strings.noValue,
+      text({ listing }) {
+        if (isRightOfOccupancy(listing)) return strings.occupancy;
+        const perM2 = pricePerM2(listing);
+        return listing.kind === 'sale'
+          ? number(perM2 && Math.round(perM2))
+          : (perM2?.toFixed(2) ?? strings.noValue);
+      },
       value: ({ listing }) => pricePerM2(listing),
     },
     {
@@ -146,6 +152,9 @@ export function columnsFor(homes: readonly RankedHome[]): Column[] {
         };
       }),
   ];
+  // Ads of homes for sale do not tell when they come free.
+  const hasDates = homes.some(({ listing }) => listing.available !== null);
+  return hasDates ? columns : columns.filter(({ id }) => id !== 'free');
 }
 
 export function sortHomes(

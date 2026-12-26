@@ -1,7 +1,7 @@
 import type { ScoredHome } from '../score';
 import { strings } from '../strings';
 import { formatDate } from '../time';
-import type { Listing } from './types';
+import type { Ad, Listing } from './types';
 
 export interface RankedHome {
   readonly listing: Listing;
@@ -43,9 +43,28 @@ export function groupByPosition(homes: readonly RankedHome[]): RankedHome[][] {
   return [...groups.values()];
 }
 
-/** Euros per square metre. */
-export function pricePerM2({ priceEur, areaM2 }: Listing): number | null {
-  return priceEur === null || !areaM2 ? null : priceEur / areaM2;
+/**
+ * Homes on sale for less per square metre than this are taken for right-of-occupancy homes
+ * (asumisoikeus). Their ads tell only the payment for moving in, about 15 % of the home's
+ * value, and seldom say so. Flats and terraced homes on sale cost more in the region.
+ */
+const OCCUPANCY_BELOW = 800;
+
+export function isRightOfOccupancy({ kind, priceEur, areaM2, housingType }: Ad): boolean {
+  return (
+    kind === 'sale' &&
+    priceEur !== null &&
+    !!areaM2 &&
+    priceEur / areaM2 < OCCUPANCY_BELOW &&
+    housingType !== 'detached' &&
+    housingType !== 'other'
+  );
+}
+
+/** Euros per square metre; null when not known, or when the payment does not buy the home. */
+export function pricePerM2(ad: Ad): number | null {
+  const { priceEur, areaM2 } = ad;
+  return priceEur === null || !areaM2 || isRightOfOccupancy(ad) ? null : priceEur / areaM2;
 }
 
 /** For example "845 €/month · 57.5 m² · 14.70 €/m² · 2h + k + s · built 1963 · free 1 Feb 2027". */
@@ -62,6 +81,7 @@ export function describeHome(listing: Listing, isShort = false): string {
     ...(perM2 === null
       ? []
       : [kind === 'sale' ? strings.salePriceValue(Math.round(perM2)) : strings.briefRent(perM2)]),
+    ...(isRightOfOccupancy(listing) ? [strings.rightOfOccupancy] : []),
     ...(isShort || layout === '' ? [] : [layout]),
     ...(floor === null || isShort ? [] : [strings.onFloor(floor)]),
     ...(buildYear === null || isShort ? [] : [strings.builtIn(buildYear)]),

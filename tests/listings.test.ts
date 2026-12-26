@@ -1,9 +1,10 @@
 import { latLngToCell } from 'h3-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MotisGeocoder, parseAddress, pickMatch } from '../src/listings/geocode';
+import { etuovi } from '../src/listings/etuovi';
 import { oikotie } from '../src/listings/oikotie';
 import { createHomesPanel } from '../src/listings/panel';
-import { describeHome, groupByPosition, rankHomes } from '../src/listings/rank';
+import { describeHome, groupByPosition, pricePerM2, rankHomes } from '../src/listings/rank';
 import { mergeAds, parseListings } from '../src/listings/store';
 import { aboveArea, columnsFor, createHomesTable, sortHomes } from '../src/listings/table';
 import type { Ad, Listing } from '../src/listings/types';
@@ -181,6 +182,124 @@ describe('oikotie', () => {
   it('and the other reader leave each other’s pages alone', () => {
     expect(oikotie.read(TEXT, '')).toEqual([]);
     expect(vuokraovi.read(OIKOTIE, '')).toEqual([]);
+    for (const text of [TEXT, OIKOTIE, OIKOTIE_SALE]) expect(etuovi.read(text, '')).toEqual([]);
+    expect(vuokraovi.read(ETUOVI, '')).toEqual([]);
+    expect(oikotie.read(ETUOVI, '')).toEqual([]);
+  });
+
+  it('reads homes for sale', () => {
+    const ads = oikotie.read(OIKOTIE_SALE, '');
+    expect(ads).toMatchObject([
+      { kind: 'sale', address: 'Kokeilutie 2 A, Mallila, Tampere', priceEur: 144900, floor: '2' },
+      { kind: 'sale', address: 'Esimerkkikuja 7, Mallila, Tampere', priceEur: 23114, floor: null },
+    ]);
+    expect(JSON.stringify(ads)).not.toMatch(/Meikäläinen|Firma/);
+  });
+});
+
+/** Made up, in the form of a copied Oikotie page of homes for sale. */
+const OIKOTIE_SALE = `
+Kohdekuva
+
+Kokeilutie 2 A, Mallila, Tampere
+144 900 €
+67,5 m²
+Huoneita 3
+Kerros
+\u00a0
+2
+Kerrostalo, 1966
+Kohdetta myy
+
+Matti Meikäläinen
+
+Firma Oy | Asumisoikeus
+Kohdekuva
+Esimerkkikuja 7, Mallila, Tampere
+23 114 €
+66,5 m²
+Kerrostalo, 2002
+`;
+
+/** Made up, in the form of a copied Etuovi page. */
+const ETUOVI = `
+Property at Kokeilutie 2 A
+Kohdetta myy
+Matti Meikäläinen
+Kokeilutie 2 A, Mallila, Tampere
+
+Kerrostalo, 1966
+
+3 h
+
+Kerros 2/3
+
+144 900 €
+
+67,5 m²
+
+LisänäkymäPohjapiirustus
+Uusi 24 h
+Toimiston logo
+Property at Esimerkkikuja 7
+Esimerkkikuja 7, Pikku-Mallila, Mallila, Tampere
+
+Rivitalo
+
+4 h + k + s
+
+Kerroksia 1
+
+99 000,50 €
+
+80 m²
+
+Nousu
+Maija Meikäläinen
+
+Yksityinen myyjä
+`;
+
+describe('etuovi', () => {
+  it('reads every ad, without names', () => {
+    const ads = etuovi.read(ETUOVI, '');
+    expect(ads).toEqual([
+      {
+        kind: 'sale',
+        address: 'Kokeilutie 2 A, Mallila, Tampere',
+        priceEur: 144900,
+        areaM2: 67.5,
+        rooms: 3,
+        layout: '',
+        floor: '2/3',
+        housingType: 'flat',
+        buildYear: 1966,
+        available: null,
+        url: null,
+      },
+      {
+        kind: 'sale',
+        address: 'Esimerkkikuja 7, Pikku-Mallila, Mallila, Tampere',
+        priceEur: 99000.5,
+        areaM2: 80,
+        rooms: 4,
+        layout: '4 h + k + s',
+        floor: null,
+        housingType: 'terraced',
+        buildYear: null,
+        available: null,
+        url: null,
+      },
+    ]);
+    expect(JSON.stringify(ads)).not.toContain('Meikäläinen');
+  });
+
+  it('is known again on Oikotie, and keeps how many floors there are', () => {
+    const how = { source: 'test', today: '2026-12-26' };
+    const saved = mergeAds([], etuovi.read(ETUOVI, ''), how).listings;
+    const { listings, added, known } = mergeAds(saved, oikotie.read(OIKOTIE_SALE, ''), how);
+    expect({ added, known }).toEqual({ added: 1, known: 1 });
+    expect(listings[0]?.floor).toBe('2/3');
   });
 });
 
@@ -435,6 +554,16 @@ describe('ranking', () => {
     );
     expect(describeHome(home, true)).toBe('766.60 €/month · 50 m² · 15.33 €/m²');
   });
+
+  it('does not take the payment for a right of occupancy for a price', () => {
+    const sale = { kind: 'sale', areaM2: 70, available: null } as const;
+    expect(pricePerM2(ad({ ...sale, priceEur: 48627 }))).toBeNull();
+    expect(pricePerM2(ad({ ...sale, priceEur: 48627, housingType: 'detached' }))).not.toBeNull();
+    expect(pricePerM2(ad({ ...sale, priceEur: 91000 }))).toBe(1300);
+    expect(describeHome(listing('a', { ...sale, priceEur: 23114 }), true)).toBe(
+      '23,114 € · 70 m² · probably right of occupancy',
+    );
+  });
 });
 
 describe('createHomesPanel', () => {
@@ -449,7 +578,7 @@ describe('createHomesPanel', () => {
       onPoint: none,
       onTable: none,
       onRemoveAll: none,
-      onRent: none,
+      onKind: none,
       onRetry: none,
       onCancelPicking: none,
     });
@@ -468,7 +597,7 @@ describe('createHomesPanel', () => {
       rows: [{ ...row, id: 'a' }],
       selected: 'a',
       messages: ['1 ranked'],
-      needsRent: false,
+      needsKind: null,
       canRetry: false,
       picking: null,
     });

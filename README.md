@@ -23,8 +23,8 @@ destinations and criteria as named profiles, and switch between them.
 
 ### Compare homes
 
-Copy a page of rental ads and paste it in. The homes are ranked by the same criteria, each
-with its own rent, and shown as numbered markers.
+Copy a page of ads, for rent or for sale, and paste it in. The homes are ranked by the same criteria, each
+with its own price or rent, and shown as numbered markers.
 
 ![Twelve homes ranked in a list and as numbered markers on the map](docs/images/homes.jpg)
 
@@ -82,8 +82,8 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 ## Adding homes from ads
 
 Open "Find places", then Homes and "Add homes from copied ads". Select and copy everything on
-a page of rental ads on Vuokraovi or Oikotie, paste it and press "Add homes"; repeat for more
-pages. A home that is on both sites is added once. Homes can be kept in several named lists.
+a page of ads on Vuokraovi, Etuovi or Oikotie, for rent or for sale, paste it and press "Add
+homes"; repeat for more pages. A home that is on two sites is added once. Homes can be kept in several named lists.
 
 The app fetches no ads itself; check that the site's terms allow what you do with them.
 

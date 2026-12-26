@@ -33,6 +33,8 @@ export function readNumber(text: string, unit: string): number | null {
 /** "Street 1, District, Municipality" in even capitals; null for anything else. */
 export function readAddress(line: string): string | null {
   const parts = line.split(',').map((part) => fixCase(part.trim()));
+  // "67,5 m²" has a comma too.
+  if (!/^\p{L}/u.test(line)) return null;
   return parts.length < 2 || parts.includes('') ? null : parts.join(', ');
 }
 

@@ -410,6 +410,16 @@ stops on 31 December and 1, 12, 16 and 17 January (20 lists of 43 to 923 departu
 minutes redraws colours and boundaries in under 20 ms, without a request. Timetables on Nysse's website were
 not compared.
 
+Added on request the same day, to the trips of Phase 8:
+
+- [x] P9-6 Trips stand out: wider lines, faded timetable lines, and a hover box that keeps off them (FR-7.18).
+- [x] P9-7 Routes by car beside those by public transport (FR-7.18).
+- [x] P9-8 Transfers and lines in the hover box (FR-7.19).
+
+Trips were reported to be straight between stops. They were until the import with `with_shapes` of
+P8-10. After it, in about 860 rides on six dates, none was: buses, trams and local trains follow the lines of the map.
+Trips already loaded in an open page stay as they were until it is reloaded.
+
 ## Decisions needed from the user
 
 | When | Decision |

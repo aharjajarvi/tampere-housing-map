@@ -37,6 +37,19 @@ export interface CarQuery {
   readonly maxMinutes: number;
 }
 
+export interface CarRouteQuery {
+  readonly origin: LonLat;
+  readonly destination: LonLat;
+  readonly maxMinutes: number;
+}
+
+/** One drive, without traffic. */
+export interface CarRoute {
+  readonly seconds: number;
+  readonly metres: number;
+  readonly path: readonly LonLat[];
+}
+
 /** Car times, which need an engine of one's own (spec section 6.7). */
 export interface CarRoutingProvider {
   /** HTML, shown on the map while results from this provider are visible. */
@@ -46,6 +59,8 @@ export interface CarRoutingProvider {
    * Null when there is no route within the limit, or no road nearby.
    */
   carTimes(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+  /** The drive behind one of those times. Null when there is none. */
+  route(query: CarRouteQuery, signal?: AbortSignal): Promise<CarRoute | null>;
 }
 
 export interface TripQuery {

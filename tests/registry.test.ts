@@ -89,6 +89,22 @@ describe('LayerRegistry', () => {
     ]);
   });
 
+  it('lets an overlay step back without changing its opacity', () => {
+    const registry = new LayerRegistry();
+    const map = fakeMap();
+    registry.register(testOverlay({}));
+    registry.attach(map.asMap);
+    registry.setFaded('parks', 0.5);
+    registry.setFaded('parks', 0.5);
+    expect(map.setPaintProperty).toHaveBeenCalledTimes(2);
+    expect(map.setPaintProperty).toHaveBeenLastCalledWith('parks-line', 'line-opacity', 0.5);
+    expect(registry.states[0]?.opacity).toBe(1);
+    registry.setOpacity('parks', 0.4);
+    expect(map.setPaintProperty).toHaveBeenLastCalledWith('parks-line', 'line-opacity', 0.2);
+    registry.setFaded('parks', 1);
+    expect(map.setPaintProperty).toHaveBeenLastCalledWith('parks-line', 'line-opacity', 0.4);
+  });
+
   it('wires the click handler to the overlay layers', () => {
     const registry = new LayerRegistry();
     const map = fakeMap();

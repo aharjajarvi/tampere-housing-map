@@ -24,6 +24,8 @@ export class LayerRegistry {
   readonly #hovered = new Set<string>();
   readonly #listeners: (() => void)[] = [];
   readonly #initiallyVisible: ReadonlySet<string> | null;
+  /** Parts of their opacity that overlays keep for now, by id. */
+  readonly #faded = new Map<string, number>();
   #map: OverlayMap | null = null;
   /** While true, clicks do not reach overlays, for example when picking a place. */
   areClicksPaused = false;
@@ -77,9 +79,24 @@ export class LayerRegistry {
   }
 
   setOpacity(id: string, opacity: number): void {
-    const state = this.#update(id, { opacity: checkOpacity(opacity) });
-    for (const layer of state.overlay.layers) {
-      for (const [property, value] of opacityPaint(layer, opacity)) {
+    this.#applyOpacity(this.#update(id, { opacity: checkOpacity(opacity) }));
+  }
+
+  /**
+   * Makes an overlay step back for a while: 0 hides it, 1 brings it back. The user's own
+   * opacity stays as it is, and nobody is told.
+   */
+  setFaded(id: string, part: number): void {
+    if ((this.#faded.get(id) ?? 1) === part) return;
+    this.#faded.set(id, checkOpacity(part));
+    const state = this.#states.get(id);
+    if (state) this.#applyOpacity(state);
+  }
+
+  #applyOpacity({ overlay, opacity }: OverlayState): void {
+    const shown = opacity * (this.#faded.get(overlay.id) ?? 1);
+    for (const layer of overlay.layers) {
+      for (const [property, value] of opacityPaint(layer, shown)) {
         // The property name is only known at run time, so its type is too wide.
         this.#map?.setPaintProperty(layer.id, property as never, value as never);
       }

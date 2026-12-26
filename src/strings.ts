@@ -247,18 +247,26 @@ export const strings = {
   tripTo: (name: string) => `To ${name}`,
   tripTimes: (title: string, start: string, end: string, minutes: number) =>
     `${title}: ${start}–${end}, ${minutes} min`,
-  tripLoading: 'Loading the trip…',
-  tripFailed: 'The trip could not be loaded. Check that your routing engine is started.',
+  tripLoading: 'Loading the route…',
+  tripFailed: 'The route could not be loaded. Check that your routing engine is started.',
   noTrip: (minutes: number) =>
     `No trip was found. The score counts ${minutes} min, but the walk to the stop it counts on may be much longer along the streets.`,
   tripDiffers: (minutes: number) =>
     `The score counts ${minutes} min: it estimates the walk from here to the first stop from a straight line.`,
   walkLeg: (minutes: number) => `Walk ${minutes} min`,
   rideLeg: (
-    mode: string,
-    line: string,
+    ride: string,
     { from, to, start, end }: Readonly<Record<'from' | 'to' | 'start' | 'end', string>>,
-  ) => `${mode}${line ? ` ${line}` : ''} ${start}–${end}, ${from} → ${to}`,
+  ) => `${ride} ${start}–${end}, ${from} → ${to}`,
+  /** For example "Bus 8B". */
+  rideName: (mode: string, line: string) => (line ? `${mode} ${line}` : mode),
+  allOnFoot: 'on foot',
+  transfersAndRides: (transfers: string, rides: readonly string[]) =>
+    `${transfers}: ${rides.join(', ')}`,
+  driveTo: (name: string) => `To ${name} by car`,
+  drive: (minutes: number, kilometres: number) =>
+    `Drive ${minutes} min without traffic, ${kilometres.toLocaleString('en-GB', { maximumFractionDigits: 1 })} km`,
+  noDrive: 'No route by car was found from here.',
   tripModes: { tram: 'Tram', bus: 'Bus', train: 'Train', other: 'Ride' },
   resetScore: 'Reset to starting values',
   bestPlaces: 'Best places',

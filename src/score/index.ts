@@ -30,6 +30,7 @@ import type { TransitMeta } from '../transit/types';
 import { bestPlaces } from './best';
 import { carMinutes, DestinationCarTimes } from './carTimes';
 import { DestinationTimes } from './destinations';
+import { LINES } from '../transit/overlays';
 import { scoreCard } from './card';
 import { homeCriteria, nearestPlace, typeForRooms, type HomePrice } from './homes';
 import { createScorePanel, type SelectedPlace } from './panel';
@@ -53,7 +54,10 @@ import type { ScoreCell } from './types';
 import type { DwellingType } from '../prices/types';
 import type { PanelTab } from './panel';
 import {
+  askEngines,
+  describeTransfers,
   describeTrip,
+  summarizeTrip,
   toLines,
   TripLoader,
   tripOverlay,
@@ -114,6 +118,8 @@ export interface AreaScore {
   showHome(home: SelectedPlace | null, onReplaced?: () => void): void;
   /** Draws the trips from a home the pointer rests on; null when it has left. */
   previewTrips(position: LonLat | null): void;
+  /** What is known of the trips from there, by criterion, for the hover box. */
+  tripNotes(position: LonLat): ReadonlyMap<string, string>;
   flyTo(position: LonLat): void;
   /** Moves the map to show all of the positions. */
   fitTo(positions: readonly LonLat[]): void;
@@ -234,8 +240,10 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     );
 
   const knownTrips: TripCache = new Map();
-  const selectedTrips = tripProvider && new TripLoader(tripProvider, knownTrips, showTrips);
-  const previewedTrips = tripProvider && new TripLoader(tripProvider, knownTrips, drawTrips);
+  const ask = askEngines(tripProvider, carProvider);
+  const hasTrips = tripProvider !== null || carProvider !== null;
+  const selectedTrips = hasTrips ? new TripLoader(ask, knownTrips, showTrips) : null;
+  const previewedTrips = hasTrips ? new TripLoader(ask, knownTrips, drawTrips) : null;
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
   /** The place whose trips are previewed, or about to be. */
   let previewed: string | null = null;
@@ -389,15 +397,35 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   /** The trips behind the scored times of a place; those too long to be scored have none. */
   function tripsFrom(origin: LonLat, cell: string): TripRequest[] {
-    return settings.destinations.flatMap(({ id, name, position, time, transit }) => {
-      const scoredTime = transit.enabled ? times.times(id)?.get(cell) : undefined;
-      if (!scoredTime) return [];
-      const latest = finnishTimeToInstant(arrivalDay(), time).getTime();
-      const arriveBy = new Date(latest - scoredTime.waitMinutes * 60_000);
-      const maxMinutes = config.transit.maxMinutes + config.tripExtraMin;
-      const query = { origin, destination: position, arriveBy, maxMinutes };
-      return [{ name, query, scoredSeconds: scoredTime.seconds }];
-    });
+    return settings.destinations.flatMap((destination) => [
+      ...transitTripFrom(origin, cell, destination),
+      ...driveFrom(origin, cell, destination),
+    ]);
+  }
+
+  function driveFrom(
+    origin: LonLat,
+    cell: string,
+    { id, name, position, car }: Destination,
+  ): TripRequest[] {
+    const seconds = (car.enabled ? carTimes?.times(id)?.get(cell) : null) ?? null;
+    if (seconds === null || seconds === Infinity) return [];
+    const query = { origin, destination: position, maxMinutes: config.car.maxMinutes };
+    return [{ by: 'car', id: carCriterionId(id), name, query }];
+  }
+
+  function transitTripFrom(
+    origin: LonLat,
+    cell: string,
+    { id, name, position, time, transit }: Destination,
+  ): TripRequest[] {
+    const scoredTime = tripProvider && transit.enabled ? times.times(id)?.get(cell) : undefined;
+    if (!scoredTime) return [];
+    const latest = finnishTimeToInstant(arrivalDay(), time).getTime();
+    const arriveBy = new Date(latest - scoredTime.waitMinutes * 60_000);
+    const maxMinutes = config.transit.maxMinutes + config.tripExtraMin;
+    const query = { origin, destination: position, arriveBy, maxMinutes };
+    return [{ by: 'transit', id, name, query, scoredSeconds: scoredTime.seconds }];
   }
 
   function loadSelectedTrips(): void {
@@ -424,7 +452,29 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   function drawTrips(): void {
     const lines = toLines(selectedTrips?.trips ?? [], previewedTrips?.trips);
     map.getSource<GeoJSONSource>(TRIPS)?.setData(lines);
+    // Trips have the colours of the lines, and would not stand out among them.
+    registry.setFaded(LINES, lines.features.length > 0 ? config.fadedLines : 1);
+    // The box tells more now, and may cover them.
+    readout.refresh();
   }
+
+  /** What is known of the trips from exactly this place, by criterion. */
+  function tripNotes(origin: LonLat): Map<string, string> {
+    const known = [...(previewedTrips?.trips ?? []), ...(selectedTrips?.trips ?? [])];
+    return new Map(
+      known.flatMap(({ request, state }) => {
+        const text = request.query.origin.join() === origin.join() ? summarizeTrip(state) : null;
+        return text === null ? [] : [[request.id, text] as const];
+      }),
+    );
+  }
+
+  /** The lines the hover box should not cover: those from where the pointer is. */
+  readout.avoid = () => {
+    const previewing = (previewedTrips?.trips ?? []).length > 0;
+    const trips = (previewing ? previewedTrips : selectedTrips)?.trips ?? [];
+    return toLines(trips).features.map(({ geometry }) => geometry.coordinates as LonLat[]);
+  };
 
   /** Waits until the pointer rests, so that moving across the map sends nothing. */
   function previewFrom(origin: LonLat | null, cell: string | null): void {
@@ -680,9 +730,11 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       toggle.focus();
     }
     registry.setVisible(SCORE, open);
-    if (tripProvider) {
+    if (hasTrips) {
+      const credits = [tripProvider?.attribution, carProvider?.attribution];
       // Only now, as what is registered last is drawn on top of all lines.
-      if (!map.getSource(TRIPS)) registry.register(tripOverlay(tripProvider.attribution));
+      if (!map.getSource(TRIPS))
+        registry.register(tripOverlay(credits.filter((credit) => credit).join(' | ')));
       registry.setVisible(TRIPS, open);
     }
     options.onToggle();
@@ -750,16 +802,15 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     const found = scoreAt(lngLat.wrap().toArray());
     if (!found) return null;
     const { result } = found;
-    if (result.status !== 'scored')
-      return scoreCard(found, criteria, {
-        color: result.status === 'ruled-out' ? config.ruledOutColor : undefined,
-        topShare: null,
-      });
-    return scoreCard(found, criteria, {
-      color: scale ? colorOf(result.score, scale) : undefined,
-      topShare:
-        1 - ascendingScores.findIndex((score) => score >= result.score) / ascendingScores.length,
-    });
+    const trips = tripNotes(found.place.position);
+    if (result.status !== 'scored') {
+      const color = result.status === 'ruled-out' ? config.ruledOutColor : undefined;
+      return scoreCard(found, criteria, { color, topShare: null }, { trips });
+    }
+    const topShare =
+      1 - ascendingScores.findIndex((score) => score >= result.score) / ascendingScores.length;
+    const color = scale ? colorOf(result.score, scale) : undefined;
+    return scoreCard(found, criteria, { color, topShare }, { trips });
   });
 
   showSettings();
@@ -812,6 +863,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       const place = position && isOpen && nearestPlace(cellAt(position), placesByCell);
       previewFrom(place ? position : null, place ? place.cell : null);
     },
+    tripNotes,
     flyTo,
     fitTo(positions) {
       const [first] = positions;
@@ -819,7 +871,14 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       const bounds = new LngLatBounds(first, first);
       for (const position of positions) bounds.extend(position);
       const { left, right } = padding();
-      const free = { top: 40, bottom: 80, left: left + 60, right: right + 40 };
+      // The map keeps the padding of the last flight, and adds it to what is given here.
+      const kept = map.getPadding();
+      const free = {
+        top: 40,
+        bottom: 80,
+        left: left + 60 - (kept.left ?? 0),
+        right: right + 40 - (kept.right ?? 0),
+      };
       map.fitBounds(bounds, { padding: free, maxZoom: 14 });
     },
     pick,
@@ -874,13 +933,19 @@ function transitCriterion(
       const wait = times?.get(cell)?.waitMinutes ?? 0;
       return wait === 0 ? strings.minutes(value) : strings.briefWait(value, wait);
     },
+    footnote({ cell }) {
+      const time = times?.get(cell);
+      return time ? describeTransfers(time.transfers) : '';
+    },
   };
 }
+
+const carCriterionId = (destinationId: string) => `${destinationId}-car`;
 
 function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTimes): Criterion {
   const times = carTimes.times(id);
   return {
-    id: `${id}-car`,
+    id: carCriterionId(id),
     label: strings.carTo(name),
     brief: strings.briefCar(name),
     settings: car,

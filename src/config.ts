@@ -280,6 +280,10 @@ export const score = {
   markerColor: '#80196f',
   /** Walks of a trip; rides have the colour of their mode. */
   walkColor: '#333',
+  /** Apart from those of buses, trams and trains, and from the score's. */
+  carColor: '#f08c00',
+  /** What the timetable's lines keep of their opacity while a trip is drawn. It adds up where many run. */
+  fadedLines: 0.07,
   /** A trip that takes this many minutes more than its scored time is remarked on. */
   tripToleranceMin: 3,
   /** Trips can be this much longer than the longest scored time, as walks are estimates there. */

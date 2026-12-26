@@ -16,7 +16,14 @@ export function scoreCard(
   criteria: readonly Criterion[],
   /** The place's colour on the map, and the share of places at least as good, from 0 to 1. */
   { color, topShare }: { readonly color: string | undefined; readonly topShare: number | null },
-  home?: HomeFacts,
+  {
+    home,
+    trips,
+  }: {
+    readonly home?: HomeFacts;
+    /** What is known of the trips, by criterion. It takes the place of the footnote. */
+    readonly trips?: ReadonlyMap<string, string>;
+  } = {},
 ): HTMLElement {
   const card = element('div', 'score-card');
   const top = element('div', 'score-card-top');
@@ -45,7 +52,7 @@ export function scoreCard(
       bar,
       element('span', rulesOut ? 'warning' : '', criterion.summarize(value, place)),
     );
-    const footnote = criterion.footnote?.(place);
+    const footnote = trips?.get(id) ?? criterion.footnote?.(place);
     if (footnote) rows.append(element('span', 'score-card-footnote', footnote));
   }
   card.append(rows);

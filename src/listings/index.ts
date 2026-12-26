@@ -406,20 +406,23 @@ export function addListings(
       home.criteria,
       { color: score.colorOf(home), topShare: null },
       {
-        name: listing.address,
-        facts: [
-          describeHome(listing),
-          ...(listing.rating === null ? [] : [strings.rated[listing.rating]]),
-        ].join(' · '),
-        rank: rank === null ? '' : strings.homeRank(rank, countRanked(ranked)),
-        others: homes
-          .filter((other) => other !== shown)
-          .map((other) =>
-            strings.homeLine(
-              other.rank === null ? '' : strings.rankPrefix(other.rank),
-              describeHome(other.listing, true),
+        trips: score.tripNotes(listing.position ?? home.scored.place.position),
+        home: {
+          name: listing.address,
+          facts: [
+            describeHome(listing),
+            ...(listing.rating === null ? [] : [strings.rated[listing.rating]]),
+          ].join(' · '),
+          rank: rank === null ? '' : strings.homeRank(rank, countRanked(ranked)),
+          others: homes
+            .filter((other) => other !== shown)
+            .map((other) =>
+              strings.homeLine(
+                other.rank === null ? '' : strings.rankPrefix(other.rank),
+                describeHome(other.listing, true),
+              ),
             ),
-          ),
+        },
       },
     );
   });

@@ -107,7 +107,7 @@ const [transit, parks, prices, cells] = await Promise.all([
   priceData,
   scoreCells,
 ]);
-const readout = new Readout(map);
+const readout = new Readout(map, element('panel'));
 const provider = createRoutingProvider(routingBaseUrl);
 const server = describeServer(routingBaseUrl);
 registry.register(landCoverOverlay());

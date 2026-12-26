@@ -449,7 +449,7 @@ describe('car times', () => {
     const carTimes = vi.fn<CarRoutingProvider['carTimes']>((query) =>
       Promise.resolve(query.origins.map((_, index) => time(query, index))),
     );
-    return { attribution: '', carTimes };
+    return { attribution: '', carTimes, route: () => Promise.resolve(null) };
   };
   const request = (provider: CarRoutingProvider) =>
     requestCarTimes(provider, cells, [23.7, 61.5], new AbortController().signal);
@@ -752,6 +752,15 @@ describe('scoreCard', () => {
       { color: undefined, topShare: null },
     );
     expect(card.querySelector('.score-card-footnote')?.textContent).toBe('in Tampere');
+    const withTrip = scoreCard(
+      { place, result },
+      [{ ...inUse('shop'), footnote: () => 'no transfers' }],
+      { color: undefined, topShare: null },
+      { trips: new Map([['shop', 'no transfers: Bus 8B']]) },
+    );
+    expect(withTrip.querySelector('.score-card-footnote')?.textContent).toBe(
+      'no transfers: Bus 8B',
+    );
   });
 
   it('tells a missing value from a poor one, and marks what rules a place out', () => {

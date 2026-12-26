@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { services } from '../src/config';
+import { services, transitStyle } from '../src/config';
 import { createTripProvider } from '../src/routing/create';
 import bus from '../src/routing/fixtures/plan-bus.json';
 import walk from '../src/routing/fixtures/plan-walk.json';
 import { MotisTripProvider, parseTrip } from '../src/routing/MotisTripProvider';
 import { decodePolyline } from '../src/routing/polyline';
-import type { Trip, TripProvider } from '../src/routing/types';
-import { describeTrip, toLines, TripLoader, type TripRequest } from '../src/score/trips';
+import { MotisCarProvider, parseCarRoute } from '../src/routing/MotisCarProvider';
+import type { CarRoute, Trip, TripProvider } from '../src/routing/types';
+import {
+  askEngines,
+  describeTrip,
+  summarizeTrip,
+  toLines,
+  TripLoader,
+  type TripRequest,
+} from '../src/score/trips';
 
 const query = {
   origin: [23.637, 61.508] as [number, number],
@@ -14,7 +22,10 @@ const query = {
   arriveBy: new Date('2027-01-12T06:00:00Z'),
   maxMinutes: 120,
 };
-const request: TripRequest = { name: 'Work', query, scoredSeconds: 32 * 60 };
+const work = { id: 'work', name: 'Work' };
+const request = { ...work, by: 'transit', query, scoredSeconds: 32 * 60 } as const;
+const drive: CarRoute = { seconds: 746, metres: 9185, path: [query.origin, query.destination] };
+const carRequest: TripRequest = { ...work, id: 'work-car', by: 'car', query };
 
 describe('decodePolyline', () => {
   it('reads the example of the format', () => {
@@ -89,8 +100,15 @@ describe('describeTrip', () => {
 
   it('lists the legs in Finnish time', () => {
     expect(describeTrip(request, { status: 'ready', trip })).toEqual({
-      title: 'To Work: 07:29–08:00, 31 min',
-      legs: ['Walk 10 min', 'Bus 8B 07:39–07:58, Kohmankaari → Keskustori E', 'Walk 2 min'],
+      title: 'To Work: 07:29–08:00, 31 min, no transfers',
+      legs: [
+        { text: 'Walk 10 min', color: '#333' },
+        {
+          text: 'Bus 8B 07:39–07:58, Kohmankaari → Keskustori E',
+          color: transitStyle.modeColors.bus,
+        },
+        { text: 'Walk 2 min', color: '#333' },
+      ],
       remark: null,
     });
   });
@@ -105,6 +123,27 @@ describe('describeTrip', () => {
     );
     expect(describeTrip(request, { status: 'failed' }).legs).toEqual([]);
   });
+
+  it('tells how far it is by car', () => {
+    const { title, legs } = describeTrip(carRequest, { status: 'ready', trip: drive });
+    expect(title).toBe('To Work by car');
+    expect(legs.map(({ text }) => text)).toEqual(['Drive 13 min without traffic, 9.2 km']);
+    expect(describeTrip(carRequest, { status: 'ready', trip: null }).remark).toContain('No route');
+  });
+
+  it('sums up the rides for the hover box', () => {
+    const [start, ride, end] = trip?.legs ?? [];
+    if (!trip || !start || !ride || !end) throw new Error('The recorded trip has changed');
+    const summary = (legs: Trip['legs']) =>
+      summarizeTrip({ status: 'ready', trip: { ...trip, legs } });
+    expect(summary(trip.legs)).toBe('no transfers: Bus 8B');
+    expect(summary([start, ride, end, { ...ride, mode: 'tram', line: '1' }])).toBe(
+      '1 transfer: Bus 8B, Tram 1',
+    );
+    expect(summary([start])).toBe('on foot');
+    expect(summarizeTrip({ status: 'loading' })).toBeNull();
+    expect(summarizeTrip({ status: 'ready', trip: drive })).toBeNull();
+  });
 });
 
 describe('TripLoader', () => {
@@ -117,7 +156,7 @@ describe('TripLoader', () => {
     return {
       ask,
       onChange,
-      loader: new TripLoader({ attribution: '', trip: ask }, new Map(), onChange),
+      loader: new TripLoader(askEngines({ attribution: '', trip: ask }, null), new Map(), onChange),
     };
   }
 
@@ -137,6 +176,21 @@ describe('TripLoader', () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
+  it('asks for drives too, and keeps them apart from trips', async () => {
+    const route = vi.fn(() => Promise.resolve(drive));
+    const car = { attribution: '', carTimes: () => Promise.resolve([]), route };
+    const transit = { attribution: '', trip: () => Promise.resolve(trip) };
+    const trips = new TripLoader(askEngines(transit, car), new Map(), () => undefined);
+    trips.show([request, carRequest]);
+    await vi.waitFor(() =>
+      expect(trips.trips.map(({ state }) => state)).toEqual([
+        { status: 'ready', trip },
+        { status: 'ready', trip: drive },
+      ]),
+    );
+    expect(route).toHaveBeenCalledTimes(1);
+  });
+
   it('tells a failure, and asks again only when told to', async () => {
     const { ask, loader: trips } = loader(() => Promise.reject(new Error('off')));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -151,18 +205,66 @@ describe('TripLoader', () => {
 });
 
 describe('toLines', () => {
-  it('draws the preview below the selected trips, and walks apart from rides', () => {
+  it('draws the preview on top, and lets the selected trips step back meanwhile', () => {
     const state = { status: 'ready', trip: parseTrip(bus) } as const;
-    const { features } = toLines([{ request, state }], [{ request, state: { ...state } }]);
-    expect(features.map(({ properties }) => properties.isPreview)).toEqual([
-      ...[true, true, true],
-      ...[false, false, false],
+    const byCar = { request: carRequest, state: { status: 'ready', trip: drive } } as const;
+    const selected = [{ request, state }, byCar];
+    const { features } = toLines(selected, [{ request, state }]);
+    expect(features.map(({ properties: { kind, isFaded } }) => [kind, isFaded])).toEqual([
+      ...['walk', 'ride', 'walk', 'car'].map((kind) => [kind, true]),
+      ...['walk', 'ride', 'walk'].map((kind) => [kind, false]),
     ]);
-    expect(features.map(({ properties }) => properties.isWalk).slice(0, 3)).toEqual([
-      true,
-      false,
-      true,
-    ]);
-    expect(toLines([{ request, state: { status: 'loading' } }]).features).toEqual([]);
+    // Nothing to step back for yet.
+    const loading = { request, state: { status: 'loading' } } as const;
+    expect(toLines(selected, [loading]).features.some((f) => f.properties.isFaded)).toBe(false);
+    expect(toLines([loading]).features).toEqual([]);
+  });
+});
+
+describe('car routes', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const answer = {
+    itineraries: [],
+    direct: [
+      {
+        legs: [
+          {
+            mode: 'CAR',
+            duration: 746,
+            distance: 9185,
+            legGeometry: { points: '_p~iF~ps|U_ulLnnqC', precision: 5 },
+          },
+        ],
+      },
+    ],
+  };
+
+  it('asks for a drive only', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json(answer));
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = new MotisCarProvider({ baseUrl: 'http://motis.test/', attribution: '' });
+    expect(await provider.route({ ...query, maxMinutes: 90 })).toEqual({
+      seconds: 746,
+      metres: 9185,
+      path: [
+        [-120.2, 38.5],
+        [-120.95, 40.7],
+      ],
+    });
+    const { pathname, searchParams } = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(pathname).toBe('/api/v6/plan');
+    expect(Object.fromEntries(searchParams)).toMatchObject({
+      fromPlace: '61.50800,23.63700',
+      directModes: 'CAR',
+      transitModes: '',
+      maxDirectTime: '5400',
+    });
+  });
+
+  it('tells no route from an unexpected answer', () => {
+    expect(parseCarRoute({ direct: [] })).toBeNull();
+    expect(() => parseCarRoute(null)).toThrow();
+    expect(() => parseCarRoute({ direct: [{ legs: [{ mode: 'WALK' }] }] })).toThrow();
   });
 });

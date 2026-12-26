@@ -82,7 +82,7 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 |---|---|---|
 | Public transport times | From the hosted Transitous service | Yes, faster and for the whole timetable |
 | Car times | No | Yes |
-| Routes of trips in "Find places" | No | Yes |
+| Routes of trips in "Find places", by public transport and car | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
 | Everything else | Yes | Yes |
 

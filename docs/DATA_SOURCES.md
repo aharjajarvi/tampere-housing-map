@@ -149,6 +149,10 @@ trips to Keskustori arriving by 08:00 on 12 January 2027, with `fromPlace` and `
 - Walks to the first stop are at most 15 minutes unless `maxPreTransitTime` (seconds) says more.
   When no trip suits, one from much earlier can come back, even from the day before.
 - The hosted service counts `plan` towards its 720 requests a day. It was not tried.
+- Used by `MotisCarProvider` too, for one route by car: `directModes=CAR`, an empty `transitModes`, `maxDirectTime`
+  in seconds and `maxMatchingDistance=250`. The route is under `direct`, about 80 kB, in 20 ms. Tried on
+  2026-12-26 from 200 hexagons to Keskustori: durations equal those of `one-to-many` without `arriveBy`, and
+  differ by up to 90 s with it.
 
 ### MOTIS `one-to-many` (car times)
 

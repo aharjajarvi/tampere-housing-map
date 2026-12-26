@@ -274,7 +274,8 @@ body {
 
 .readout {
   position: absolute;
-  z-index: 1;
+  /* Above the map's credits and buttons. */
+  z-index: 3;
   top: 0;
   left: 0;
   padding: 3px 7px;
@@ -1133,7 +1134,15 @@ body {
 
 .trips ul {
   margin: 0 0 6px;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
+}
+
+/* A bar in the colour of the line on the map. */
+.trips li {
+  margin: 2px 0;
+  padding-left: 8px;
+  border-left: 4px solid var(--line, transparent);
 }
 
 /* What the user thinks of a home. */

@@ -379,9 +379,10 @@ export function createScorePanel(
           heading.textContent = title;
           const legList = document.createElement('ul');
           legList.append(
-            ...legs.map((leg) => {
+            ...legs.map(({ text, color }) => {
               const item = document.createElement('li');
-              item.textContent = leg;
+              item.textContent = text;
+              if (color !== null) item.style.setProperty('--line', color);
               return item;
             }),
           );

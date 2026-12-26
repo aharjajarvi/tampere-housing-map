@@ -146,7 +146,8 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.15 | S | The panel is split into three parts, of which one is open at a time: homes, areas and criteria. A routing engine that does not answer is reported in all of them. |
 | FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in every part of the panel. Profiles can be exported to a file and imported. |
 | FR-7.17 | S | Each of the best places tells whether it stays one when any one weight is moved a step, or which criteria it depends on. |
-| FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and lists their legs; resting the pointer on one previews them. |
+| FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and by car, and lists their legs; resting the pointer on one previews them. |
+| FR-7.19 | S | The hover box tells the number of transfers to each destination and, with an engine of one's own, the lines used. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ## 5. Non-functional requirements
@@ -258,6 +259,9 @@ interface TripProvider {
 does not suit its daily limit, and positions of homes should not leave the computer. Walks to the
 first stop may take 30 minutes, not the engine's default 15, because walks that the score
 estimates as shorter can be longer along the streets.
+
+**Single drives.** `CarRoutingProvider.route` asks the car engine's `plan` for one route by car. Without
+`arriveBy` its time equals the one from `carTimes` exactly, for all of 200 hexagons tried.
 
 ### 6.3 Coverage computation
 
@@ -741,9 +745,15 @@ nearly everything look steady. Estimated prices get no try of their own although
 **The trip behind a time.** Shown for the selected place or home, for each destination that counts by public
 transport, on an engine of one's own (`src/score/trips.ts`). The arrival asked for is the set time less
 the wait, so that the trip is the one that was scored. For a home the trip starts at the home, while
-its score is that of its hexagon. Lines have the colour of their mode, and walks are dashed. Previews
-are thinner, start when the pointer has rested for 0.2 s, and are not kept waiting: leaving
+its score is that of its hexagon. Lines have the colour of their mode, and walks are dashed. Drives to
+destinations that count by car are orange and drawn a little to the side, so that both show on a shared street.
+Previews start when the pointer has rested for 0.2 s, and are not kept waiting: leaving
 the place cancels them. Trips are kept for the visit.
+
+Trips have the colours of the timetable's lines, among which they were hard to see. While any is drawn, those
+lines fade (`setFaded` in the layer registry), and during a preview so do the trips of the selected place. The
+hover box is put where it covers least of the previewed trips, and not under the menu (`placeBox` in `src/readout.ts`).
+It tells the number of transfers from the scored trip at once, and from the drawn one, with its lines, when that is there.
 
 A trip can be longer than its scored time, whose walk at the home end is an estimate (6.3). When
 it is by more than 3 minutes, the details say so. Of about 200 hexagons each, that was 12 % to Keskustori

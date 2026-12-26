@@ -172,6 +172,19 @@ trips to Keskustori arriving by 08:00 on 12 January 2027, with `fromPlace` and `
 - Local engine: 8,582 hexagons to one place in about 0.4 s. An empty object can mean over
   the limit, no road nearby, or a road cut off from the rest; they look the same.
 
+Walks (`mode=WALK`), tried on the local engine on 2026-12-26, and used by `MotisWalkProvider`:
+
+- About 1.2 m/s. `pedestrianSpeed` is not a parameter of this request, and changes nothing when sent.
+- 2,791 hexagons around Keskustori, up to 90 minutes: 0.4 s. From 2,527 stops to the hexagons around each: 12 s.
+
+### MOTIS `one-to-many-intermodal` (not used)
+
+`/api/experimental/one-to-many-intermodal`, tried on the local engine on 2026-12-26 with `POST`. Public
+transport with walks along streets at both ends, from one place straight to many. Coordinates are
+`latitude,longitude`; with `;` it answers 404 "unknown feed id". From Keskustori to 4,044 hexagons
+within 60 minutes it took 6 s, and 15 s with walks of up to 30 minutes, for one departure. Too slow for sliders,
+windows of departures and the area score, so walks are stored instead (spec 6.3).
+
 ### Nysse journey planner (for checking by hand)
 
 `https://reittiopas.tampere.fi/reitti/NAME::LAT,LON/NAME::LAT,LON?time=UNIX_SECONDS`

@@ -1,6 +1,7 @@
 import './style.css';
 import { attributions } from './config';
 import { addCoverage } from './coverage';
+import { StreetWalks, type StopWalks } from './coverage/walks';
 import { loadProcessed } from './data';
 import { carRoutingBaseUrl, routingBaseUrl } from './env';
 import { greenCoverOverlay } from './green/cover';
@@ -16,7 +17,12 @@ import { createMap, raiseWater } from './map/createMap';
 import { addOriginPicking, Origin, renderOriginPanel } from './origin';
 import { addPrices, loadPriceData } from './prices';
 import { Readout } from './readout';
-import { createRoutingProvider, createTripProvider, describeServer } from './routing/create';
+import {
+  createRoutingProvider,
+  createTripProvider,
+  createWalkProvider,
+  describeServer,
+} from './routing/create';
 import { MotisCarProvider } from './routing/MotisCarProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import type { Fetched } from './score/sources';
@@ -67,6 +73,17 @@ const parkData = loadProcessed<ParkCollection>('green/parks.geojson').catch((err
   return null;
 });
 
+// Only from an engine of one's own. Without the file, walks are estimated as before.
+const walkProvider = createWalkProvider(routingBaseUrl);
+const streetWalks =
+  walkProvider &&
+  loadProcessed<StopWalks>('transit/walks.json')
+    .then((file) => new StreetWalks(file, walkProvider))
+    .catch((error: unknown) => {
+      console.warn(error);
+      return null;
+    });
+
 const priceData = loadPriceData().catch((error: unknown) => {
   console.error(error);
   showStatus(strings.pricesFailed);
@@ -110,6 +127,7 @@ const [transit, parks, prices, cells] = await Promise.all([
 ]);
 const readout = new Readout(map, element('panel'));
 const provider = createRoutingProvider(routingBaseUrl);
+const walks = await streetWalks;
 const server = describeServer(routingBaseUrl);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
@@ -121,6 +139,7 @@ if (transit && prices && cells) {
     toggle: scoreToggle,
     readout,
     provider,
+    walks,
     carProvider:
       carRoutingBaseUrl === null
         ? null
@@ -151,7 +170,11 @@ if (transit) {
     origin,
     readout,
     provider,
-    source: strings.coverageSource(server.host, server.place === 'hosted'),
+    walks,
+    source: [
+      strings.coverageSource(server.host, server.place === 'hosted'),
+      ...(walkProvider && !walks ? [strings.walksEstimated] : []),
+    ].join('. '),
     feed: transit.meta,
     initial: fromUrl.settings,
     onSettings: saveSoon,

@@ -71,6 +71,18 @@ export interface TripQuery {
   readonly maxMinutes: number;
 }
 
+export interface WalkQuery {
+  readonly origin: LonLat;
+  readonly places: readonly LonLat[];
+  readonly maxSeconds: number;
+}
+
+/** Walks along streets, which need an engine of one's own (spec section 6.3). */
+export interface WalkProvider {
+  /** Seconds to each place, in order. Null when there is no way within the limit, or no street nearby. */
+  walkTimes(query: WalkQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+}
+
 export type TripMode = 'walk' | 'tram' | 'bus' | 'train' | 'other';
 
 /** One walk or ride. */

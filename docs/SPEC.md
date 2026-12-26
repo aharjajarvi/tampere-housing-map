@@ -1,6 +1,6 @@
 # Specification
 
-Status: draft 1, 25 December 2026. Phases 0 to 4 are implemented.
+Status: draft 1, 25 December 2026. Phases 0 to 4, and Phase 5 up to P5-4, are implemented.
 Of the area score (FR-7, section 6.7), the panel, travel time, price,
 closeness to nature and shops, and the best places are built.
 
@@ -260,6 +260,10 @@ does not suit its daily limit, and positions of homes should not leave the compu
 first stop may take 30 minutes, not the engine's default 15, because walks that the score
 estimates as shorter can be longer along the streets.
 
+**Walks.** `WalkProvider.walkTimes` gives the seconds on foot from one place to many, along streets
+(`MotisWalkProvider`, `one-to-many`). `createWalkProvider` returns null for the hosted service, like
+for trips; what the walks are used for is in 6.3.
+
 **Single drives.** `CarRoutingProvider.route` asks the car engine's `plan` for one route by car. Without
 `arriveBy` its time equals the one from `carTimes` exactly, for all of 200 hexagons tried.
 
@@ -279,10 +283,24 @@ Done in the browser, from the provider's stop list.
    - walking directly from the origin, and
    - for each reached stop within walking range, the stop's duration plus the
      walk from that stop to the cell.
-4. Walking time is straight-line distance times a detour factor of 1.3, at
-   1.4 m/s. The walk after the last stop is capped at 15 minutes.
+4. Walking time follows streets, with an engine of one's own (below). Otherwise it is
+   straight-line distance times a detour factor of 1.3, at 1.4 m/s, and the walk after the
+   last stop is capped at 15 minutes.
 5. Cells whose time is at or below the selected limit are shaded. Each cell keeps
    its time, so the slider (FR-3.5) and colours (FR-3.6) need no new request.
+
+**Walks along streets** (`src/coverage/walks.ts`, P5-4). Walks do not depend on the time of day, so
+those between stops and cells are worked out once, by `npm run engine` (6.8), and kept in
+`transit/walks.json`. The walks from the chosen place itself are asked from the engine, once per place.
+Both are at the engine's own speed, about 1.2 m/s, which its stop times and trips have too. The walk
+after the last stop is capped at 20 minutes: at that speed, ways that were estimated at 15 take about 17.
+Cells without a way have no time. A cell within 500 m of a stop whose centre has no street
+gets the middle time of seven points in it (24 of 3,670 residential hexagons near stops had none).
+A stop that is not in the file, and a place away from all streets, fall back to the estimate. Without
+the file everything does, and the panel says so. The score (6.7) uses the same walks.
+
+MOTIS can also give times to every cell in one request (`one-to-many-intermodal`), but that took 6 to
+15 s for one departure of an hour from Keskustori. With stored walks it takes about 0.1 s.
 
 Lakes are kept unshaded by layer order: the base map's water is moved above its
 land cover, and the shading is drawn just below the water. Shading therefore ends
@@ -774,10 +792,10 @@ lines fade (`setFaded` in the layer registry), and during a preview so do the tr
 hover box is put where it covers least of the previewed trips, and not under the menu (`placeBox` in `src/readout.ts`).
 It tells the number of transfers from the scored trip at once, and from the drawn one, with its lines, when that is there.
 
-A trip can be longer than its scored time, whose walk at the home end is an estimate (6.3). When
-it is by more than 3 minutes, the details say so. Of about 200 hexagons each, that was 12 % to Keskustori
-and 6 % to Hervanta, and for 2 % no trip was found at all: the walk to the stop that the score counts on
-is over 30 minutes along the streets, or not possible.
+A trip can be longer than its scored time, mostly because a home is not in the middle of its
+hexagon. When it is by more than 3 minutes, the details say so. From the middle of about 100 hexagons each, that was 3 to
+Keskustori and none to Hervanta (26 December 2026). With walks estimated from straight lines it was 12 and 7.
+For 2 and 4, no trip was found.
 
 **Code.** `src/score/` holds the overlay. A criterion is a module that turns a hexagon
 into a value or null, so new ones can be added alone; scoring itself is a pure
@@ -789,6 +807,24 @@ the browser's local storage and not in the bookmarkable address (FR-1.4). Their
 positions are sent to the routing service, as the chosen place already is, unless only
 the car is on: those go to the local engine.
 
+### 6.8 Renewing the routing engine's data
+
+`npm run engine` (`pipeline/engine/`, P5-3) keeps an engine of one's own in step with the timetables:
+
+1. Download the Nysse and rail timetables if they changed, by the same rules as `npm run data`.
+2. Compare the inputs with those of the last import, kept in `motis-data/imported.json`: the two
+   timetables, the settings, the compose file (which names the version) and the street map. When
+   nothing changed, only make sure that the engine runs, and stop here.
+3. Rebuild the timetable files of the app, so that the dates on offer match the engine's.
+4. Stop the engine, import, and start it again. Travel times are not available meanwhile, up to a minute
+   and a half: the import writes over files that a running engine reads.
+5. Check that at least 500 stops are within an hour of Keskustori on a weekday morning.
+6. Work out the walks from every stop (6.3), and record the inputs.
+
+A run that fails is not recorded, so the next one starts over. `npm run engine -- --force` imports in any
+case. The street map is not downloaded, but a newer one put in its place counts as a change. `npm run data`
+tells when the engine has fallen behind.
+
 ## 7. Processed data files
 
 | File | Content |
@@ -799,6 +835,7 @@ the car is on: those go to the local engine.
 | `transit/train-lines.geojson` | Tracks of the local trains, cut at the edge of the study area; same properties as `lines.geojson`, with one `routeId` per letter |
 | `transit/stations.geojson` | Stations where those trains stop; same properties as `stops.geojson`, with `zone` null |
 | `transit/timetables/<stopId>.json` | One file per stop and station with lines: the first date `from`, `patterns` of departures (`line`, `headsign`, `minutes` after midnight), and `days`, the pattern of each date. About 3,400 files, 9 MB; the largest 72 kB |
+| `transit/walks.json` | Only with an engine of one's own, written by `npm run engine`: seconds on foot along streets, up to 20 minutes, from each place with a stop (`latitude,longitude`) to hexagons, as index in `cells` and seconds in turns. 3,487 places, 1.6 MB |
 | `transit/meta.json` | `validFrom` and `validTo` (first and last date with departures), `feedTimestamp` |
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
@@ -826,15 +863,16 @@ the car is on: those go to the local engine.
 | D12 | Homes, green areas, forests and lakes for the score come from Corine 2024 | One source already in use covers them all for every municipality, with separate classes for each |
 | D13 | Car times only from a self-hosted engine, set apart from public transport | A default limit of 128 places per request makes a whole region a bulk job on the hosted service; the rest of the app keeps working without the engine |
 | D14 | Single trips only from an engine of one's own | Each place looked at is a request, and homes' positions stay on the computer; the hosted service allows 720 routing requests a day |
+| D15 | Walks between stops and hexagons are worked out ahead, by the engine's own data script | They do not depend on time; asking for them with every departure took 6 to 15 s instead of 0.1 s |
 
 ## 9. Known limitations and risks
 
-- **Walking is approximated** by straight-line distance. Around Pyhäjärvi and
-  Näsijärvi this can shade places that need a long walk around water. Mitigation
-  in Phase 2: lakes themselves are not shaded, but a far shore still can be. Proper fix in Phase 5: walking
-  times from the self-hosted engine.
-  Observed error: 5 minutes too fast for one last walk in Nokia (see the Phase 2
-  acceptance check in `PLAN.md`).
+- **Without an engine of one's own, walking is approximated** by straight-line distance. Around Pyhäjärvi and
+  Näsijärvi this can shade places that need a long walk around water. Lakes themselves are not
+  shaded, but a far shore can be. Observed error: 5 minutes too fast for one last walk in Nokia (see the
+  Phase 2 acceptance check in `PLAN.md`). Walks to green areas, lakes and shops in the score are always
+  such estimates.
+- **Walks of a hexagon are to its centre**, up to 200 m from a home in it.
 - **Trains count as public transport.** Coverage includes VR trains, which Nysse's
   own journey planner may not offer. Only local trains (M and R) are drawn;
   long-distance trains also stop at Nokia, Tesoma, Lempäälä and Orivesi, and count in
@@ -850,7 +888,7 @@ the car is on: those go to the local engine.
   show only walking, without an error (found 25 December 2026: nothing after mid-March, while
   Nysse's feed runs to 11 April). An engine of one's own covers the whole feed.
 - **An engine of one's own can fall behind.** It keeps the timetables it imported, while the
-  dates on offer follow the latest `npm run data`. P5-3 addresses that.
+  dates on offer follow the latest `npm run data`. `npm run engine` renews both (6.8), but has to be run by hand.
 - **MOTIS API stability.** The API has changed between versions; pin the version
   when self-hosting and keep all calls inside `MotisProvider`.
 - **Rents are coarse.** Statistics Finland's current rent table has only three

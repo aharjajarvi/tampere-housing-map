@@ -15,6 +15,7 @@ import { CoverageLoader } from './loader';
 import { renderCoveragePanel } from './panel';
 import { initialSettings, type CoverageSettings } from './settings';
 import { noBoundaries, transferBoundaries } from './transfers';
+import type { StreetWalks } from './walks';
 
 const COVERAGE = 'coverage';
 const TRANSFER_LINES = 'coverage-transfer-lines';
@@ -34,6 +35,8 @@ interface Options {
   readonly origin: Origin;
   readonly readout: Readout;
   readonly provider: RoutingProvider;
+  /** Null when walks have to be estimated. */
+  readonly walks: StreetWalks | null;
   /** Where travel times come from, in words. */
   readonly source: string;
   readonly feed: TransitMeta;
@@ -45,18 +48,22 @@ interface Options {
 export function addCoverage(
   map: MapLibreMap,
   registry: LayerRegistry,
-  { panelContainer, origin, readout, provider, source, feed, initial, onSettings }: Options,
+  { panelContainer, origin, readout, provider, walks, source, feed, initial, onSettings }: Options,
 ): Coverage {
   let times: TravelTimes = new Map();
 
-  const loader = new CoverageLoader(provider, (state) => {
-    // Shading for an earlier departure must not stay up while a new one loads.
-    times = state.status === 'ready' ? state.times : new Map();
-    map.getSource<GeoJSONSource>(COVERAGE)?.setData(toGeoJson(times));
-    showBoundaries();
-    panel.update(state);
-    readout.hide();
-  });
+  const loader = new CoverageLoader(
+    provider,
+    (state) => {
+      // Shading for an earlier departure must not stay up while a new one loads.
+      times = state.status === 'ready' ? state.times : new Map();
+      map.getSource<GeoJSONSource>(COVERAGE)?.setData(toGeoJson(times));
+      showBoundaries();
+      panel.update(state);
+      readout.hide();
+    },
+    { walks },
+  );
 
   function showBoundaries(): void {
     const { transfers, maxMinutes } = panel.settings;

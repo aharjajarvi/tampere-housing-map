@@ -1,15 +1,10 @@
-import {
-  cellToBoundary,
-  cellToLatLng,
-  getHexagonEdgeLengthAvg,
-  gridDisk,
-  latLngToCell,
-  UNITS,
-} from 'h3-js';
+import { cellToBoundary, cellToLatLng, gridDisk } from 'h3-js';
 import type { FeatureCollection, Polygon } from 'geojson';
 import { coverage, walking } from '../config';
 import { distanceMetres, type LonLat } from '../geo';
 import type { ReachedStop } from '../routing/types';
+import { cellAt, ringsWithin } from './grid';
+import type { CellWalks } from './walks';
 
 export interface TravelTime {
   readonly seconds: number;
@@ -20,8 +15,14 @@ export interface TravelTime {
 /** Travel time by H3 cell. Cells beyond the maximum are left out. */
 export type TravelTimes = ReadonlyMap<string, TravelTime>;
 
+/** Walks along streets. Where one is null, it is estimated from straight lines. */
+export interface KnownWalks {
+  readonly fromOrigin: CellWalks | null;
+  fromStop(position: LonLat): CellWalks | null;
+}
+
 /**
- * Travel time to every cell centre: the fastest of walking straight from the
+ * Travel time to every cell centre: the fastest of walking all the way from the
  * origin, and walking on from any reached stop (spec section 6.3). For arrivals
  * the same sums apply in reverse.
  */
@@ -29,10 +30,20 @@ export function computeTravelTimes(
   origin: LonLat,
   stops: readonly ReachedStop[],
   maxTravelTimeSec: number = coverage.maxTravelTimeSec,
+  walks: KnownWalks | null = null,
 ): TravelTimes {
   const times = new Map<string, TravelTime>();
 
-  function walkFrom(
+  function reach(cell: string, seconds: number, transfers: number | null): void {
+    if (seconds < (times.get(cell)?.seconds ?? Infinity)) times.set(cell, { seconds, transfers });
+  }
+
+  function follow(known: CellWalks, startSec: number, transfers: number | null): void {
+    for (const [cell, walkSec] of known)
+      if (startSec + walkSec <= maxTravelTimeSec) reach(cell, startSec + walkSec, transfers);
+  }
+
+  function estimate(
     start: LonLat,
     startSec: number,
     transfers: number | null,
@@ -40,19 +51,22 @@ export function computeTravelTimes(
   ): void {
     const limitSec = Math.min(maxWalkSec, maxTravelTimeSec - startSec);
     if (limitSec < 0) return;
-    const cell = latLngToCell(start[1], start[0], coverage.h3Resolution);
-    for (const [near, centre] of cellsAround(cell, ringsWithin(limitSec))) {
+    const metres = (limitSec * walking.speedMetresPerSec) / walking.detourFactor;
+    for (const [near, centre] of cellsAround(cellAt(start), ringsWithin(metres))) {
       const walkSec =
         (distanceMetres(start, centre) * walking.detourFactor) / walking.speedMetresPerSec;
       if (walkSec > limitSec) continue;
-      const seconds = startSec + walkSec;
-      if (seconds < (times.get(near)?.seconds ?? Infinity)) times.set(near, { seconds, transfers });
+      reach(near, startSec + walkSec, transfers);
     }
   }
 
-  walkFrom(origin, 0, null, maxTravelTimeSec);
-  for (const stop of stops)
-    walkFrom(stop.position, stop.durationSec, stop.transfers, walking.maxEgressSec);
+  if (walks?.fromOrigin) follow(walks.fromOrigin, 0, null);
+  else estimate(origin, 0, null, maxTravelTimeSec);
+  for (const { position, durationSec, transfers } of stops) {
+    const known = walks?.fromStop(position);
+    if (known) follow(known, durationSec, transfers);
+    else estimate(position, durationSec, transfers, walking.maxEgressSec);
+  }
   return times;
 }
 
@@ -82,8 +96,8 @@ function cellsAround(cell: string, rings: number): readonly CellCentre[] {
 }
 
 /** Travel time of the cell a position is in, or null if it has none. */
-export function lookUp(times: TravelTimes, [lon, lat]: LonLat): TravelTime | null {
-  return times.get(latLngToCell(lat, lon, coverage.h3Resolution)) ?? null;
+export function lookUp(times: TravelTimes, position: LonLat): TravelTime | null {
+  return times.get(cellAt(position)) ?? null;
 }
 
 /** One hexagon per cell, with its travel time in seconds. */
@@ -96,13 +110,4 @@ export function toGeoJson(times: TravelTimes): FeatureCollection<Polygon, { seco
       geometry: { type: 'Polygon', coordinates: [cellToBoundary(cell, true)] },
     })),
   };
-}
-
-/** Rings of cells that are sure to hold every centre within a walk. */
-function ringsWithin(walkSec: number): number {
-  const edge = getHexagonEdgeLengthAvg(coverage.h3Resolution, UNITS.m);
-  const metres = (walkSec * walking.speedMetresPerSec) / walking.detourFactor;
-  // The start can be up to an edge from its cell's centre. Each ring adds at least
-  // 1.5 edges; the margin covers cells that are smaller than average.
-  return Math.ceil(((metres + edge) / (1.5 * edge)) * 1.15);
 }

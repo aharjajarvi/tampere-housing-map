@@ -84,6 +84,7 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 | Car times | No | Yes |
 | Routes of trips in "Find places", by public transport and car | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
+| Walks to and from stops | Estimated from straight lines | Along streets |
 | Everything else | Yes | Yes |
 
 ## Adding homes from ads
@@ -124,25 +125,22 @@ OpenFreeMap, and the nature and green cover layers from Syke and the City of Tam
 Car times in "Find places" need this, and so does finding the addresses of imported homes. Public transport can use it too: it is faster, does
 not load the community service, and covers the whole timetable, which the hosted service
 did not (checked 25 December 2026: nothing after mid-March). The engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
-`routing-engine/`. It needs the timetables from `npm run data`, about 2 GB of disk
-and, when running, about 0.5 GB of memory.
+`routing-engine/`. It needs about 2 GB of disk, and about 0.5 GB of memory when running, but up to 3 GB
+while importing.
 
 1. Download the street map of Finland (about 780 MB) from
    https://download.geofabrik.de/europe/finland-latest.osm.pbf and save it as
    `motis-data/input/finland.osm.pbf`.
-2. Import the street map and timetables (about a minute):
+2. With Docker running, download the timetables, import everything, start the engine and work out walks from
+   every stop (two to three minutes):
 
    ```
-   docker compose -f routing-engine/compose.yaml run --rm import
+   npm run engine
    ```
 
-3. Start the engine. It answers on this computer only, at http://localhost:8080:
+   The engine answers on this computer only, at http://localhost:8080.
 
-   ```
-   docker compose -f routing-engine/compose.yaml up -d
-   ```
-
-4. Add these to `.env.local`, and restart `npm run dev`. Leave the first one out to keep
+3. Add these to `.env.local`, and restart `npm run dev`. Leave the first one out to keep
    public transport on the hosted service:
 
    ```
@@ -151,12 +149,11 @@ and, when running, about 0.5 GB of memory.
    ```
 
 It starts again with Docker, until you stop it with
-`docker compose -f routing-engine/compose.yaml stop`. The engine keeps the timetables it
-imported: when `npm run data` has downloaded newer ones, repeat steps 2 and 3, with
-`up -d --force-recreate` in the last one. For newer roads, also repeat step 1.
+`docker compose -f routing-engine/compose.yaml stop`.
 
-After updating the project, repeat steps 2 and 3 as well if `routing-engine/config.yml`
-changed; otherwise car times or the address search can fail.
+Run `npm run engine` again now and then: Nysse publishes new timetables from time to time. It imports only when
+something is new, and the engine is away for a minute or so meanwhile. `npm run data` tells when the engine has
+fallen behind. Also run it after updating the project, and after repeating step 1 for newer roads.
 
 Long-distance coaches are not in these timetables, so places by a main road can look
 farther than on the hosted service.

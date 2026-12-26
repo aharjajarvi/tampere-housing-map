@@ -2,21 +2,22 @@
  * Data pipeline entry point (`npm run data`). Each dataset lives in its own
  * module; see spec section 6.5.
  */
-import type { Dataset, ManifestEntry } from './dataset';
+import type { Dataset } from './dataset';
+import { changedInputs, readImported, readInputs } from './engine/state';
 import { green } from './green';
-import { writeProcessed } from './output';
 import { prices } from './prices';
 import { rail } from './rail';
+import { buildDatasets, fetchDatasets } from './run';
 import { score } from './score';
 import { transit } from './transit';
 
 const datasets: readonly Dataset[] = [transit, rail, green, prices, score];
-const manifest: Record<string, ManifestEntry> = {};
 
 for (const dataset of datasets) {
-  console.log(`${dataset.id}: fetch`);
-  await dataset.fetch();
-  console.log(`${dataset.id}: build`);
-  manifest[dataset.id] = await dataset.build();
+  await fetchDatasets([dataset]);
+  await buildDatasets([dataset]);
 }
-await writeProcessed('manifest.json', manifest);
+
+const imported = await readImported();
+if (imported && changedInputs(await readInputs(), imported).length > 0)
+  console.log('Your routing engine still has older data. Run "npm run engine" to renew it.');

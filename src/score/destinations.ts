@@ -1,6 +1,7 @@
 import { score as config } from '../config';
 import type { TravelTime, TravelTimes } from '../coverage/compute';
 import { CoverageLoader, type CoverageState } from '../coverage/loader';
+import type { StreetWalks } from '../coverage/walks';
 import type { RoutingProvider } from '../routing/types';
 import { finnishTimeToInstant } from '../time';
 import type { Destination } from './settings';
@@ -34,6 +35,7 @@ export type TripTimes = ReadonlyMap<string, TripTime>;
  */
 export class DestinationTimes {
   readonly #provider: RoutingProvider;
+  readonly #walks: StreetWalks | null;
   /** Minutes before the chosen time, latest arrival first. */
   readonly #offsets: readonly number[];
   readonly #onChange: () => void;
@@ -41,8 +43,14 @@ export class DestinationTimes {
   /** Finished ones by place, date and time, for going back to another profile. */
   readonly #known = new Map<string, TripTimes>();
 
-  constructor(provider: RoutingProvider, stepMin: number, onChange: () => void) {
+  constructor(
+    provider: RoutingProvider,
+    stepMin: number,
+    onChange: () => void,
+    walks: StreetWalks | null = null,
+  ) {
     this.#provider = provider;
+    this.#walks = walks;
     this.#offsets = arrivalOffsets(stepMin);
     this.#onChange = onChange;
   }
@@ -125,7 +133,7 @@ export class DestinationTimes {
               // Not for every one of the arrivals: whoever listens recalculates everything.
               if (this.status(id) !== before) this.#onChange();
             },
-            config.transit.maxMinutes,
+            { maxMinutes: config.transit.maxMinutes, walks: this.#walks },
           ),
       ),
     };

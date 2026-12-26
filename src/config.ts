@@ -29,13 +29,23 @@ export const defaultView: { center: LonLat; zoom: number } = {
   zoom: 12,
 };
 
-/** Walking model used by the coverage computation (spec section 6.3). */
+/**
+ * Walking model used by the coverage computation (spec section 6.3). The first three values are
+ * for estimates, where walks along streets are not known.
+ */
 export const walking = {
   speedMetresPerSec: 1.4,
   /** Multiplier from straight-line distance to an approximate street distance. */
   detourFactor: 1.3,
   /** Longest walk allowed after the last stop. */
   maxEgressSec: 15 * 60,
+  /**
+   * The same along streets. Longer, as the engine walks slower, about 1.2 m/s, and ways that
+   * were estimated at 15 minutes take about 17 at that speed. The pipeline stores no longer walks.
+   */
+  maxStreetEgressSec: 20 * 60,
+  /** No walk of the engine is faster; sets how far around a place to ask. */
+  engineMaxMetresPerSec: 1.25,
 } as const;
 
 /** Coverage grid and travel-time limits (spec section 6.3, FR-3.2). */
@@ -75,6 +85,8 @@ export const baseMap = {
 export const services = {
   /** Default only; the app reads the effective value from `env.ts`. */
   defaultRoutingBaseUrl: 'https://api.transitous.org',
+  /** Where `routing-engine/compose.yaml` puts the local engine. */
+  ownEngineUrl: 'http://127.0.0.1:8080',
   nysseGtfsUrl: 'https://data.itsfactory.fi/journeys/files/gtfs/latest/gtfs_tampere.zip',
   railGtfsUrl: 'https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger.zip',
   tampereGeoserverUrl: 'https://geodata.tampere.fi/geoserver',

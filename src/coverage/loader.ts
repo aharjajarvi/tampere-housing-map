@@ -2,6 +2,7 @@ import { coverage } from '../config';
 import type { LonLat } from '../geo';
 import type { RoutingProvider } from '../routing/types';
 import { computeTravelTimes, type TravelTimes } from './compute';
+import type { StreetWalks } from './walks';
 
 /** What travel times are computed for. */
 export interface Departure {
@@ -9,6 +10,12 @@ export interface Departure {
   /** Departure, or arrival when `arriveBy` is true. */
   readonly time: Date;
   readonly arriveBy: boolean;
+}
+
+export interface LoaderOptions {
+  readonly maxMinutes?: number;
+  /** Null when walks have to be estimated. */
+  readonly walks?: StreetWalks | null;
 }
 
 export type CoverageState =
@@ -27,6 +34,7 @@ export class CoverageLoader {
   readonly #provider: RoutingProvider;
   readonly #onState: (state: CoverageState) => void;
   readonly #maxMinutes: number;
+  readonly #walks: StreetWalks | null;
   readonly #cache = new Map<string, TravelTimes>();
   #departure: Departure | null = null;
   #pending: AbortController | null = null;
@@ -34,9 +42,10 @@ export class CoverageLoader {
   constructor(
     provider: RoutingProvider,
     onState: (state: CoverageState) => void,
-    maxMinutes = coverage.maxTravelTimeSec / 60,
+    { maxMinutes = coverage.maxTravelTimeSec / 60, walks = null }: LoaderOptions = {},
   ) {
     this.#maxMinutes = maxMinutes;
+    this.#walks = walks;
     this.#provider = provider;
     this.#onState = onState;
   }
@@ -76,12 +85,17 @@ export class CoverageLoader {
     try {
       // Always the maximum, so that the slider never needs another request.
       const maxMinutes = this.#maxMinutes;
-      const stops = await this.#provider.reachableStops(
-        { origin, time, arriveBy, maxMinutes },
-        signal,
-      );
+      const walks = this.#walks;
+      const [fromOrigin, stops] = await Promise.all([
+        walks?.fromPlace(origin, maxMinutes * 60) ?? null,
+        this.#provider.reachableStops({ origin, time, arriveBy, maxMinutes }, signal),
+      ]);
       if (signal.aborted) return;
-      const times = computeTravelTimes(origin, stops, maxMinutes * 60);
+      const known = walks && {
+        fromOrigin,
+        fromStop: (position: LonLat) => walks.fromStop(position),
+      };
+      const times = computeTravelTimes(origin, stops, maxMinutes * 60, known);
       this.#remember(key, times);
       this.#onState({ status: 'ready', times });
     } catch (error) {

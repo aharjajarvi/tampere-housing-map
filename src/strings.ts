@@ -38,6 +38,8 @@ export const strings = {
     isHosted
       ? `Travel times: online from ${host}`
       : `Travel times: your own routing engine (${host})`,
+  walksEstimated:
+    'Walks are estimated from straight lines. Run "npm run engine" for walks along streets.',
   coverageFailed:
     'Travel times could not be loaded. If routing runs on your own computer, check that the engine is started.',
   retry: 'Try again',
@@ -259,7 +261,7 @@ export const strings = {
   noTrip: (minutes: number) =>
     `No trip was found. The score counts ${minutes} min, but the walk to the stop it counts on may be much longer along the streets.`,
   tripDiffers: (minutes: number) =>
-    `The score counts ${minutes} min: it estimates the walk from here to the first stop from a straight line.`,
+    `The score counts ${minutes} min: it measures the walk to the first stop from the middle of the hexagon.`,
   walkLeg: (minutes: number) => `Walk ${minutes} min`,
   rideLeg: (
     ride: string,

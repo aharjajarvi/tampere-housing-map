@@ -8,6 +8,7 @@ import {
 } from 'maplibre-gl';
 import { attributions, baseMap, coverage, score as config } from '../config';
 import { loadProcessed } from '../data';
+import type { StreetWalks } from '../coverage/walks';
 import type { LonLat } from '../geo';
 import type { LayerRegistry } from '../layers/registry';
 import { hatching } from '../map/hatching';
@@ -142,6 +143,8 @@ interface Options {
   readonly toggle: HTMLButtonElement;
   readonly readout: Readout;
   readonly provider: RoutingProvider;
+  /** Null when walks have to be estimated. */
+  readonly walks: StreetWalks | null;
   /** Null when there is no engine for car times. */
   readonly carProvider: CarRoutingProvider | null;
   /** Null when there is no engine for single trips. */
@@ -225,9 +228,14 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   const markers = new Map<string, Marker>();
   const { ownStepMin, hostedStepMin } = config.arrivals;
   const stepMin = options.server.place === 'hosted' ? hostedStepMin : ownStepMin;
-  const times = new DestinationTimes(provider, stepMin, () => {
-    if (isOpen) refresh();
-  });
+  const times = new DestinationTimes(
+    provider,
+    stepMin,
+    () => {
+      if (isOpen) refresh();
+    },
+    options.walks,
+  );
 
   const carTimes =
     carProvider &&

@@ -31,7 +31,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/geo.ts` | Shared coordinate type and distance |
 | `src/map/` | Base map creation, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
-| `src/coverage/` | Reachable area: grid computation, request handling, colour scale, transfer boundaries, controls |
+| `src/coverage/` | Reachable area: grid computation, walks along streets, request handling, colour scale, transfer boundaries, controls |
 | `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
@@ -44,7 +44,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
 | `src/origin.ts` | Starting point: picking, marker, panel |
-| `src/routing/` | `RoutingProvider`, `CarRoutingProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisTripProvider`, `FixtureProvider`, and recorded responses |
+| `src/routing/` | `RoutingProvider`, `CarRoutingProvider`, `WalkProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisWalkProvider`, `MotisTripProvider`, `FixtureProvider`, and recorded responses |
 | `src/transit/` | Lines and stops: loading, filtering, overlays, popups, stop timetables, controls |
 
 ## Pipeline and tests
@@ -52,6 +52,8 @@ Where things live. Update this file when you add a top-level file or directory.
 | Path | What it holds |
 |---|---|
 | `pipeline/index.ts` | `npm run data`: runs every dataset's fetch and build steps |
+| `pipeline/engine/` | `npm run engine`: renews the data of the local routing engine, and works out walks from stops along streets |
+| `pipeline/run.ts` | Fetching and building datasets, for both commands |
 | `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV columns by name, output writer |
 | `pipeline/simplify.ts` | Outline simplification |
 | `pipeline/green/` | Parks: joining, naming and simplification |
@@ -82,5 +84,5 @@ Contents are git-ignored; only the `.gitkeep` placeholders are tracked.
 
 ## Routing engine data (`motis-data/`)
 
-Git-ignored. Holds the downloaded street map in `input/`; the imported data is in the
+Git-ignored. Holds the downloaded street map in `input/` and a record of the last import; the imported data is in the
 Docker volume `tampere-routing_data`.

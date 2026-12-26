@@ -119,6 +119,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. |
 | FR-6.7 | M | Homes can be imported by pasting copied ads, and more added later. They stay in the browser. |
 | FR-6.8 | M | Imported homes are ranked by the area score with their own price, in a list and on numbered markers. Hovering a marker shows the home, its rank and its points. |
+| FR-6.9 | S | Homes can be kept in several named lists, of which one is shown at a time. Lists can be exported to a file and imported. |
 | FR-6.6 | C | Further sources (alert emails, a licensed feed) plug in without changes outside the listings module. |
 
 ### 4.7 Area score (FR-7, Phase 7)
@@ -139,6 +140,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.11 | S | Settings and destinations survive a reload. They stay in the browser and out of the page address. |
 | FR-7.13 | S | The panel tells where each kind of data comes from, whether it is on this computer or online, and when a routing engine does not answer. |
 | FR-7.15 | S | The panel is split into three parts, of which one is open at a time: homes, areas and criteria. A routing engine that does not answer is reported in all of them. |
+| FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in every part of the panel. Profiles can be exported to a file and imported. |
 | FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ## 5. Non-functional requirements
@@ -340,8 +342,23 @@ importing rentals switches it to renting. Equal whole scores share a rank.
 criterion in use. Any column sorts; unknown values go last. The average is of non-subsidised
 homes (*vapaarahoitteiset*), or an estimate, and the ads do not say which kind they are.
 
-**Storage.** Homes are kept in the browser's local storage and nowhere else: not in the page
-address, not in files. A hundred homes take about 40 kB. Export is not built.
+The table is as wide as its columns need, up to the width of the window.
+
+**Storage.** Homes are kept in the browser's local storage and not in the page address. A
+hundred homes take about 40 kB. They leave the browser only in files the user exports.
+
+**Lists and profiles.** Homes are kept in named lists, and the settings of the score in named
+profiles (`Shelf` in `src/shelf.ts`, controls in `src/switcher.ts`). One of each is in use, and every
+change is saved to it at once, so there is nothing unsaved to lose when switching. A new profile
+starts as a copy of the one in use, a new list empty. Names are unique; the last one cannot be
+deleted. The two are independent: any list can be ranked by any profile. What was saved before
+there were names becomes "My homes" and "My profile". Travel times by public transport that
+are already known are kept for the visit, so switching back sends no requests.
+
+One or all can be exported as JSON: `app`, `version`, and `profiles` or `homeLists`, each an array of
+`name` and `content`. An imported file is untrusted: its content passes the same checks as what is
+read from storage. Import adds, and never overwrites; an entry with the same name and content is
+skipped. A file of profiles tells where the user's destinations are, which the app says.
 
 ### 6.5 Data pipeline
 

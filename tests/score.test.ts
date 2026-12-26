@@ -28,8 +28,7 @@ import {
   defaultNearby,
   defaultPrice,
   defaultTransit,
-  loadSettings,
-  saveSettings,
+  parseSettings,
   type ScoreSettings,
 } from '../src/score/settings';
 
@@ -224,32 +223,30 @@ describe('score settings', () => {
     availability: defaultAvailability('sale'),
     price: defaultPrice({ ideal: 2000, unacceptable: 4000 }),
   };
-  const storage = () => {
-    const items = new Map<string, string>();
-    return {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => void items.set(key, value),
-    };
-  };
+  /** As they come back from storage. */
+  const reload = (saved: unknown) => parseSettings(JSON.parse(JSON.stringify(saved))) ?? {};
 
   it('come back as they were saved', () => {
-    const store = storage();
-    expect(loadSettings(store)).toEqual({});
-    saveSettings(store, settings);
-    expect(loadSettings(store)).toEqual(settings);
+    expect(reload(settings)).toEqual(settings);
+    expect(parseSettings(null)).toBeNull();
+  });
+
+  it('leave out a second destination with the same id', () => {
+    const [work] = settings.destinations;
+    expect(reload({ ...settings, destinations: [work, work] }).destinations).toEqual([work]);
   });
 
   it('start nearby criteria afresh when missing or damaged, and keep the others', () => {
     const lake = criterion(100, 900, 5);
     const saved = { ...settings, nearby: { lake, green: { ...lake, weight: 99 } } };
-    const loaded = loadSettings({ getItem: () => JSON.stringify(saved) });
+    const loaded = reload(saved);
     expect(loaded.nearby).toEqual({ ...defaultNearby(), lake });
   });
 
   it('lower the starting weight of green areas when saved before the forest rule', () => {
     const load = (weight: number, more = {}) => {
       const nearby = { green: { ...defaultNearby().green, weight }, ...more };
-      return loadSettings({ getItem: () => JSON.stringify({ ...settings, nearby }) }).nearby;
+      return reload({ ...settings, nearby }).nearby;
     };
     expect(load(2)?.green.weight).toBe(1);
     expect(load(5)?.green.weight).toBe(5);
@@ -259,13 +256,13 @@ describe('score settings', () => {
   it('gain car settings when saved before there were any', () => {
     const [work] = settings.destinations;
     const old = { ...settings, destinations: [{ ...work, car: undefined }] };
-    const loaded = loadSettings({ getItem: () => JSON.stringify(old) });
+    const loaded = reload(old);
     expect(loaded.destinations).toEqual([{ ...work, car: defaultCar() }]);
   });
 
   it('estimate prices when saved before that was a choice', () => {
     const old = { ...settings, price: { ...settings.price, estimate: undefined } };
-    const loaded = loadSettings({ getItem: () => JSON.stringify(old) });
+    const loaded = reload(old);
     expect(loaded.price?.estimate).toBe(true);
   });
 
@@ -274,15 +271,14 @@ describe('score settings', () => {
     const withLimit = (unacceptable: number) => {
       const limits = { ...defaultTransit(), unacceptable };
       const saved = { ...settings, destinations: [{ ...work, transit: limits }] };
-      return loadSettings({ getItem: () => JSON.stringify(saved) }).destinations;
+      return reload(saved).destinations;
     };
     expect(withLimit(90)).toHaveLength(1);
     expect(withLimit(91)).toEqual([]);
   });
 
   it('keep availability, or start it for the saved kind of home', () => {
-    const load = (change: object) =>
-      loadSettings({ getItem: () => JSON.stringify({ ...settings, ...change }) }).availability;
+    const load = (change: object) => reload({ ...settings, ...change }).availability;
     const own = criterion(50, 10, 4);
     expect(load({ availability: own })).toEqual(own);
     // The wrong way round.
@@ -292,8 +288,7 @@ describe('score settings', () => {
   });
 
   it('keep a chosen date, but not a damaged one', () => {
-    const load = (date: unknown) =>
-      loadSettings({ getItem: () => JSON.stringify({ ...settings, date }) }).date;
+    const load = (date: unknown) => reload({ ...settings, date }).date;
     expect(load('2027-01-12')).toBe('2027-01-12');
     for (const damaged of ['2027-13-40', 'soon', 5, undefined]) expect(load(damaged)).toBeNull();
   });
@@ -309,14 +304,12 @@ describe('score settings', () => {
       ],
       price: { ...settings.price, kind: 'rent', type: 'terraced' },
     };
-    const getItem = () => JSON.stringify(damaged);
-    expect(loadSettings({ getItem })).toEqual({
+    expect(reload(damaged)).toEqual({
       date: null,
       destinations: [work],
       nearby: defaultNearby(),
       availability: defaultAvailability('sale'),
     });
-    expect(loadSettings({ getItem: () => '{oops' })).toEqual({});
   });
 });
 
@@ -432,6 +425,13 @@ describe('DestinationTimes', () => {
         expect.objectContaining({ time: new Date('2027-01-12T07:00:00Z') }),
         expect.anything(),
       );
+
+      // Back to a day whose times are known, as when switching profiles.
+      times.update([{ ...work, id: '2' }], '2026-12-28');
+      expect(times.status('2')).toBe('ready');
+      expect(times.times('2')?.size).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(reachableStops).toHaveBeenCalledTimes(3 * arrivals);
 
       times.update([], '2026-12-28');
       expect(times.times('1')).toBeNull();

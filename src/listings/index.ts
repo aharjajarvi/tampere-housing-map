@@ -4,13 +4,15 @@ import type { Readout } from '../readout';
 import type { AreaScore } from '../score';
 import { scoreCard } from '../score/card';
 import { describeParts, describeResult } from '../score/view';
+import { Shelf } from '../shelf';
 import { strings } from '../strings';
+import { createSwitcher } from '../switcher';
 import { finnishDate } from '../time';
 import type { Geocoder } from './geocode';
 import { button, createHomesPanel, type HomeRow } from './panel';
 import { describeHome, groupByPosition, pricePerM2, rankHomes, type RankedHome } from './rank';
 import { oikotie } from './oikotie';
-import { loadListings, mergeAds, saveListings } from './store';
+import { mergeAds, parseListings } from './store';
 import { adLink, createHomesTable } from './table';
 import { vuokraovi } from './vuokraovi';
 import type { AdReader, Listing } from './types';
@@ -28,19 +30,45 @@ export function addListings(
   /** Null when addresses would have to be sent to someone else. */
   geocoder: Geocoder | null,
 ): void {
-  let listings: readonly Listing[] = loadListings(localStorage);
+  const lists = new Shelf<readonly Listing[]>({
+    storage: localStorage,
+    key: 'home-lists',
+    formerKey: 'listings',
+    parse: parseListings,
+    firstName: strings.switchers.homeLists.firstName,
+    empty: () => [],
+  });
+  let listings = lists.active.content;
   let ranked: readonly RankedHome[] = [];
   let selected: string | null = null;
   let picking: string | null = null;
   /** Addresses that remain to be looked up, while that goes on. */
   let searching = 0;
   let hasSearchFailed = false;
-  let isSaved = true;
   /** Looked up in vain during this visit. */
   const notFound = new Set<string>();
+  /** Found during this visit, also for homes on other lists. */
+  const found = new Map<string, Pick<Listing, 'position' | 'accuracy'>>();
   let markers: Marker[] = [];
 
-  const panel = createHomesPanel(score.homes, {
+  const switcher = createSwitcher({
+    shelf: lists,
+    kind: 'homeLists',
+    parse: parseListings,
+    start: () => [],
+    onSwitch() {
+      stopPicking();
+      listings = lists.active.content;
+      hasSearchFailed = false;
+      if (!listings.some(({ id }) => id === selected)) score.showHome(null);
+      panel.foldImport(listings.length > 0);
+      refresh();
+      showAll();
+      if (listings.some(isUnsearched)) void findAddresses();
+    },
+  });
+
+  const panel = createHomesPanel(score.homes, switcher.element, {
     onImport: importAds,
     onSelect: (id) => select(id, true),
     onPoint: highlight,
@@ -90,7 +118,8 @@ export function addListings(
 
   function change(next: readonly Listing[]): void {
     listings = next;
-    isSaved = saveListings(localStorage, listings);
+    lists.save(listings);
+    switcher.refresh();
     if (!listings.some(({ id }) => id === selected)) score.showHome(null);
     refresh();
   }
@@ -102,7 +131,6 @@ export function addListings(
   /** One address at a time; homes appear on the map together at the end. */
   async function findAddresses(): Promise<void> {
     if (!geocoder || searching > 0) return;
-    const found = new Map<string, Pick<Listing, 'position' | 'accuracy'>>();
     const waiting = new Set(
       listings
         .filter(({ position, address }) => !position && !notFound.has(address))
@@ -113,7 +141,7 @@ export function addListings(
     refresh();
     try {
       for (const address of waiting) {
-        const place = await geocoder.find(address);
+        const place = found.get(address) ?? (await geocoder.find(address));
         if (place) found.set(address, place);
         else notFound.add(address);
         searching--;
@@ -157,7 +185,6 @@ export function addListings(
       rows: ranked.map(toRow),
       selected,
       messages: [
-        ...(isSaved ? [] : [strings.homesNotSaved]),
         ...(searching > 0 ? [strings.findingAddresses(searching)] : []),
         ...(hasSearchFailed ? [strings.addressSearchFailed] : []),
         ...(!geocoder && listings.some(({ position }) => !position)
@@ -331,7 +358,7 @@ export function addListings(
 
   if (listings.length > 0) {
     score.showTab('homes');
-    panel.foldImport();
+    panel.foldImport(true);
   }
   score.onChange(refresh);
   refresh();

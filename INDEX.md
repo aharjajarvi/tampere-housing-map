@@ -36,6 +36,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places, panel, overlay |
 | `src/listings/` | Homes the user has collected: reading copied ads, storage, address search, ranking, list and markers |
+| `src/shelf.ts`, `src/switcher.ts` | Named profiles and home lists: storage, files, and the controls to switch and manage them |
 | `src/quantiles.ts` | Colour classes from the spread of values, for prices and scores |
 | `src/readout.ts` | Box next to the pointer, shared by travel times, prices and scores |
 | `src/data.ts` | Loading of pipeline output |
@@ -76,7 +77,7 @@ Contents are git-ignored; only the `.gitkeep` placeholders are tracked.
 |---|---|
 | `data/raw/` | Files downloaded as-is: GTFS zips, WFS responses, statistics tables |
 | `data/processed/` | Pipeline output the app loads: GeoJSON and JSON |
-| `data/listings/` | Reserved for exported homes; not used yet |
+| `data/listings/` | Reserved for files of homes; not used yet. Exports go where the browser saves downloads |
 
 ## Routing engine data (`motis-data/`)
 

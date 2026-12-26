@@ -277,6 +277,44 @@ export const strings = {
   sourceBaseMapDetail: (host: string) => `OpenFreeMap at ${host}, loaded as you move the map`,
   deselectPlace: 'Close details',
 
+  manage: 'Manage',
+  saveName: 'Save',
+  rename: 'Rename',
+  deleteSaved: 'Delete',
+  exportOne: 'Export',
+  exportAll: 'Export all',
+  importFile: 'Import',
+  notSaved: 'The browser did not save the last change. It is lost when the page is reloaded.',
+  /** For choosing among saved things, by kind. */
+  switchers: {
+    profiles: {
+      label: 'Profile',
+      firstName: 'My profile',
+      name: 'Name of the profile',
+      manage: 'Manage profiles',
+      add: 'Save as new',
+      all: 'Profiles',
+      confirmDelete: (name: string) => `Delete the profile "${name}"?`,
+      note: 'A profile holds your destinations and what matters. Changes are saved to the chosen one; "Save as new" starts from a copy. Exported files tell where your destinations are.',
+      nothingInFile: 'No profiles were found in the file.',
+      imported: (added: number, known: number) =>
+        `${added} ${added === 1 ? 'profile' : 'profiles'} added${known > 0 ? `, ${known} there already` : ''}.`,
+    },
+    homeLists: {
+      label: 'List',
+      firstName: 'My homes',
+      name: 'Name of the list',
+      manage: 'Manage lists',
+      add: 'New list',
+      all: 'Home lists',
+      confirmDelete: (name: string) => `Delete the list "${name}" and its homes?`,
+      note: 'Copied ads are added to the chosen list.',
+      nothingInFile: 'No lists of homes were found in the file.',
+      imported: (added: number, known: number) =>
+        `${added} ${added === 1 ? 'list' : 'lists'} added${known > 0 ? `, ${known} there already` : ''}.`,
+    },
+  },
+
   homes: 'Homes to compare',
   importHomes: 'Add homes from copied ads',
   importHint:
@@ -287,7 +325,6 @@ export const strings = {
     'No rental ads were found in the text. Results pages of Vuokraovi and Oikotie can be read.',
   importResult: (added: number, known: number) =>
     `${added} ${added === 1 ? 'home' : 'homes'} added${known > 0 ? `, ${known} there already` : ''}.`,
-  homesNotSaved: 'The browser did not save the homes. They are lost when the page is reloaded.',
   switchedToRent: 'Scores now use prices for renting.',
   homesNeedKind: 'These homes are for rent, but scores are set for buying.',
   scoreForRent: 'Score for renting',

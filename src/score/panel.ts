@@ -100,6 +100,8 @@ export function createScorePanel(
   handlers: Handlers,
   /** Filled by whoever adds homes. */
   homes: HTMLElement = element('div'),
+  /** Chooses among saved settings. */
+  profiles: HTMLElement = element('div'),
 ): ScorePanel {
   const destinations = element('div', 'score-list');
   const destinationNote = element('p', 'note');
@@ -190,7 +192,7 @@ export function createScorePanel(
   }
   body.append(...tabs.map((tab) => parts[tab]));
   showTab('areas');
-  container.replaceChildren(header, tabList, body, selected);
+  container.replaceChildren(header, profiles, tabList, body, selected);
 
   function showAdd(): void {
     add.textContent = isAdding ? strings.cancelAdding : strings.addDestination;

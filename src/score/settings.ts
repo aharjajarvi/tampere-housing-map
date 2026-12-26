@@ -52,8 +52,6 @@ export interface ScoreSettings {
 
 export type PriceLimits = Pick<CriterionSettings, 'ideal' | 'unacceptable'>;
 
-const KEY = 'score-settings';
-
 export function defaultTransit(): CriterionSettings {
   const { ideal, unacceptable, weight } = score.transit;
   return { enabled: true, ruleOut: false, ideal, unacceptable, weight };
@@ -86,25 +84,9 @@ export function defaultAvailability(kind: PriceKind): CriterionSettings {
   return { enabled: true, ruleOut: false, weight, ...score.availability[kind] };
 }
 
-/** Kept in this browser only, since destinations can reveal a home or workplace. */
-export function saveSettings(storage: Pick<Storage, 'setItem'>, settings: ScoreSettings): void {
-  try {
-    storage.setItem(KEY, JSON.stringify(settings));
-  } catch (error) {
-    // Storage can be full or blocked; the score still works for this visit.
-    console.warn('Score settings were not saved', error);
-  }
-}
-
-/** Saved settings, without anything that is damaged or no longer allowed. */
-export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSettings> {
-  let saved: unknown;
-  try {
-    saved = JSON.parse(storage.getItem(KEY) ?? 'null');
-  } catch {
-    return {};
-  }
-  if (!isRecord(saved)) return {};
+/** Saved settings, without anything that is damaged or no longer allowed. Null for something else. */
+export function parseSettings(saved: unknown): Partial<ScoreSettings> | null {
+  if (!isRecord(saved)) return null;
   const destinations = Array.isArray(saved.destinations)
     ? saved.destinations
         // Saved before there were car times.
@@ -112,6 +94,8 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): Partial<ScoreSe
           isRecord(place) && !('car' in place) ? { ...place, car: defaultCar() } : place,
         )
         .filter(isDestination)
+        // Travel times are kept by id.
+        .filter(({ id }, index, all) => all.findIndex((other) => other.id === id) === index)
         .slice(0, score.maxDestinations)
     : [];
   // Saved before there were estimates.

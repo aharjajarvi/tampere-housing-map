@@ -18,7 +18,8 @@ to often, and choose how much each thing counts and what is ideal or unacceptabl
 - price or rent, estimated where none is published
 - availability: how many homes are sold or rented in the area
 
-Point at an area to see its strengths and weaknesses at a glance.
+Point at an area to see its strengths and weaknesses at a glance. Save different sets of
+destinations and criteria as named profiles, and switch between them.
 
 ### Compare homes
 
@@ -82,13 +83,20 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 
 Open "Find places", then Homes and "Add homes from copied ads". Select and copy everything on
 a page of rental ads on Vuokraovi or Oikotie, paste it and press "Add homes"; repeat for more
-pages. A home that is on both sites is added once.
+pages. A home that is on both sites is added once. Homes can be kept in several named lists.
 
 The app fetches no ads itself; check that the site's terms allow what you do with them.
 
+## Moving to another browser
+
+Profiles and lists of homes live in one browser. "Manage" next to either has "Export", which
+saves them to a file, and "Import", which adds them in another browser. It is also a way to
+keep a backup.
+
 ## Privacy
 
-Your destinations, criteria and homes are saved only in your browser. Without an engine of
+Your destinations, criteria and homes are saved only in your browser, and in the files you
+export. Without an engine of
 your own, the places you measure travel times from or to are sent to Transitous. Addresses
 of homes are only ever looked up on your own engine. The background map is loaded from
 OpenFreeMap, and the nature and green cover layers from Syke and the City of Tampere.

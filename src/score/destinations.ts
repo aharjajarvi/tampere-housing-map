@@ -7,9 +7,12 @@ import type { Destination } from './settings';
 
 type Status = CoverageState['status'];
 
+/** Enough for a few profiles with all their destinations. */
+const MAX_KNOWN = 20;
+
 /** One destination: a loader and its latest result for each arrival. */
 interface Entry {
-  key: string;
+  readonly key: string;
   readonly loaders: readonly CoverageLoader[];
   readonly states: CoverageState[];
   /** Combined from all arrivals; null until they are ready. */
@@ -35,6 +38,8 @@ export class DestinationTimes {
   readonly #offsets: readonly number[];
   readonly #onChange: () => void;
   readonly #entries = new Map<string, Entry>();
+  /** Finished ones by place, date and time, for going back to another profile. */
+  readonly #known = new Map<string, TripTimes>();
 
   constructor(provider: RoutingProvider, stepMin: number, onChange: () => void) {
     this.#provider = provider;
@@ -49,16 +54,13 @@ export class DestinationTimes {
   update(destinations: readonly Destination[], date: string): void {
     const used = destinations.filter(({ transit }) => transit.enabled);
     const ids = new Set(used.map(({ id }) => id));
-    for (const [id, { loaders }] of this.#entries) {
-      if (ids.has(id)) continue;
-      this.#entries.delete(id);
-      for (const loader of loaders) loader.load(null);
-    }
+    for (const id of this.#entries.keys()) if (!ids.has(id)) this.#forget(id);
     for (const { id, position, time } of used) {
       const key = `${position.join()} ${date} ${time}`;
-      const entry = this.#entries.get(id) ?? this.#create(id);
-      if (entry.key === key) continue;
-      entry.key = key;
+      if (this.#entries.get(id)?.key === key) continue;
+      this.#forget(id);
+      const entry = this.#create(id, key);
+      if (entry.times) continue;
       const arrival = finnishTimeToInstant(date, time).getTime();
       for (const [index, minutes] of this.#offsets.entries()) {
         entry.loaders[index]?.load({
@@ -73,6 +75,7 @@ export class DestinationTimes {
   status(id: string): Status {
     const states = this.#entries.get(id)?.states;
     if (!states) return 'idle';
+    if (this.times(id)) return 'ready';
     if (states.some(({ status }) => status === 'failed')) return 'failed';
     return states.every(({ status }) => status === 'ready') ? 'ready' : 'loading';
   }
@@ -89,12 +92,25 @@ export class DestinationTimes {
       if (entry?.states[index]?.status === 'failed') loader.retry();
   }
 
-  #create(id: string): Entry {
+  #forget(id: string): void {
+    const entry = this.#entries.get(id);
+    // First, so that stopping its requests is not reported as a change.
+    this.#entries.delete(id);
+    for (const loader of entry?.loaders ?? []) loader.load(null);
+  }
+
+  #remember(key: string, times: TripTimes): void {
+    this.#known.set(key, times);
+    const [oldest] = this.#known.keys();
+    if (this.#known.size > MAX_KNOWN && oldest !== undefined) this.#known.delete(oldest);
+  }
+
+  #create(id: string, key: string): Entry {
     const states: CoverageState[] = this.#offsets.map(() => ({ status: 'idle' }));
     const entry: Entry = {
-      key: '',
+      key,
       states,
-      times: null,
+      times: this.#known.get(key) ?? null,
       loaders: states.map(
         (_, index) =>
           new CoverageLoader(
@@ -102,8 +118,10 @@ export class DestinationTimes {
             (state) => {
               const before = this.status(id);
               states[index] = state;
+              if (this.#entries.get(id) !== entry) return;
               const ready = states.flatMap((s) => (s.status === 'ready' ? [s.times] : []));
               entry.times = ready.length === states.length ? bestTrips(ready, this.#offsets) : null;
+              if (entry.times) this.#remember(key, entry.times);
               // Not for every one of the arrivals: whoever listens recalculates everything.
               if (this.status(id) !== before) this.#onChange();
             },

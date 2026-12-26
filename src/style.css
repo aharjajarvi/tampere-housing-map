@@ -823,8 +823,10 @@ body {
 
 .homes-table {
   box-sizing: border-box;
-  width: min(1400px, calc(100% - 40px));
-  max-width: none;
+  /* As wide as its columns need, when the window has the room. */
+  width: max-content;
+  min-width: min(1400px, calc(100% - 40px));
+  max-width: calc(100% - 40px);
   max-height: calc(100% - 40px);
   padding: 0;
   border: 0;
@@ -854,8 +856,10 @@ body {
   padding: 0 16px 8px;
 }
 
+/* Room for the scroll bar, or it would cover the last column. */
 .homes-table-frame {
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .homes-table table {
@@ -925,6 +929,59 @@ body {
 
 .homes-table tr.is-selected {
   background: #f3e3ee;
+}
+
+/* Choosing among saved profiles or lists. */
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+#score-panel > .switcher {
+  padding: 8px 12px 4px;
+}
+
+.switcher > label {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.switcher select {
+  flex: 1;
+  min-width: 0;
+}
+
+.switcher > p,
+.switcher-tools {
+  width: 100%;
+}
+
+.switcher-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 4px;
+  background: #f5f5f6;
+}
+
+.switcher form {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.switcher form input {
+  flex: 1;
+  min-width: 0;
 }
 
 /* Homes the user has collected. */

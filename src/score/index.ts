@@ -16,7 +16,9 @@ import { colorOf, type ColorScale } from '../quantiles';
 import type { Readout } from '../readout';
 import type { RoutingServer } from '../routing/create';
 import type { CarRoutingProvider, RoutingProvider } from '../routing/types';
+import { Shelf } from '../shelf';
 import { strings } from '../strings';
+import { createSwitcher } from '../switcher';
 import { finnishDate, isInRange, nextWeekday, selectableDates } from '../time';
 import type { TransitMeta } from '../transit/types';
 import { bestPlaces } from './best';
@@ -34,8 +36,7 @@ import {
   defaultNearby,
   defaultPrice,
   defaultTransit,
-  loadSettings,
-  saveSettings,
+  parseSettings,
   type Amenity,
   type Destination,
   type PriceKind,
@@ -142,14 +143,40 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   const places = toPlaces(cells, prices);
   const initialPrice = () => defaultPrice(startingLimits('sale', 'flat2', prices));
 
-  let settings: ScoreSettings = {
+  const startingSettings = (): ScoreSettings => ({
     date: null,
     destinations: [],
     nearby: defaultNearby(),
     price: initialPrice(),
     availability: defaultAvailability('sale'),
-    ...loadSettings(localStorage),
+  });
+  /** What is missing or damaged gets its starting value. */
+  const parse = (saved: unknown): ScoreSettings | null => {
+    const parsed = parseSettings(saved);
+    return parsed && { ...startingSettings(), ...parsed };
   };
+  const profiles = new Shelf<ScoreSettings>({
+    storage: localStorage,
+    key: 'score-profiles',
+    formerKey: 'score-settings',
+    parse,
+    firstName: strings.switchers.profiles.firstName,
+    empty: startingSettings,
+  });
+  const profileSwitcher = createSwitcher({
+    shelf: profiles,
+    kind: 'profiles',
+    parse,
+    start: (current) => current,
+    onSwitch() {
+      settings = profiles.active.content;
+      setAdding(false);
+      showSettings();
+      if (isOpen) refresh();
+    },
+  });
+
+  let settings: ScoreSettings = profiles.active.content;
   let criteria: readonly Criterion[] = [];
   let scored: ReadonlyMap<string, ScoredPlace> | null = null;
   let selectedCell: string | null = null;
@@ -190,15 +217,12 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       onClose: () => setOpen(false),
       onReset() {
         change({
-          date: null,
+          ...startingSettings(),
           destinations: settings.destinations.map((place) => ({
             ...place,
             transit: defaultTransit(),
             car: defaultCar(),
           })),
-          nearby: defaultNearby(),
-          price: initialPrice(),
-          availability: defaultAvailability('sale'),
         });
         showSettings();
       },
@@ -249,6 +273,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       onDeselect: () => select(null),
     },
     homes,
+    profileSwitcher.element,
   );
 
   map.addImage(INCOMPLETE, hatching(config.incompleteColor));
@@ -313,7 +338,8 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   function change(next: ScoreSettings): void {
     settings = next;
-    saveSettings(localStorage, settings);
+    profiles.save(settings);
+    profileSwitcher.refresh();
     if (isOpen) refresh();
   }
 

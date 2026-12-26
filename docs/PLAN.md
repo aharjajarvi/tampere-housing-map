@@ -165,8 +165,9 @@ Outcome: housing ads appear on the map with travel time, green and price context
 - [x] P6-10 Read copied Oikotie pages, and recognise homes advertised on both sites.
 - [x] P6-11 Sortable table of homes with €/m² and the area's average; "Find places" split into Homes, Areas and Criteria.
 - [x] P6-9 Rank homes by the area score with their own rent; list, numbered markers, hover card, details (FR-6.8).
+- [x] P6-12 Added on request 2026-12-26: several named lists of homes, with export and import as JSON (FR-6.9); a table that widens with the window.
 - [ ] P6-3 Manual entry form (FR-6.1, FR-6.2).
-- [ ] P6-4 File import source (FR-6.3).
+- [ ] P6-4 File import of homes from a spreadsheet, as CSV (FR-6.3). JSON export and import came with P6-12.
 - [x] P6-5 Markers with a hover card showing travel time and area price (FR-6.4). Shown while "Find places" is open; times are to its destinations, not to the origin.
 - [ ] P6-6 Filters by price, size and coverage (FR-6.5).
 - [ ] P6-7 Decide with the user which further sources to pursue: alert-email parsing, or asking a listing site for data access (FR-6.6).
@@ -207,6 +208,7 @@ After the acceptance check:
 - [x] P7-14 Added on request 2026-12-25: a rule of its own for forests of at least 20 ha; green areas start with weight 1 instead of 2 (spec 6.7).
 - [x] P7-15 Added on request 2026-12-25: the shop's name and the number of sales or tenancies on the hover card.
 - [x] P7-16 Added on request 2026-12-25: availability from sales or tenancies, with points and ruling out (FR-7.14).
+- [x] P7-17 Added on request 2026-12-26: named profiles of destinations and criteria, with export and import (FR-7.16).
 
 Acceptance:
 

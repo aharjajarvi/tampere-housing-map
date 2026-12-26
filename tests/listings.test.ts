@@ -4,7 +4,7 @@ import { MotisGeocoder, parseAddress, pickMatch } from '../src/listings/geocode'
 import { oikotie } from '../src/listings/oikotie';
 import { createHomesPanel } from '../src/listings/panel';
 import { describeHome, groupByPosition, rankHomes } from '../src/listings/rank';
-import { loadListings, mergeAds, saveListings } from '../src/listings/store';
+import { mergeAds, parseListings } from '../src/listings/store';
 import { aboveArea, columnsFor, createHomesTable, sortHomes } from '../src/listings/table';
 import type { Ad, Listing } from '../src/listings/types';
 import { vuokraovi } from '../src/listings/vuokraovi';
@@ -240,18 +240,19 @@ describe('mergeAds', () => {
 describe('saved homes', () => {
   it('from before there were floors are still read', () => {
     const old = { ...listing('a'), floor: undefined, source: 'copied-page' };
-    const [home] = loadListings({ getItem: () => JSON.stringify([old]) });
-    expect(home).toMatchObject({ id: 'a', floor: null, source: 'vuokraovi' });
+    expect(parseListings(JSON.parse(JSON.stringify([old])))?.[0]).toMatchObject({
+      id: 'a',
+      floor: null,
+      source: 'vuokraovi',
+    });
   });
 
-  it('survive a reload, except damaged ones', () => {
-    let saved = '';
+  it('are read, except damaged ones and copies', () => {
     const homes = [listing('a'), listing('b', { position: null, accuracy: null })];
-    expect(saveListings({ setItem: (_, value) => (saved = value) }, homes)).toBe(true);
-    expect(loadListings({ getItem: () => saved })).toEqual(homes);
+    expect(parseListings([...homes, homes[0]])).toEqual(homes);
     const bad = [{ ...homes[0], url: 'javascript:alert(1)' }, { ...homes[0], position: [1] }, 5];
-    expect(loadListings({ getItem: () => JSON.stringify(bad) })).toEqual([]);
-    expect(loadListings({ getItem: () => '{' })).toEqual([]);
+    expect(parseListings(bad)).toEqual([]);
+    expect(parseListings({ homes })).toBeNull();
   });
 });
 
@@ -442,7 +443,7 @@ describe('createHomesPanel', () => {
     const onImport = vi.fn();
     const onSelect = vi.fn();
     const none = () => undefined;
-    const panel = createHomesPanel(container, {
+    const panel = createHomesPanel(container, document.createElement('div'), {
       onImport,
       onSelect,
       onPoint: none,

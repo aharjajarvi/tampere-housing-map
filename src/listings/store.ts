@@ -1,29 +1,11 @@
 import type { Ad, Listing } from './types';
 
-const KEY = 'listings';
-
-/** Kept in this browser only. False when the browser refused to save. */
-export function saveListings(
-  storage: Pick<Storage, 'setItem'>,
-  listings: readonly Listing[],
-): boolean {
-  try {
-    storage.setItem(KEY, JSON.stringify(listings));
-    return true;
-  } catch (error) {
-    console.warn('Homes were not saved', error);
-    return false;
-  }
-}
-
-/** Saved homes, without any that are damaged. */
-export function loadListings(storage: Pick<Storage, 'getItem'>): Listing[] {
-  try {
-    const saved: unknown = JSON.parse(storage.getItem(KEY) ?? '[]');
-    return Array.isArray(saved) ? saved.map(upgrade).filter(isListing) : [];
-  } catch {
-    return [];
-  }
+/** Saved homes, without any that are damaged. Null for something else. */
+export function parseListings(saved: unknown): Listing[] | null {
+  if (!Array.isArray(saved)) return null;
+  const listings = saved.map(upgrade).filter(isListing);
+  // Homes are told apart by id.
+  return [...new Map(listings.map((listing) => [listing.id, listing])).values()];
 }
 
 export interface Merged {

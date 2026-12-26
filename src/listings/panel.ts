@@ -40,14 +40,19 @@ interface Handlers {
 
 export interface HomesPanel {
   show(view: HomesView): void;
-  foldImport(): void;
+  foldImport(isFolded: boolean): void;
   /** What an import came to. */
   showImported(message: string, isDone: boolean): void;
   scrollTo(id: string): void;
 }
 
 /** Fills `container` with the import box and the ranked homes. */
-export function createHomesPanel(container: HTMLElement, handlers: Handlers): HomesPanel {
+export function createHomesPanel(
+  container: HTMLElement,
+  /** Chooses among saved lists. */
+  lists: HTMLElement,
+  handlers: Handlers,
+): HomesPanel {
   const title = document.createElement('h3');
   title.textContent = strings.homes;
 
@@ -84,7 +89,7 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
   const foot = document.createElement('div');
   foot.className = 'score-list';
   const table = button(strings.openTable, handlers.onTable);
-  container.replaceChildren(title, box, imported, messages, table, list, foot);
+  container.replaceChildren(title, lists, box, imported, messages, table, list, foot);
 
   return {
     show({ rows, selected, messages: texts, needsRent, canRetry, picking }) {
@@ -123,8 +128,9 @@ export function createHomesPanel(container: HTMLElement, handlers: Handlers): Ho
       input.value = '';
       html = '';
     },
-    foldImport() {
-      box.open = false;
+    foldImport(isFolded) {
+      box.open = !isFolded;
+      imported.textContent = '';
     },
     scrollTo(id) {
       const item = [...list.children].find(

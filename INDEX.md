@@ -44,7 +44,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/time.ts` | Finnish dates and times |
 | `src/origin.ts` | Starting point: picking, marker, panel |
 | `src/routing/` | `RoutingProvider`, `CarRoutingProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisTripProvider`, `FixtureProvider`, and recorded responses |
-| `src/transit/` | Lines and stops: loading, filtering, overlays, popups, controls |
+| `src/transit/` | Lines and stops: loading, filtering, overlays, popups, stop timetables, controls |
 
 ## Pipeline and tests
 
@@ -57,7 +57,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `pipeline/prices/` | Postal areas, sale prices and rents from Statistics Finland |
 | `pipeline/rail/` | Local train lines and stations from the national rail feed |
 | `pipeline/score/`, `tiff.ts` | Residential hexagons from the Corine land-cover raster, with distances to green areas, forests, lakes and OpenStreetMap grocery shops, and the raster's reader |
-| `pipeline/transit/` | Nysse timetable feed: inspection and conversion to GeoJSON |
+| `pipeline/transit/` | Nysse timetable feed: inspection, conversion to GeoJSON, and departures by stop and day |
 | `tests/` | Unit tests |
 
 ## Documentation (`docs/`)

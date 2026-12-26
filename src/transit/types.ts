@@ -27,6 +27,24 @@ export interface StopProperties {
 export type LineCollection = FeatureCollection<LineString, LineProperties>;
 export type StopCollection = FeatureCollection<Point, StopProperties>;
 
+/** Departures of one line towards one destination on a day. */
+export interface LineDepartures {
+  /** `routeId` of the line. */
+  readonly line: string;
+  readonly headsign: string;
+  /** Minutes after midnight, in order. */
+  readonly minutes: readonly number[];
+}
+
+/** `transit/timetables/<stopId>.json`. Empty where trips only end. */
+export interface StopTimetable {
+  /** The first date covered, as YYYY-MM-DD. */
+  readonly from: string;
+  /** For each date from the first on, which of the patterns applies. */
+  readonly days: readonly number[];
+  readonly patterns: readonly (readonly LineDepartures[])[];
+}
+
 export interface TransitMeta {
   /** First and last date with any departures, as YYYY-MM-DD. */
   readonly validFrom: string;

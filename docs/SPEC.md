@@ -71,7 +71,8 @@ Priority: **M** must, **S** should, **C** could.
 | FR-2.4 | M | Selecting a line highlights its route and stops and dims the rest. |
 | FR-2.5 | S | Filter lines by mode and by a list of line numbers. |
 | FR-2.6 | S | Show the validity period of the loaded timetable feed. |
-| FR-2.7 | C | Per-stop service level: departures per hour in a chosen time band (day, evening, night, weekend). |
+| FR-2.7 | S | A stop's timetable for a chosen date: every departure of the full day by hour, and for each line and all together the average interval in the morning, day, afternoon, evening and night, and the longest gap in the daytime. |
+| FR-2.8 | S | The timetable starts on a usual weekday, and says so when the chosen day has clearly fewer or more departures than that weekday usually has. |
 
 ### 4.3 Travel-time coverage (FR-3)
 
@@ -87,8 +88,8 @@ Priority: **M** must, **S** should, **C** could.
 | FR-3.8 | S | Departure-window mode: coverage based on several departures across a window, so a single lucky or unlucky minute does not distort the picture. |
 | FR-3.9 | S | Hovering a location shows its travel time and number of transfers. |
 | FR-3.10 | C | Two origins at once (for example two workplaces), showing the area that satisfies both. |
-
 | FR-3.11 | S | Lines show where the number of transfers changes, and labels how many each area needs. |
+
 ### 4.4 Green space (FR-4)
 
 | ID | Pri | Requirement |
@@ -479,6 +480,15 @@ Transit registers two overlays, lines and stops, which include trains and statio
 new source data, so the registry needs no notion of either. Where several lines
 share the clicked street, a popup asks which one to highlight.
 
+A stop's popup opens its timetable (FR-2.7, `src/transit/timetable.ts` and `timetableDialog.ts`),
+read from a file of its own and not from the routing engine, so it works without one. A day runs from
+midnight to midnight, and a trip that the feed counts to the evening before is shown on its own date.
+Seconds are dropped. Lines can be switched off to see how often the rest run together. An interval is the
+length of the part of the day divided by its departures; over an hour, the number of departures is shown
+instead. The longest gap is that between 6 and 22, both ends included. A day is usual when its departures
+are within 10 % of the most common number for that weekday in the feed (FR-2.8): on 28 December 2026
+Keskustori C has 185 departures, on most Mondays 257. Stations list only the local trains M and R.
+
 Bookmarks (FR-1.4): the map view, chosen place, travel-time limit, date and time,
 direction, colouring, transfer boundaries and visible layers are kept after `#` in the address, which
 browsers do not send to servers. Malformed parts are ignored, and a date that is
@@ -759,6 +769,7 @@ the car is on: those go to the local engine.
 | `transit/stops.geojson` | One point per stop: `stopId`, `code`, `name`, `zone`, `modes`, `lines` (`routeId` of every line that calls there on any day in the feed) |
 | `transit/train-lines.geojson` | Tracks of the local trains, cut at the edge of the study area; same properties as `lines.geojson`, with one `routeId` per letter |
 | `transit/stations.geojson` | Stations where those trains stop; same properties as `stops.geojson`, with `zone` null |
+| `transit/timetables/<stopId>.json` | One file per stop and station with lines: the first date `from`, `patterns` of departures (`line`, `headsign`, `minutes` after midnight), and `days`, the pattern of each date. About 3,400 files, 9 MB; the largest 72 kB |
 | `transit/meta.json` | `validFrom` and `validTo` (first and last date with departures), `feedTimestamp` |
 | `prices/postal-areas.geojson` | Postal code polygons for the study area: `postalCode`, `name`, `municipality` |
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |

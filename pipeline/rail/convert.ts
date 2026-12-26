@@ -1,7 +1,13 @@
 import type { Position } from 'geojson';
-import type { LineCollection, LineProperties, StopCollection } from '../../src/transit/types';
+import type {
+  LineCollection,
+  LineProperties,
+  StopCollection,
+  StopTimetable,
+} from '../../src/transit/types';
 import { readColumns } from '../csv';
 import { readShapes, toPosition, type ReadFeedFile } from '../transit/convert';
+import { buildTimetables } from '../transit/timetables';
 
 /** West, south, east, north. */
 type Bounds = readonly [number, number, number, number];
@@ -121,7 +127,7 @@ export function buildRail(
         return {
           type: 'Feature',
           properties: {
-            stopId: `rail-${id}`,
+            stopId: stationId(id),
             code,
             name,
             zone: null,
@@ -133,6 +139,33 @@ export function buildRail(
       }),
     },
   };
+}
+
+/** Departures of the local trains from the given stations. All platforms count as one stop. */
+export function buildRailTimetables(
+  read: ReadFeedFile,
+  stations: StopCollection,
+): Map<string, StopTimetable> {
+  const lines = new Map<string, string>();
+  const routeColumns = ['route_id', 'route_short_name', 'route_type'] as const;
+  for (const [id, letter, type] of readColumns(read('routes.txt'), routeColumns)) {
+    if (type === LOCAL_TRAIN) lines.set(id, lineId(letter));
+  }
+  const wanted = new Set(stations.features.map(({ properties }) => properties.stopId));
+  const stops = new Map<string, string>();
+  for (const [id, parent] of readColumns(read('stops.txt'), ['stop_id', 'parent_station'])) {
+    const station = stationId(parent || id);
+    if (wanted.has(station)) stops.set(id, station);
+  }
+  return buildTimetables(read, {
+    line: (id) => lines.get(id) ?? null,
+    stop: (id) => stops.get(id) ?? null,
+  });
+}
+
+/** Prefixed, so that it cannot equal a Nysse stop. */
+function stationId(id: string): string {
+  return `rail-${id}`;
 }
 
 /** Prefixed, so that it cannot equal a Nysse route. */

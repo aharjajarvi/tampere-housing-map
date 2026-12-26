@@ -81,18 +81,24 @@ export function buildStops(read: ReadFeedFile): StopCollection {
 export function buildMeta(read: ReadFeedFile, feedTimestamp: string | null): TransitMeta {
   const services = new Set<string>();
   for (const [serviceId] of readColumns(read('trips.txt'), ['service_id'])) services.add(serviceId);
-
   const dates = new Set<string>();
-  const removed = new Set<string>();
-  const exceptions = readColumns(read('calendar_dates.txt'), [
-    'service_id',
-    'date',
-    'exception_type',
-  ]);
-  for (const [serviceId, date, type] of exceptions) {
-    if (type === '2') removed.add(`${serviceId} ${date}`);
-    else if (services.has(serviceId)) dates.add(date);
+  for (const [serviceId, runsOn] of datesByService(read)) {
+    if (services.has(serviceId)) for (const date of runsOn) dates.add(date);
   }
+  const sorted = [...dates].sort();
+  const [validFrom, validTo] = [sorted[0], sorted.at(-1)];
+  if (!validFrom || !validTo) throw new Error('The feed has no service on any date');
+  return { validFrom, validTo, feedTimestamp };
+}
+
+/** The dates that each service of the feed runs on, as YYYY-MM-DD. */
+export function datesByService(read: ReadFeedFile): Map<string, Set<string>> {
+  const services = new Map<string, Set<string>>();
+  const datesOf = (serviceId: string): Set<string> => {
+    const dates = services.get(serviceId) ?? new Set<string>();
+    services.set(serviceId, dates);
+    return dates;
+  };
   const calendar = readColumns(read('calendar.txt'), [
     'service_id',
     'start_date',
@@ -100,17 +106,22 @@ export function buildMeta(read: ReadFeedFile, feedTimestamp: string | null): Tra
     ...WEEKDAYS,
   ]);
   for (const [serviceId, start, end, ...runsOn] of calendar) {
-    if (!services.has(serviceId)) continue;
+    const dates = datesOf(serviceId);
     const last = parseDate(end);
     for (const day = parseDate(start); day <= last; day.setUTCDate(day.getUTCDate() + 1)) {
-      const date = day.toISOString().slice(0, 10).replaceAll('-', '');
-      if (runsOn[day.getUTCDay()] === '1' && !removed.has(`${serviceId} ${date}`)) dates.add(date);
+      if (runsOn[day.getUTCDay()] === '1') dates.add(day.toISOString().slice(0, 10));
     }
   }
-  const sorted = [...dates].sort();
-  const [first, last] = [sorted[0], sorted.at(-1)];
-  if (!first || !last) throw new Error('The feed has no service on any date');
-  return { validFrom: isoDate(first), validTo: isoDate(last), feedTimestamp };
+  const exceptions = readColumns(read('calendar_dates.txt'), [
+    'service_id',
+    'date',
+    'exception_type',
+  ]);
+  for (const [serviceId, date, type] of exceptions) {
+    if (type === '2') datesOf(serviceId).delete(isoDate(date));
+    else datesOf(serviceId).add(isoDate(date));
+  }
+  return services;
 }
 
 function readRoutes(read: ReadFeedFile): Map<string, LineProperties> {

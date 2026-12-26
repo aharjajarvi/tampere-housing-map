@@ -42,6 +42,47 @@ export const strings = {
     'Travel times could not be loaded. If routing runs on your own computer, check that the engine is started.',
   retry: 'Try again',
 
+  timetable: 'Timetable',
+  timetableOf: (stop: string, code: string) => `${stop} (${code})`,
+  timetableNote:
+    'All departures from midnight to midnight. Intervals are averages over the hours given: “10 min” means a departure every 10 minutes, “2 ×” two departures in all.',
+  stationNote: 'Local trains M and R only, in every direction.',
+  timetableLoading: 'Loading the timetable…',
+  timetableFailed: 'The timetable could not be loaded. Run "npm run data", then try again.',
+  unusualDay: (weekday: string, count: number, usual: number) =>
+    `Not a usual ${weekday}: ${count} departures, most often ${usual}.`,
+  noDepartures: 'No departures on this day.',
+  noLineChosen: 'Choose at least one line.',
+  previousDay: 'Previous day',
+  nextDay: 'Next day',
+  closeTimetable: 'Close timetable',
+  invalidTimetableDate: (from: string, to: string) => `Choose a date from ${from} to ${to}.`,
+  timetableColumns: {
+    line: 'Line',
+    to: 'To',
+    first: 'First',
+    last: 'Last',
+    count: 'Departures',
+    longestGap: (from: number, to: number) => `Longest gap ${from}–${to}`,
+  },
+  dayParts: {
+    morning: 'Morning',
+    day: 'Day',
+    afternoon: 'Afternoon',
+    evening: 'Evening',
+    night: 'Night',
+  },
+  hours: (from: number, to: number) => `${from}–${to}`,
+  chosenTogether: 'Chosen lines together',
+  showLine: (line: string, to: string) => `Show line ${line} to ${to}`,
+  timesADay: (count: number) => `${count} ×`,
+  gap: (minutes: number) =>
+    minutes < 90 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
+  hour: 'Hour',
+  perHour: 'Number',
+  departureTimes: 'Minutes past the hour, with the line',
+  departureTitle: (time: string, line: string, to: string) => `${time}, line ${line} to ${to}`,
+
   landCover: 'Nature and farmland (region)',
   landCoverCategories: {
     forest: 'Forest',

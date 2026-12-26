@@ -9,16 +9,24 @@ export function stopPopup(
   lines: readonly LineProperties[],
   onSelect: SelectLine,
   onStartHere: () => void,
+  onTimetable: () => void,
 ): HTMLElement {
   const details = document.createElement('p');
   details.textContent =
     stop.zone === null ? strings.trainStation : strings.stopDetails(stop.code, stop.zone);
   const start = document.createElement('button');
   start.type = 'button';
-  start.className = 'start-here';
   start.textContent = strings.startHere;
   start.addEventListener('click', onStartHere);
-  return popup(stop.name, details, lineButtons(lines, onSelect), start);
+  const timetable = document.createElement('button');
+  timetable.type = 'button';
+  timetable.textContent = strings.timetable;
+  timetable.addEventListener('click', onTimetable);
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  if (lines.length > 0) actions.append(timetable);
+  actions.append(start);
+  return popup(stop.name, details, lineButtons(lines, onSelect), actions);
 }
 
 /** Lets the user choose when several lines share the clicked street. */

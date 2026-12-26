@@ -432,10 +432,6 @@ body {
   margin: 0 0 8px;
 }
 
-.start-here {
-  margin-top: 8px;
-}
-
 .line-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -1238,4 +1234,159 @@ body {
 .score-card-other {
   margin-top: 4px;
   color: #555;
+}
+
+/* All departures of a stop on one day. */
+.timetable {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(560px, calc(100% - 40px));
+  max-width: min(1000px, calc(100% - 40px));
+  max-height: calc(100% - 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 40%);
+}
+
+.timetable[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.timetable header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 4px;
+}
+
+.timetable h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.timetable .close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.timetable-day {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 16px;
+}
+
+.timetable-day[hidden] {
+  display: none;
+}
+
+.timetable-day :is(button, input) {
+  height: 28px;
+  font: inherit;
+}
+
+.timetable-day button {
+  width: 28px;
+  padding: 0;
+}
+
+.timetable > p {
+  margin: 0;
+  /* Wraps to the width of the tables rather than widening the box. */
+  width: 0;
+  min-width: calc(100% - 32px);
+  padding: 4px 16px 8px;
+}
+
+.timetable-content {
+  overflow: auto;
+  padding: 0 16px 12px;
+}
+
+.timetable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timetable :is(th, td) {
+  padding: 4px 8px;
+  border-bottom: 1px solid #e6e6e8;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.timetable thead th {
+  background: #f5f5f6;
+  vertical-align: bottom;
+}
+
+.timetable th small {
+  display: block;
+  color: #666;
+  font-weight: normal;
+}
+
+.timetable-summary {
+  margin-bottom: 16px;
+}
+
+.timetable-summary :is(th, td):nth-child(-n + 2),
+.timetable-summary tfoot td:first-child,
+.timetable-hours :is(th, td):nth-child(3) {
+  text-align: left;
+}
+
+.timetable-summary tfoot td:nth-child(2) {
+  text-align: right;
+}
+
+.timetable-summary tfoot {
+  font-weight: 600;
+}
+
+.timetable-summary label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.timetable-summary .is-off td:not(:first-child) {
+  opacity: 0.45;
+}
+
+.timetable-hours :is(th, td):nth-child(-n + 2) {
+  width: 1%;
+}
+
+.timetable-hours td:nth-child(3) {
+  white-space: normal;
+}
+
+.timetable-time {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  margin: 1px 10px 1px 0;
+}
+
+.line-badge {
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
 }

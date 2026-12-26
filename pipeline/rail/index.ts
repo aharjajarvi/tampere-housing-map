@@ -4,7 +4,8 @@ import { attributions, services, studyArea } from '../../src/config';
 import type { Dataset } from '../dataset';
 import { downloadIfChanged, readDownloadMeta } from '../download';
 import { writeProcessed } from '../output';
-import { buildRail } from './convert';
+import { writeTimetables } from '../transit/timetables';
+import { buildRail, buildRailTimetables } from './convert';
 
 const feedFile = 'data/raw/gtfs_rail.zip';
 
@@ -25,6 +26,7 @@ export const rail: Dataset = {
     const { lines, stations } = buildRail(read, studyArea.bounds);
     await writeProcessed('transit/train-lines.geojson', lines);
     await writeProcessed('transit/stations.geojson', stations);
+    await writeTimetables(buildRailTimetables(read, stations));
 
     for (const name of new Set(
       lines.features.map(({ properties }) => `${properties.shortName} (${properties.longName})`),
@@ -34,7 +36,7 @@ export const rail: Dataset = {
     console.log(`  stations: ${stations.features.map((s) => s.properties.name).join(', ')}`);
     const { fetchedAt } = await readDownloadMeta(feedFile);
     return {
-      files: ['transit/train-lines.geojson', 'transit/stations.geojson'],
+      files: ['transit/train-lines.geojson', 'transit/stations.geojson', 'transit/timetables/'],
       sourceUrl: services.railGtfsUrl,
       fetchedAt,
       attribution: attributions.rail,

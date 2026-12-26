@@ -55,6 +55,11 @@ with parks, and forests and farmland across the region:
 
 ![Tram, bus and train lines on top of parks](docs/images/transit.jpg)
 
+Click a stop to open its timetable for any date: every departure of the day, how often each line
+runs, and a warning on days with an unusual number of departures.
+
+![Timetable of a stop in the centre: intervals by line, and departures by hour](docs/images/timetable.jpg)
+
 ## Getting started
 
 You need Node.js 22.12 or newer and git.
@@ -172,6 +177,7 @@ These files in the repository contain such data:
 | `docs/images/green-comparison.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Land cover: Corine 2024, [Syke](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured |
 | `docs/images/find-places.jpg`, `homes.jpg`, `homes-table.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Shops and roads: © OpenStreetMap contributors, ODbL. Homes and nature: Corine 2024, [Syke](https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms). Prices and postal areas: [Statistics Finland](https://stat.fi/en/statistics/ashi). Timetables: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/). All three [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 | `docs/images/travel-time.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Timetables: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
+| `docs/images/timetable.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Timetables: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 | `docs/images/prices.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Prices and postal areas: [Statistics Finland](https://stat.fi/en/statistics/ashi), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 | `docs/images/transit.jpg` | Map: © [OpenMapTiles](https://openmaptiles.org/), © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Lines: [Nysse](https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs) and [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/). Parks: [City of Tampere](https://data.tampere.fi/data/en_GB/dataset/tampereen-asemakaavoitettujen-puistojen-ja-suojaviheralueiden-osat). Both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted |
 

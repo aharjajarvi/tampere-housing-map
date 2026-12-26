@@ -6,6 +6,7 @@ import { downloadIfChanged, readDownloadMeta } from '../download';
 import { writeProcessed } from '../output';
 import { buildLines, buildMeta, buildStops } from './convert';
 import { inspectFeed } from './inspect';
+import { buildTimetables, clearTimetables, writeTimetables } from './timetables';
 
 const feedFile = 'data/raw/gtfs_tampere.zip';
 
@@ -34,13 +35,23 @@ export const transit: Dataset = {
     await writeProcessed('transit/lines.geojson', lines);
     await writeProcessed('transit/stops.geojson', stops);
     await writeProcessed('transit/meta.json', meta);
+    const timetables = buildTimetables(read, { line: (id) => id, stop: (id) => id });
+    // The rail dataset adds its stations to the same directory afterwards.
+    await clearTimetables();
+    await writeTimetables(timetables);
 
     const lineCount = new Set(lines.features.map((line) => line.properties.routeId)).size;
     console.log(`  built ${lineCount} lines in ${lines.features.length} patterns`);
     console.log(`  built ${stops.features.length} stops`);
+    console.log(`  built timetables of ${timetables.size} stops`);
     console.log(`  valid ${meta.validFrom} to ${meta.validTo}`);
     return {
-      files: ['transit/lines.geojson', 'transit/stops.geojson', 'transit/meta.json'],
+      files: [
+        'transit/lines.geojson',
+        'transit/stops.geojson',
+        'transit/meta.json',
+        'transit/timetables/',
+      ],
       sourceUrl: download.url,
       fetchedAt: download.fetchedAt,
       attribution: attributions.nysse,

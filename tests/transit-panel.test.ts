@@ -52,16 +52,21 @@ it('shows feed validity and warns when it does not cover today', () => {
 it('lists the lines of a stop as buttons, without interpreting names as HTML', () => {
   const onSelect = vi.fn();
   const onStart = vi.fn();
+  const onTimetable = vi.fn();
   const popup = stopPopup(
     { name: '<b>Koski</b>', code: '0001', zone: 'A' },
     [tram, bus],
     onSelect,
     onStart,
+    onTimetable,
   );
   expect(popup.querySelector('b')).toBeNull();
   expect(popup.textContent).toContain('Stop 0001, zone A');
   popup.querySelectorAll('button')[1]?.click();
   expect(onSelect).toHaveBeenCalledWith('r8');
-  popup.querySelector<HTMLButtonElement>('.start-here')?.click();
+  const [timetable, start] = popup.querySelectorAll<HTMLButtonElement>('.actions button');
+  timetable?.click();
+  expect(onTimetable).toHaveBeenCalledOnce();
+  start?.click();
   expect(onStart).toHaveBeenCalledOnce();
 });

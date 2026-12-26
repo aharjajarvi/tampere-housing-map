@@ -100,6 +100,7 @@ it('describes a station without a fare zone', () => {
     [],
     () => undefined,
     () => undefined,
+    () => undefined,
   ).textContent;
   expect(text).toContain('Train station');
   expect(text).not.toContain('zone');

@@ -112,6 +112,24 @@ export const attributions = {
     'Car times: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 } as const;
 
+/** Parts of the day in a stop's timetable, by hour. Together they make up the whole day. */
+export const dayParts = [
+  { id: 'morning', hours: [[6, 9]] },
+  { id: 'day', hours: [[9, 15]] },
+  { id: 'afternoon', hours: [[15, 18]] },
+  { id: 'evening', hours: [[18, 23]] },
+  {
+    id: 'night',
+    hours: [
+      [0, 6],
+      [23, 24],
+    ],
+  },
+] as const;
+
+/** Hours in which a stop's longest gap between departures is looked for. */
+export const longestGapHours = [6, 22] as const;
+
 export const transitStyle = {
   modeColors: { tram: '#da2128', bus: '#1a4a8f', train: '#7b2d8b' },
   /** Used while another line is selected. */

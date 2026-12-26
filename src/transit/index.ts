@@ -6,6 +6,7 @@ import { lineIndex, type TransitData } from './data';
 import { LINES, STOPS, linesOverlay, stopsOverlay } from './overlays';
 import { renderTransitPanel } from './panel';
 import { lineChoicePopup, stopPopup } from './popup';
+import { createTimetableDialog } from './timetableDialog';
 import type { LineProperties } from './types';
 import { applyView, initialView, isLineShown, type TransitView } from './view';
 
@@ -35,6 +36,9 @@ export function addTransit(
   function openPopup(at: LngLat | [number, number], content: HTMLElement): Popup {
     return new Popup({ maxWidth: '280px' }).setLngLat(at).setDOMContent(content).addTo(map);
   }
+
+  const timetable = createTimetableDialog(lines, finnishDate());
+  document.body.append(timetable.element);
 
   const panel = renderTransitPanel(panelContainer, lines, data.meta, finnishDate(), change);
 
@@ -80,6 +84,7 @@ export function addTransit(
             onStartHere([lon, lat]);
             popup.remove();
           },
+          () => timetable.open(stop.properties),
         ),
       );
     }),

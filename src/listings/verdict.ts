@@ -1,5 +1,5 @@
 import { strings } from '../strings';
-import { button } from './panel';
+import { button } from '../dom';
 import { MAX_NOTE_LENGTH, ratings, type Listing, type Rating } from './types';
 
 /** Which homes to show, by their rating. */

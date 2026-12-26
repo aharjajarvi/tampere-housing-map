@@ -2,6 +2,7 @@
 
 Status: draft 1, 25 December 2026. Phases 0 to 5 are done. Phase 7 is built; its travel times are checked, with open points under its acceptance.
 Phase 8 is built and checked. Phase 12 is built for Windows; a try on another computer is open.
+Phase 13 is built.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -20,6 +21,7 @@ done and keep this file current.
 | 8 | How steady the ranking is, own ratings and notes on homes, the trip behind a travel time | 6, 7; trips also need P5-1 |
 | 9 | Travel-time gradient, transfer boundaries, stop timetables | 1, 2 |
 | 12 | A package that runs without installing anything | 5 |
+| 13 | Find places in one panel, with homes edited in the table | 6, 7, 8; address search also needs P5-1 |
 
 Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
 Phase 6, and can come before it.
@@ -481,6 +483,64 @@ hexagons were equal. Closing the window stopped the engine. A second start only 
 another program or version, a folder not extracted and an engine that fails each gave their message. Not
 tried: a computer without developer tools, and Windows' warning about files from the internet (P12-4).
 
+## Phase 13: Find places in one panel
+
+Outcome: results, details and criteria each get the whole panel, and homes are edited in the table.
+
+Status: built 2026-12-26, after a clickable mockup (`docs/mockups/find-places.html`). Requirements are FR-9 and the design is section 6.10 of the
+spec.
+
+### Step A: Editable table
+
+Works in the present panel, so it comes first.
+
+- [x] P13-1 One module of fields for a home's facts, with the rules of `form.ts`: reading, checking, clearing, and an address in one cell. Tests: "57,5", "99.000", emptied values, an address without a municipality, a changed district only.
+- [x] P13-2 Undo of the last change, as a module of its own, with its message (FR-9.9). Tests: an undone removal brings back position, rating, note and place in the list.
+- [x] P13-3 Cells as fields, the keys, a fixed order while editing, and scores that follow without drawing the table anew (FR-9.8).
+- [x] P13-4 "Edit facts" and "Compare distances"; adding a row; choice of list, "Paste ads" and "Export CSV" in the table.
+
+### Step B: Results and details
+
+- [x] P13-5 The panel in place of the left one, with views, back, Esc and focus, and an engine that does not answer reported in each (FR-9.1, FR-9.12). Split `src/score/panel.ts` by view first, without changing what it does.
+- [x] P13-6 Results: summary, tabs, homes first, filters folded, profile beside the title (FR-9.2, FR-9.10).
+- [x] P13-7 Details at full height, bars shared with the hover card, departure and arrival, previous and next (FR-9.3).
+- [x] P13-8 Editing in the details with the fields of P13-1; remove `form.ts` (FR-9.8).
+- [x] P13-9 Best areas by postal area, "Only in Tampere", and steadiness to match (FR-9.6). Tests for both functions.
+
+### Step C: What matters
+
+- [x] P13-10 Cards on one line, settings that open, new names for the limits (FR-9.4).
+- [x] P13-11 Try the engine's address search with unfinished words and names of places, and record it in `DATA_SOURCES.md`. Then the search for destinations (FR-9.5).
+- [x] P13-12 The question for a first destination, and "Leave out" on for new ones (FR-9.7).
+
+### Step D: Phones
+
+- [x] P13-13 The sheet with three heights, and the map fitted to what is left (FR-9.11).
+
+### Step E: Finish
+
+- [x] P13-14 Remove texts and styles no longer used. Bring spec 6.4 and 6.7 up to date, move FR-9 into the requirements it replaces, and renew the README's pictures with made-up homes.
+
+Acceptance:
+
+- [x] Lists, profiles and exported files from before the phase open with everything in place, and give the same scores.
+- [x] At 1280 × 800 with five homes saved, all five are in view without scrolling.
+- [x] The rent of ten homes can be changed with the keyboard alone, without a row moving, and each score follows within 200 ms.
+- [x] A note typed in the details while travel times load loses nothing (as in P8-6).
+- [x] Removing a home and undoing it brings back its rating, note and position.
+- [x] With no destination, nobody is shown a list led by Valkeakoski without being asked for one first.
+- [x] No postal area is twice among the best areas.
+- [x] With the hosted service configured, no address is sent anywhere, and destinations can still be set on the map.
+- [x] With the engine stopped, every view says so.
+- [x] At 375 × 812 the selected home is in view on the map beside its details, and nothing scrolls the page sideways.
+- [x] In Finnish, no text is cut off in any view.
+
+Checked 2026-12-26 in a browser with made-up homes, at 1280 × 800 and 375 × 812, in both languages. A change in the table took 5 to 7 ms with ten homes.
+The first rests on tests: how files are read and scores are counted did not change. The stopped engine was imitated by blocking requests to it. Not tried: a real phone, and a screen reader.
+
+Left out on purpose, from the review of 2026-12-26: one colour layer at a time, folding the map's credits in wide windows, and home markers that can be reached
+by keyboard. They do not depend on this phase.
+
 ## Decisions needed from the user
 
 | When | Decision |
@@ -492,3 +552,4 @@ tried: a computer without developer tools, and Windows' warning about files from
 | Phase 6 | Which listing sources to pursue beyond manual entry |
 | Phase 7 | Decided 2026-12-25: areas without a price get a marked estimate, which can be switched off |
 | Before P8-7 | Built as planned 2026-12-26: homes rated "no" lose their rank and go last. The alternative is that they keep it and are only faded |
+| After trying Phase 13 | Whether new destinations leave out places over their limit from the start. Designed so (spec 6.10); saved profiles do not change either way |

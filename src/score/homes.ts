@@ -50,7 +50,7 @@ export function homeCriteria(criteria: readonly Criterion[], home: HomePrice): C
 
 function homePrice(area: Criterion, { kind, perM2 }: HomePrice): Criterion {
   const text = (value: number) =>
-    kind === 'sale' ? strings.salePriceValue(value) : strings.briefRent(value);
+    kind === 'sale' ? strings.salePriceValue(Math.round(value)) : strings.briefRent(value);
   const average = (place: Place) => {
     const value = area.valueAt(place);
     return value === null
@@ -59,11 +59,10 @@ function homePrice(area: Criterion, { kind, perM2 }: HomePrice): Criterion {
   };
   return {
     ...area,
-    label: strings.homePrice[kind],
     valueAt: () => perM2,
-    describe: (value, place) =>
-      value === null ? strings.unknown : strings.homePriceDetail(text(value), average(place)),
     summarize: (value) => (value === null ? strings.unknown : text(value)),
     footnote: average,
+    // That of the area's own price.
+    remark: () => '',
   };
 }

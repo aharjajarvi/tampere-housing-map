@@ -209,7 +209,7 @@ function readNumber(text: string, delimiter: string): number | null {
 }
 
 /** Reads 2027-02-01, and 1.2.2027 as a Finnish spreadsheet writes it. */
-function readDate(text: string): string | null {
+export function readDate(text: string): string | null {
   const [, day = '', month = '', year = ''] = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text) ?? [];
   const date = year === '' ? text : `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   if (!/^\d{4}-\d\d-\d\d$/.test(date)) return null;

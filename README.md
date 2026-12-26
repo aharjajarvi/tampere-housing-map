@@ -10,8 +10,8 @@ single homes by what matters to you. It runs on your own computer, with open dat
 
 ### Find the best places to live
 
-"Find places" gives every residential area a score from 0 to 100. Set the places you go
-to often, and choose how much each thing counts and what is ideal or unacceptable:
+"Find places" gives every residential area a score from 0 to 100. Tell where you go
+often, by address or on the map, and choose how much each thing counts and which places to leave out:
 
 - travel time to each destination, by public transport, car or both
 - the walk to a green area, a forest, a lake and a grocery shop, and if you like to a school, a daycare, a
@@ -19,7 +19,7 @@ to often, and choose how much each thing counts and what is ideal or unacceptabl
 - price or rent, estimated where none is published
 - availability: how many homes are sold or rented in the area
 
-"Add criterion" lists what is not in use yet, and × takes a criterion away. Many daycares outside Tampere are missing
+"Edit" above the results opens what matters, where criteria can be added and removed. Many daycares outside Tampere are missing
 from the data, so that criterion works best inside it.
 
 Point at an area to see its strengths and weaknesses at a glance. Save different sets of
@@ -32,10 +32,10 @@ with its own price or rent, and shown as numbered markers.
 
 ![Twelve homes ranked in a list and as numbered markers on the map](docs/images/homes.jpg)
 
-The table adds the price per square metre, the difference from the average of the area, and
-every criterion. Click a title to sort.
+Correct prices, notes and other facts directly in the table, and the scores follow. "Compare distances" shows the
+difference from the average price of the area, and every criterion. Click a title to sort, and "Undo" takes back the last change.
 
-![The same homes in a sortable table](docs/images/homes-table.jpg)
+![The same homes in a table with fields for editing](docs/images/homes-table.jpg)
 
 The homes in these pictures are made up.
 
@@ -93,17 +93,18 @@ Some things need [a routing engine of your own](#your-own-routing-engine), run i
 | Car times | No | Yes |
 | Routes of trips in "Find places", by public transport and car | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
+| Destinations | Click them on the map | Also by searching for an address or place |
 | Walks to and from stops | Estimated from straight lines | Along streets |
 | Typical travel time over an hour | No | Yes |
 | Everything else | Yes | Yes |
 
 ## Adding homes from ads
 
-Open "Find places", then Homes and "Add homes from copied ads". Select and copy everything on
+Open "Find places", then "My homes" and "Add homes". Select and copy everything on
 a page of ads on Vuokraovi, Etuovi or Oikotie, for rent or for sale, paste it and press "Add
 homes"; repeat for more pages. A home that is on two sites is added once. Homes can be kept in several named lists.
 
-"Add by hand" opens a form for a single home, and "Edit" in a home's details changes any of them. Homes can be
+"Add a home" in the table adds one by hand, and any fact can be changed there or with "Edit" in a home's details. Homes can be
 filtered by your rating, price, size, and whether they are within the travel time chosen for the map.
 
 The app fetches no ads itself; check that the site's terms allow what you do with them.
@@ -114,8 +115,8 @@ one weight is moved a step.
 
 ### In a spreadsheet
 
-"Export CSV" saves the homes of the list, with your ratings and notes, for Excel or another spreadsheet.
-Edit them there, save as CSV and bring the changes back with "Import CSV"; keep the `id` column, by which homes
+"Export CSV" in the table saves the homes of the list, with your ratings and notes, for Excel or another spreadsheet.
+Edit them there, save as CSV and bring the changes back with "Add homes" and "Import CSV"; keep the `id` column, by which homes
 are recognised. A list of your own can be imported too: it needs a column named `address`, for example
 "Hämeenkatu 10, Tampere", and can have any of the others an exported file shows.
 
@@ -126,7 +127,7 @@ The app speaks Finnish and English. It follows the language of your browser, wit
 
 ## Moving to another browser
 
-Profiles and lists of homes live in one browser. "Manage" next to either has "Export", which
+Profiles and lists of homes live in one browser. "Manage" at the end of either's dropdown has "Export", which
 saves them to a file, and "Import", which adds them in another browser. It is also a way to
 keep a backup.
 
@@ -135,7 +136,7 @@ keep a backup.
 Your destinations, criteria and homes are saved only in your browser, and in the files you
 export, which hold your notes on homes too. Without an engine of
 your own, the places you measure travel times from or to are sent to Transitous. Addresses
-of homes are only ever looked up on your own engine. The background map is loaded from
+of homes and destinations are only ever looked up on your own engine. The background map is loaded from
 OpenFreeMap, and the nature and green cover layers from Syke and the City of Tampere.
 
 ## Your own routing engine

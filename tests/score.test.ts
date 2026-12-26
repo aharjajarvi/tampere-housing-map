@@ -14,8 +14,9 @@ import type {
   ReachedStop,
   RoutingProvider,
 } from '../src/routing/types';
+import type { PlaceSearch } from '../src/routing/placeSearch';
 import { describeServer } from '../src/routing/create';
-import { bestPlaces } from '../src/score/best';
+import { bestAreas } from '../src/score/best';
 import { scoreCard } from '../src/score/card';
 import { carMinutes, DestinationCarTimes, requestCarTimes } from '../src/score/carTimes';
 import { arrivalOffsets, bestTrips, DestinationTimes } from '../src/score/destinations';
@@ -29,6 +30,7 @@ import {
   defaultNearby,
   defaultPrice,
   defaultTransit,
+  newDestination,
   parseSettings,
   type Amenity,
   type ScoreSettings,
@@ -108,17 +110,12 @@ describe('scorePlace', () => {
   });
 });
 
-describe('bestPlaces', () => {
-  it('takes the highest scores that are far enough apart', () => {
-    // 0.01 degrees of latitude is about 1.1 km.
-    const at = (cell: string, lat: number, score: number) => ({
-      cell,
-      position: [23.7, lat] as [number, number],
-      score,
-    });
-    const places = [at('a', 61.5, 80), at('b', 61.501, 90), at('c', 61.52, 70), at('d', 61.55, 60)];
-    expect(bestPlaces(places, 2, 1000).map(({ cell }) => cell)).toEqual(['b', 'c']);
-    expect(bestPlaces(places, 10, 1000)).toHaveLength(3);
+describe('bestAreas', () => {
+  it('takes each postal area once, by its best place', () => {
+    const at = (cell: string, postalCode: string, score: number) => ({ cell, postalCode, score });
+    const places = [at('a', '1', 80), at('b', '1', 90), at('c', '2', 70), at('d', '3', 70)];
+    expect(bestAreas(places, 2).map(({ cell }) => cell)).toEqual(['b', 'c']);
+    expect(bestAreas(places, 10).map(({ cell }) => cell)).toEqual(['b', 'c', 'd']);
   });
 });
 
@@ -263,6 +260,15 @@ describe('score settings', () => {
     const old = { ...settings, destinations: [{ ...work, car: undefined }] };
     const loaded = reload(old);
     expect(loaded.destinations).toEqual([{ ...work, car: defaultCar() }]);
+  });
+
+  it('keep the choice to go on without a destination, and leave out places over new limits', () => {
+    expect(parseSettings({})).not.toHaveProperty('isWithoutDestination');
+    expect(parseSettings({ isWithoutDestination: true })?.isWithoutDestination).toBe(true);
+    const { transit, car } = newDestination('Work', [23.7, 61.5]);
+    expect([transit.ruleOut, car.ruleOut]).toEqual([true, true]);
+    // Those saved earlier keep theirs.
+    expect(defaultTransit().ruleOut).toBe(false);
   });
 
   it('estimate prices when saved before that was a choice', () => {
@@ -540,13 +546,16 @@ describe('car times', () => {
 });
 
 describe('createScorePanel', () => {
-  function open(settings: ScoreSettings, hasCarTimes = true) {
+  function open(settings: ScoreSettings, hasCarTimes = true, search: PlaceSearch | null = null) {
     const container = document.createElement('div');
     const dates = { min: '2026-12-25', max: '2027-04-11' };
     const handlers = {
       onClose: vi.fn(),
       onReset: vi.fn(),
-      onAdding: vi.fn(),
+      onAddDestination: vi.fn(),
+      onPickDestination: vi.fn(),
+      onWithoutDestination: vi.fn(),
+      onOnlyTampere: vi.fn(),
       onDate: vi.fn(),
       onRemove: vi.fn(),
       onDestination: vi.fn(),
@@ -558,12 +567,13 @@ describe('createScorePanel', () => {
       onAvailability: vi.fn(),
       onPrice: vi.fn(),
       onPriceChoice: vi.fn(),
-      onRetry: vi.fn(),
-      onBest: vi.fn(),
+      onRetryAll: vi.fn(),
+      onSheet: vi.fn(),
+      onArea: vi.fn(),
       onDeselect: vi.fn(),
       onRetryTrips: vi.fn(),
     };
-    const panel = createScorePanel(container, dates, hasCarTimes, handlers);
+    const panel = createScorePanel(container, handlers, { dates, hasCarTimes, search });
     panel.showSettings(settings, '2026-12-28', typesFor);
     return { container, handlers, panel };
   }
@@ -581,7 +591,7 @@ describe('createScorePanel', () => {
   }
 
   const titles = (container: HTMLElement) =>
-    [...container.querySelectorAll('.criterion > header .mode')].map((title) => title.textContent);
+    [...container.querySelectorAll('.criterion .card-name > span')].map((name) => name.textContent);
   const offered = (container: HTMLElement) =>
     [...container.querySelectorAll('.add-criterion optgroup')].map((group) => [
       group.getAttribute('label'),
@@ -592,9 +602,9 @@ describe('createScorePanel', () => {
     const lake = { ...settings.nearby.lake, enabled: false };
     const { container } = open({ ...settings, nearby: { ...settings.nearby, lake } });
     expect(titles(container)).toEqual([
-      'Walk to a park or other green area',
-      'Walk to a forest (20 ha or more)',
-      'Walk to a grocery shop',
+      'Green area',
+      'Forest',
+      'Grocery shop',
       'Price',
       'Availability',
     ]);
@@ -604,44 +614,115 @@ describe('createScorePanel', () => {
     ]);
   });
 
-  it('adds a criterion with its limits open, and removes one', () => {
+  it('adds a criterion with its card open, and removes one', () => {
     const { container, handlers, panel } = open(settings);
     document.body.replaceChildren(container);
     handlers.onSwitch.mockImplementation((id: Amenity, enabled: boolean) => {
       const nearby = { ...settings.nearby, [id]: { ...settings.nearby[id], enabled } };
       panel.showSettings({ ...settings, nearby }, '2026-12-28', typesFor);
     });
+    panel.showCriteria();
     const choice = container.querySelector<HTMLSelectElement>('.add-criterion');
     if (!choice) throw new Error('no choice');
     choice.value = 'daycare';
     choice.dispatchEvent(new Event('change'));
     expect(handlers.onSwitch).toHaveBeenLastCalledWith('daycare', true);
-    const added = document.activeElement?.closest('.criterion');
+    const added = document.activeElement?.closest<HTMLElement>('.criterion');
     expect(added?.textContent).toContain('Outside Tampere many daycares are missing');
-    expect(added?.querySelector('details')?.open).toBe(true);
+    expect(added?.querySelector<HTMLElement>('.card-body')?.hidden).toBe(false);
     expect(choice.value).toBe('');
 
-    added?.querySelector<HTMLElement>('.close')?.click();
+    added?.querySelector<HTMLElement>('[aria-label^="Remove"]')?.click();
     expect(handlers.onSwitch).toHaveBeenLastCalledWith('daycare', false);
     expect(document.activeElement).toBe(choice);
-    expect(titles(container)).not.toContain('Walk to a daycare');
+    expect(titles(container)).not.toContain('Daycare');
   });
 
   it('keeps a field of the selected home, and what is typed in it, when details change', () => {
     const { container, panel } = open(settings);
-    document.body.append(container);
+    document.body.replaceChildren(container);
     const controls = document.createElement('textarea');
-    const details = { title: 'Tie 1', result: 'Score 5', parts: [], controls, actions: [] };
+    const details = {
+      key: 'a',
+      title: 'Tie 1',
+      facts: 'old',
+      scored: null,
+      criteria: [],
+      controls,
+    };
     panel.showSelected(details);
+    expect(panel.view).toBe('details');
     controls.focus();
     controls.value = 'half a not';
-    panel.showSelected({ ...details, result: 'Score 6', facts: 'new' });
+    panel.showSelected({ ...details, facts: 'new' });
     expect(document.activeElement).toBe(controls);
     expect(controls.value).toBe('half a not');
-    expect(container.querySelector('.score-selected')?.textContent).toContain('Score 6');
-    expect(container.querySelector('.score-selected')?.textContent).not.toContain('Score 5');
-    panel.showSelected({ title: 'Elsewhere', result: '', parts: [] });
+    expect(container.querySelector('.details')?.textContent).toContain('new');
+    expect(container.querySelector('.details')?.textContent).not.toContain('old');
+    panel.showSelected({ key: 'b', title: 'Elsewhere', facts: '', scored: null, criteria: [] });
     expect(controls.isConnected).toBe(false);
+  });
+
+  it('shows one view at a time, and goes back to the row that was open', () => {
+    const { container, panel, handlers } = open(settings);
+    document.body.replaceChildren(container);
+    const row = { cell: 'x', name: '33720 Hervanta', facts: '', score: 70, color: undefined };
+    const areas = { rows: [row], isOnlyTampere: true, message: null, hint: null };
+    panel.showAreas(areas);
+    container.querySelector<HTMLElement>('[data-key=x]')?.click();
+    expect(handlers.onArea).toHaveBeenCalledWith('x');
+    panel.showSelected({ key: 'x', title: 'Hervanta', facts: '', scored: null, criteria: [] });
+    const open_ = () =>
+      [...container.querySelectorAll<HTMLElement>('.score-view')].filter(({ hidden }) => !hidden);
+    expect(open_()).toHaveLength(1);
+    expect(document.activeElement?.textContent).toBe('Hervanta');
+    // Scores change meanwhile.
+    panel.showAreas(areas);
+    panel.showSelected(null);
+    expect((document.activeElement as HTMLElement).dataset.key).toBe('x');
+    expect(open_()).toHaveLength(1);
+  });
+
+  it('asks for a first destination in place of the areas, but not of the homes', () => {
+    const { container, panel, handlers } = open(settings);
+    panel.showQuestion(true);
+    const isShown = (part: string) =>
+      !container.querySelector<HTMLElement>(`#score-part-${part}`)?.hidden;
+    expect(container.querySelector<HTMLElement>('.hero')?.hidden).toBe(false);
+    expect([isShown('homes'), isShown('areas')]).toEqual([false, false]);
+    panel.showHomeCount(2);
+    expect([isShown('homes'), isShown('areas')]).toEqual([true, false]);
+    container.querySelector<HTMLElement>('.hero > .link')?.click();
+    expect(handlers.onWithoutDestination).toHaveBeenCalled();
+    panel.showQuestion(false);
+    expect([isShown('homes'), isShown('areas')]).toEqual([false, true]);
+  });
+
+  it('searches from the third letter, once per pause, and leaves the choice to the user', async () => {
+    vi.useFakeTimers();
+    const place = { name: 'Koe 1', detail: 'Tampere', position: [23.7, 61.5] as [number, number] };
+    const suggest = vi.fn<PlaceSearch['suggest']>(() => Promise.resolve([place]));
+    const { container, handlers } = open(settings, true, { suggest });
+    const input = container.querySelector<HTMLInputElement>('.hero input') ?? undefined;
+    type(input, 'Ko');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(suggest).not.toHaveBeenCalled();
+    type(input, 'Koe');
+    await vi.advanceTimersByTimeAsync(200);
+    type(input, 'Koe 1');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(suggest).toHaveBeenCalledExactlyOnceWith('Koe 1', expect.anything());
+    expect(handlers.onAddDestination).not.toHaveBeenCalled();
+    container.querySelector<HTMLElement>('.hits button')?.click();
+    expect(handlers.onAddDestination).toHaveBeenCalledWith('Koe 1', place.position);
+    vi.useRealTimers();
+  });
+
+  it('offers only the map without an engine of one’s own', () => {
+    const { container, handlers } = open(settings);
+    expect(container.querySelector('input[type=search]')).toBeNull();
+    container.querySelector<HTMLElement>('.destination-search button')?.click();
+    expect(handlers.onPickDestination).toHaveBeenCalled();
   });
 
   it('passes on valid limits only, and says what is wrong with others', () => {
@@ -649,13 +730,20 @@ describe('createScorePanel', () => {
     const [row, availability] = [...container.querySelectorAll('.criterion')].slice(-2);
     const [ideal] = row?.querySelectorAll('.limits input') ?? [];
     const problem = row?.querySelector('.warning') as HTMLElement;
+    const inWords = () => row?.querySelector('.card-name small')?.textContent;
+    expect(inWords()).toBe('Best within 2,000 €/m²');
     type(ideal, '5000');
     expect(handlers.onPrice).not.toHaveBeenCalled();
     expect(problem.hidden).toBe(false);
     type(ideal, '2500');
     expect(handlers.onPrice).toHaveBeenCalledWith({ ideal: 2500, unacceptable: 4000 });
     expect(problem.hidden).toBe(true);
-    expect(row?.querySelector('summary')?.textContent).toBe('Ideal 2,500, unacceptable 4,000 €/m²');
+    expect(inWords()).toBe('Best within 2,500 €/m²');
+    const ruleOut = row?.querySelector<HTMLInputElement>('[data-key=rule-out-price]');
+    if (ruleOut) ruleOut.checked = true;
+    ruleOut?.dispatchEvent(new Event('input'));
+    expect(handlers.onPrice).toHaveBeenLastCalledWith({ ruleOut: true });
+    expect(inWords()).toBe('At most 4,000 €/m²');
     // For availability, more is better.
     const [most, least] = availability?.querySelectorAll('.limits input') ?? [];
     type(least, '30');
@@ -665,7 +753,7 @@ describe('createScorePanel', () => {
   });
 
   it('passes on dates within the timetable only, and names the weekday', () => {
-    const { container, handlers } = open(settings);
+    const { container, handlers } = open({ ...settings, destinations: [work] });
     const date = container.querySelector<HTMLInputElement>('.timetable-date input');
     expect(date?.value).toBe('2026-12-28');
     expect(container.textContent).toContain('Monday');
@@ -690,8 +778,8 @@ describe('createScorePanel', () => {
     const add = [...container.querySelectorAll('button')].find(
       ({ textContent }) => textContent === 'Add destination',
     );
-    expect(add?.disabled).toBe(true);
-    expect(container.querySelectorAll('.destination')).toHaveLength(config.maxDestinations);
+    expect(add?.hidden).toBe(true);
+    expect(titles(container).slice(0, 4)).toEqual(destinations.map(({ name }) => name));
   });
 
   const work = {
@@ -705,9 +793,7 @@ describe('createScorePanel', () => {
 
   it('passes on whole allowances within range only', () => {
     const { container, handlers } = open({ ...settings, destinations: [work] });
-    const [traffic, parking] = container.querySelectorAll(
-      '.destination .criterion:last-child .limits input',
-    );
+    const [traffic, parking] = container.querySelectorAll('.allowances input');
     type(traffic, '-5');
     type(parking, '2.5');
     expect(handlers.onCar).not.toHaveBeenCalled();
@@ -716,30 +802,36 @@ describe('createScorePanel', () => {
     expect(handlers.onCar).toHaveBeenCalledWith('1', { trafficPercent: 35 });
   });
 
-  /** Whether the settings for public transport, for the car and the arrival time show. */
-  const shown = (container: HTMLElement) =>
-    ['.criterion:nth-child(3)', '.criterion:nth-child(4)', '.travel label:nth-child(2)'].map(
-      (part) => !container.querySelector<HTMLElement>(`.destination ${part}`)?.hidden,
-    );
-
   it('shows only the settings of the chosen way to travel', () => {
-    const { container, handlers } = open({ ...settings, destinations: [work] });
-    const travel = container.querySelector<HTMLSelectElement>('.travel select');
-    if (!travel) throw new Error('no travel choice');
-    expect(travel.value).toBe('both');
-    expect(shown(container)).toEqual([true, true, true]);
+    const { container, handlers, panel } = open({ ...settings, destinations: [work] });
+    const card = () => container.querySelector('[data-id="1"]');
+    /** How many ways have settings, and whether there is a time and a slider beside the name. */
+    const shown = () => [
+      card()?.querySelectorAll('.travel-way').length,
+      !card()?.querySelector<HTMLElement>('.travel label:nth-child(2)')?.hidden,
+      card()?.querySelector(':scope > .card-line .weight') !== null,
+    ];
+    const travel = () => card()?.querySelector<HTMLSelectElement>('.travel select');
+    expect(travel()?.value).toBe('both');
+    expect(shown()).toEqual([2, true, false]);
     const choose = (value: string) => {
-      travel.value = value;
-      travel.dispatchEvent(new Event('input'));
+      type(travel() ?? undefined, value);
+      const { transit, car } = handlers.onTravel.mock.lastCall?.[1] as Record<string, boolean>;
+      const next = {
+        ...work,
+        transit: { ...work.transit, enabled: transit ?? false },
+        car: { ...work.car, enabled: car ?? false },
+      };
+      panel.showSettings({ ...settings, destinations: [next] }, '2026-12-28', typesFor);
     };
     choose('car');
     expect(handlers.onTravel).toHaveBeenLastCalledWith('1', { transit: false, car: true });
-    expect(shown(container)).toEqual([false, true, false]);
+    expect(shown()).toEqual([1, false, true]);
     choose('transit');
-    expect(shown(container)).toEqual([true, false, true]);
+    expect(shown()).toEqual([1, true, true]);
     choose('none');
     expect(handlers.onTravel).toHaveBeenLastCalledWith('1', { transit: false, car: false });
-    expect(shown(container)).toEqual([false, false, false]);
+    expect(shown()).toEqual([0, false, false]);
   });
 
   it('does not offer the car without an engine, also when it was in use', () => {
@@ -768,11 +860,9 @@ describe('scoreCard', () => {
   };
   const inUse = (id: string, more: Partial<CriterionSettings> = {}) => ({
     id,
-    label: id,
     brief: `brief ${id}`,
     settings: criterion(0, 100, 1, more),
     valueAt: () => null,
-    describe: () => '',
     summarize: (value: number | null) => (value === null ? 'not known' : `${value} m`),
   });
   const show = (values: Record<string, number | null>, more?: Partial<CriterionSettings>) => {
@@ -807,7 +897,7 @@ describe('scoreCard', () => {
     expect(card.querySelector('.score-card-footnote')?.textContent).toBe('in Tampere');
     const withTrip = scoreCard(
       { place, result },
-      [{ ...inUse('shop'), footnote: () => 'no transfers' }],
+      [{ ...inUse('shop'), footnote: (_, trip) => trip ?? 'no transfers' }],
       { color: undefined, topShare: null },
       { trips: new Map([['shop', 'no transfers: Bus 8B']]) },
     );

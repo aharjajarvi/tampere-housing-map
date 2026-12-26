@@ -1,23 +1,27 @@
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl';
 import type { Coverage } from '../coverage';
+import { button, element } from '../dom';
 import type { LonLat } from '../geo';
 import type { Readout } from '../readout';
 import type { AreaScore } from '../score';
 import { scoreCard } from '../score/card';
-import { describeParts, describeResult } from '../score/view';
+import { describeResult } from '../score/view';
 import { Shelf } from '../shelf';
 import { strings } from '../strings';
 import { createSwitcher } from '../switcher';
 import { finnishDate } from '../time';
+import { createAddDialog } from './addDialog';
 import type { Geocoder } from './geocode';
 import { decodeText, localCsvStyle, mergeCsv, readCsv, toCsv } from './csvFile';
+import { createHomeEditor, type HomeEditor } from './editor';
 import { etuovi } from './etuovi';
+import { applyChange, type Change } from './fields';
 import { applyFilter, noFilter, type HomeFilter } from './filters';
-import { applyEdit, createHomeForm } from './form';
 import { saveFile } from '../saveFile';
-import { button, createHomesPanel, type HomeRow } from './panel';
+import { createHomesPanel, type HomeRow } from './panel';
 import {
   describeHome,
+  describePrice,
   describeRank,
   groupByPosition,
   isRightOfOccupancy,
@@ -27,10 +31,11 @@ import {
 } from './rank';
 import { oikotie } from './oikotie';
 import { describeReach, reachFrom } from './reach';
+import { revert } from './revert';
 import { isSameHome, mergeAds, parseListings } from './store';
-import { adLink, createHomesTable } from './table';
+import { createHomesTable } from './table';
 import { vuokraovi } from './vuokraovi';
-import type { Ad, AdReader, Listing } from './types';
+import type { AdReader, Listing } from './types';
 import { createVerdict, type VerdictControls } from './verdict';
 
 /** Ways of reading what the user pastes. Text from several sites can be pasted at once. */
@@ -63,6 +68,11 @@ export function addListings(
   let filter = noFilter;
   /** Of the selected home. The same home can be on two lists, with a note on each. */
   let verdict: { readonly key: string; readonly controls: VerdictControls } | null = null;
+  /** Of the selected home, while its facts are fields. */
+  let editing: { readonly id: string; readonly editor: HomeEditor } | null = null;
+  /** Of the selected home, drawn anew whenever its scores change. */
+  let editButton: HTMLElement | null = null;
+  /** The home that the next click on the map moves. */
   let picking: string | null = null;
   /** Addresses that remain to be looked up, while that goes on. */
   let searching = 0;
@@ -72,6 +82,8 @@ export function addListings(
   /** Found during this visit, also for homes on other lists. */
   const found = new Map<string, Pick<Listing, 'position' | 'accuracy'>>();
   let markers: Marker[] = [];
+  /** Homes that pass the filter, in the order of the list. */
+  let visible: readonly string[] = [];
 
   const switcher = createSwitcher({
     shelf: lists,
@@ -80,79 +92,106 @@ export function addListings(
     start: () => [],
     onSwitch() {
       stopPicking();
+      score.undo.clear();
       listings = lists.active.content;
       hasSearchFailed = false;
       if (!listings.some(({ id }) => id === selected)) score.showHome(null);
-      panel.foldImport(listings.length > 0);
       refresh();
+      table.sort();
       showAll();
       if (listings.some(isUnsearched)) void findAddresses();
     },
   });
 
-  const panel = createHomesPanel(score.homes, switcher.element, {
-    onAdd() {
-      stopPicking();
-      refresh();
-      form.add(score.priceKind);
+  const panel = createHomesPanel(score.homes, switcher.createChoice(), {
+    onAdd: () => addDialog.open(),
+    onSelect: (id) => select(id, true),
+    onPoint: highlight,
+    onTable: openTable,
+    onFilter: setFilter,
+    onKind: (kind) => score.setPriceKind(kind),
+    onRetry: () => void findAddresses(),
+  });
+  score.homes.prepend(switcher.warning);
+
+  const table = createHomesTable(switcher.createChoice(), {
+    onSelect: (id) => select(id, true),
+    onChange: editHome,
+    onAdd: addHome,
+    onRemove: removeHome,
+    onRemoveAll() {
+      if (!window.confirm(strings.confirmRemoveAll(listings.length))) return;
+      changeWithUndo([], strings.allRemoved);
     },
-    onImport: importAds,
-    onImportFile: (file) => void importCsv(file),
+    onPaste: () => addDialog.open(),
     onExport() {
       const { name } = lists.active;
       const text = toCsv(listings, localCsvStyle());
       saveFile(`${name} ${finnishDate()}.csv`, text, 'text/csv;charset=utf-8');
     },
-    onSelect: (id) => select(id, true),
-    onPoint: highlight,
-    onTable() {
-      // Notes are saved without drawing anything anew.
-      refresh();
-      table.open();
-    },
     onFilter: setFilter,
-    onRemoveAll() {
-      if (!window.confirm(strings.confirmRemoveAll(listings.length))) return;
-      stopPicking();
-      change([]);
-    },
-    onKind: (kind) => score.setPriceKind(kind),
-    onRetry: () => void findAddresses(),
-    onCancelPicking() {
-      stopPicking();
-      refresh();
+    onOpen: () => score.undo.hold(table.messages),
+    onClose: () => score.undo.hold(null),
+  });
+  const addDialog = createAddDialog({
+    onPaste: importAds,
+    onFile: (file) => void importCsv(file),
+    onType() {
+      openTable();
+      table.add();
     },
   });
+  document.body.append(table.element, addDialog.element, switcher.dialog);
 
-  const table = createHomesTable({
-    onSelect: (id) => select(id, true),
-    onRemove: remove,
-    onFilter: setFilter,
-  });
-  const form = createHomeForm({ onSave: saveAd });
-  document.body.append(table.element, form.element);
+  function openTable(): void {
+    stopPicking();
+    // Notes are saved without drawing anything anew.
+    refresh();
+    table.open();
+  }
 
-  /** Of the form. A home that is on the list already is not added again, but returned. */
-  function saveAd(ad: Ad, id: string | null): Listing | null {
-    if (id !== null) {
-      // Its address is in the names of the controls.
-      verdict = null;
-      change(listings.map((listing) => (listing.id === id ? applyEdit(listing, ad) : listing)));
-      void findAddresses();
-      return null;
-    }
-    const same = listings.find((listing) => isSameHome(listing, ad));
+  /** A home that is on the list already is not added again, but returned. */
+  function addHome(home: Listing): Listing | null {
+    const same = listings.find((listing) => isSameHome(listing, home));
     if (same) return same;
-    const merged = mergeAds(listings, [ad], { source: 'manual', today: finnishDate() });
-    const added = merged.listings.at(-1)?.id ?? null;
-    selected = added;
-    panel.foldImport(true);
-    addToList(merged.listings, new Set([ad.kind]), 1, strings.importResult(1, 0), false);
-    void findAddresses().then(() => {
-      // The user may have gone on to something else meanwhile.
-      if (added !== null && selected === added && score.isOpen) select(added, true);
-    });
+    change([...listings, home]);
+    void findAddresses();
     return null;
+  }
+
+  function editHome(id: string, next: Change): void {
+    // Its note or address may be in the controls.
+    if ('note' in next || 'address' in next) verdict = null;
+    const { address = '' } = listings.find((listing) => listing.id === id) ?? {};
+    changeWithUndo(
+      listings.map((listing) => (listing.id === id ? applyChange(listing, next) : listing)),
+      strings.wasChanged(next.address ?? address),
+    );
+    if ('address' in next) void findAddresses();
+  }
+
+  function removeHome(id: string): void {
+    const { address = '' } = listings.find((listing) => listing.id === id) ?? {};
+    changeWithUndo(
+      listings.filter((other) => other.id !== id),
+      strings.wasRemoved(address),
+    );
+  }
+
+  /** Saves the change, and offers to take it back without what is changed after it. */
+  function changeWithUndo(
+    next: readonly Listing[],
+    text: string,
+    onUndo: () => void = () => undefined,
+  ): void {
+    const before = listings;
+    change(next);
+    score.undo.offer(text, () => {
+      verdict = null;
+      onUndo();
+      change(revert(before, next, listings));
+      if (listings.some(isUnsearched)) void findAddresses();
+    });
   }
 
   function setFilter(next: HomeFilter): void {
@@ -175,7 +214,7 @@ export function addListings(
       known += merged.known;
     }
     if (added + known === 0) {
-      panel.showImported(strings.importNone, false);
+      addDialog.showResult(strings.importNone, false);
       return;
     }
     finishImport(next, kinds, added, strings.importResult(added, known));
@@ -187,12 +226,12 @@ export function addListings(
       text = decodeText(await file.arrayBuffer());
     } catch (error) {
       console.error(error);
-      panel.showImported(strings.csvFailed, false);
+      addDialog.showResult(strings.csvFailed, false);
       return;
     }
     const content = readCsv(text);
     if (!content || content.homes.length === 0) {
-      panel.showImported(strings.csvNone, false);
+      addDialog.showResult(strings.csvNone, false);
       return;
     }
     const { homes, skipped, unread } = content;
@@ -214,33 +253,19 @@ export function addListings(
     added: number,
     result: string,
   ): void {
-    addToList(next, kinds, added, result, true);
-    void findAddresses().then(showAll);
-  }
-
-  function addToList(
-    next: readonly Listing[],
-    kinds: ReadonlySet<Listing['kind']>,
-    added: number,
-    result: string,
-    /** Whether the text that was pasted has been read. */
-    isPasteDone: boolean,
-  ): void {
     // What was just added should be ranked.
     const [kind] = kinds;
     const needsKind = kind && !kinds.has(score.priceKind) ? kind : null;
-    panel.showImported(
-      needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result,
-      isPasteDone,
-    );
+    const text = needsKind ? `${result} ${strings.switchedToKind[needsKind]}` : result;
+    addDialog.showResult(text, true);
     // New homes have no rating yet, and should be seen.
     if (added > 0) filter = noFilter;
-    change(next);
+    const bringBackKind = score.keepPriceKind();
+    changeWithUndo(next, text, needsKind ? bringBackKind : undefined);
     if (needsKind) score.setPriceKind(needsKind);
-  }
-
-  function remove(id: string): void {
-    change(listings.filter((other) => other.id !== id));
+    score.showTab('homes');
+    table.sort();
+    void findAddresses().then(showAll);
   }
 
   function change(next: readonly Listing[]): void {
@@ -335,9 +360,11 @@ export function addListings(
         ...(unsure > 0 ? [strings.homesUnsure(unsure)] : []),
       ].join(' '),
     };
+    score.showHomeCount(listings.length);
     panel.show({
       rows: shown.map(toRow),
       hasHomes: listings.length > 0,
+      hasLists: lists.items.length > 1,
       filter: filterView,
       selected,
       messages: [
@@ -346,45 +373,59 @@ export function addListings(
         ...(!geocoder && listings.some(({ position }) => !position)
           ? [strings.noAddressSearch]
           : []),
-        ...(count === 0 && (listings.length === 0 || needsKind)
+        ...(count === listings.length || (count === 0 && needsKind)
           ? []
           : [score.isWaiting ? strings.scoreWaiting : strings.homesRanked(count, listings.length)]),
         ...(listings.some(isRightOfOccupancy) ? [strings.occupancyNote] : []),
-        ...(listings.length === 0 || score.hasDestinations ? [] : [strings.noDestinations]),
       ],
       needsKind,
       canRetry: hasSearchFailed,
-      picking: listings.find(({ id }) => id === picking)?.address ?? null,
     });
-    table.show(shown, selected, filterView, listings.length > 0, reachOf);
+    visible = shown.map(({ listing }) => listing.id);
+    table.show({
+      homes: ranked,
+      shown: new Set(visible),
+      filter: filterView,
+      selected,
+      kind: score.priceKind,
+      reachOf,
+      colorOf: ({ home }) => (home ? score.colorOf(home) : undefined),
+      remarkOf: describeRemark,
+    });
     showMarkers(groupByPosition(shown));
     showSelected();
   }
 
-  function toRow({ listing, home, rank, range }: RankedHome): HomeRow {
-    const { id, address, position, accuracy, rating } = listing;
+  function toRow(ranked: RankedHome): HomeRow {
+    const { listing, home, rank } = ranked;
+    const { id, address, rating } = listing;
     const status = home?.scored.result;
+    const trip = home && score.firstTrip(home.scored, home.criteria);
     return {
       id,
       rank,
-      range: range && range.from !== range.to ? strings.rankRange(range.from, range.to) : null,
       address,
-      facts: describeHome(listing, true),
+      facts: [describePrice(listing), ...(trip === null ? [] : [trip])].join(' · '),
       result:
         status?.status === 'scored'
           ? String(Math.round(status.score))
           : status
             ? describeResult(status)
             : '',
+      color: home ? score.colorOf(home) : undefined,
       rating,
-      remark: !position
-        ? strings.notOnMap
-        : accuracy === 'street'
-          ? strings.streetOnly
-          : !home && !score.isWaiting && listing.kind === score.priceKind
-            ? strings.outsideHomes
-            : null,
+      remark: describeRemark(ranked),
     };
+  }
+
+  /** What is missing or not exact. */
+  function describeRemark({ listing, home }: RankedHome): string | null {
+    const { position, accuracy, kind } = listing;
+    if (!position)
+      return searching > 0 && isUnsearched(listing) ? strings.lookingUp : strings.notOnMap;
+    if (accuracy === 'street') return strings.streetOnly;
+    const isScored = home !== null || score.isWaiting || kind !== score.priceKind;
+    return isScored ? null : strings.outsideHomes;
   }
 
   function showMarkers(groups: readonly (readonly RankedHome[])[]): void {
@@ -394,59 +435,72 @@ export function addListings(
       const [best] = group;
       const position = best?.listing.position;
       if (!best || !position) return [];
-      const element = document.createElement('div');
-      element.className = 'home-marker';
-      element.classList.toggle('is-top', best.rank !== null && best.rank <= TOP_COUNT);
-      element.classList.toggle('is-street', best.listing.accuracy === 'street');
-      element.classList.toggle('is-out', best.listing.rating === 'no');
-      element.dataset.ids = group.map(({ listing }) => listing.id).join(' ');
-      element.textContent = `${best.rank ?? '–'}${group.length > 1 ? '+' : ''}`;
+      const dot = element('div', 'home-marker');
+      dot.classList.toggle('is-top', best.rank !== null && best.rank <= TOP_COUNT);
+      dot.classList.toggle('is-street', best.listing.accuracy === 'street');
+      dot.classList.toggle('is-out', best.listing.rating === 'no');
+      dot.dataset.ids = group.map(({ listing }) => listing.id).join(' ');
+      dot.textContent = `${best.rank ?? '–'}${group.length > 1 ? '+' : ''}`;
       // The best lie on top.
-      element.style.zIndex = String(groups.length - index);
-      element.addEventListener('mouseenter', () => score.previewTrips(position));
-      element.addEventListener('mouseleave', () => score.previewTrips(null));
-      element.addEventListener('click', (event) => {
+      dot.style.zIndex = String(groups.length - index);
+      dot.addEventListener('mouseenter', () => score.previewTrips(position));
+      dot.addEventListener('mouseleave', () => score.previewTrips(null));
+      dot.addEventListener('click', (event) => {
         // While picking, the map wants to know about the click.
-        if (picking !== null) return;
+        if (map.getCanvasContainer().classList.contains('picking')) return;
         event.stopPropagation();
         const next = group.findIndex(({ listing }) => listing.id === selected) + 1;
         select((group[next] ?? best).listing.id, false);
       });
-      return [new Marker({ element }).setLngLat(position).addTo(map)];
+      return [new Marker({ element: dot }).setLngLat(position).addTo(map)];
     });
     highlight(selected);
   }
 
   function highlight(id: string | null): void {
     for (const marker of markers) {
-      const element = marker.getElement();
-      const isIt = (element.dataset.ids ?? '').split(' ').includes(id ?? selected ?? '');
-      element.classList.toggle('is-selected', isIt);
+      const dot = marker.getElement();
+      const isIt = (dot.dataset.ids ?? '').split(' ').includes(id ?? selected ?? '');
+      dot.classList.toggle('is-selected', isIt);
     }
   }
 
   const deselect = () => {
     selected = null;
+    editing = null;
     if (score.isOpen) refresh();
   };
 
   function select(id: string, isFromList: boolean): void {
+    if (editing?.id !== id) editing = null;
     selected = id;
     refresh();
     const position = listings.find((listing) => listing.id === id)?.position;
-    if (!isFromList) panel.scrollTo(id);
-    else if (position) score.flyTo(position);
+    if (isFromList && position) score.flyTo(position);
   }
 
-  function showSelected(): void {
-    const found = ranked.find(({ listing }) => listing.id === selected);
-    if (!found) return;
-    const { listing, home } = found;
-    const rank = describeRank(found);
-    const { id, address, url, position, accuracy } = listing;
-    const result = home ? describeResult(home.scored.result) : strings.scoreIncomplete;
-    const reach = reachFrom(coverage)?.(listing);
-    const actions: HTMLElement[] = [];
+  function edit(listing: Listing): void {
+    const { id } = listing;
+    stopPicking();
+    const editor = createHomeEditor(listing, {
+      onChange: (next) => editHome(id, next),
+      onDone() {
+        editing = null;
+        refresh();
+        editButton?.focus();
+      },
+    });
+    editing = { id, editor };
+    refresh();
+    editor.element.querySelector<HTMLElement>('input')?.focus();
+  }
+
+  function controlsOf(listing: Listing): HTMLElement {
+    const { id } = listing;
+    if (editing?.id === id) {
+      editing.editor.show(listing);
+      return editing.editor.element;
+    }
     const key = `${lists.active.id} ${id}`;
     if (verdict?.key !== key) {
       const controls = createVerdict(listing, {
@@ -456,24 +510,29 @@ export function addListings(
       verdict = { key, controls };
     }
     verdict.controls.show(listing.rating);
-    if (url !== null) actions.push(adLink(url));
-    actions.push(
-      button(strings.editHome, () => {
-        stopPicking();
-        refresh();
-        const current = listings.find((other) => other.id === id);
-        if (current) form.edit(current);
-      }),
-      button(position ? strings.moveOnMap : strings.setOnMap, () => startPicking(id)),
-      button(strings.removeHome, () => remove(id)),
-    );
+    return verdict.controls.element;
+  }
+
+  function showSelected(): void {
+    const found = ranked.find(({ listing }) => listing.id === selected);
+    if (!found) return;
+    const { listing, home, range } = found;
+    const rank = describeRank(found);
+    const { id, address, url, position, accuracy } = listing;
+    const reach = reachFrom(coverage)?.(listing);
+    const at = visible.indexOf(id);
     const note = !position
       ? strings.notOnMapNote
       : accuracy === 'street'
         ? strings.streetOnlyNote
         : null;
+    editButton = button(strings.editHome, () => {
+      const current = listings.find((other) => other.id === id);
+      if (current) edit(current);
+    });
     score.showHome(
       {
+        key: id,
         title: address,
         ...(position ? { position } : {}),
         facts: [
@@ -481,29 +540,65 @@ export function addListings(
           ...(reach ? [strings.reachFact(reach.text, coverage.placeCount)] : []),
           ...(note === null ? [] : [note]),
         ].join('. '),
-        result:
-          rank === null ? result : `${result}, ${strings.homeRank(rank, countRanked(ranked))}`,
-        parts: home ? describeParts(home.scored, home.criteria) : [],
-        controls: verdict.controls.element,
-        actions,
+        scored: home?.scored ?? null,
+        criteria: home?.criteria ?? [],
+        color: home ? score.colorOf(home) : undefined,
+        ...(home
+          ? {}
+          : {
+              problem:
+                position && score.isWaiting
+                  ? strings.scoreWaiting
+                  : listing.kind === score.priceKind
+                    ? strings.noScore
+                    : strings.homesNeedKind[listing.kind],
+            }),
+        ...(rank === null
+          ? {}
+          : {
+              standing: {
+                text: strings.homeRank(rank, countRanked(ranked)),
+                note: range && range.from !== range.to ? strings.rankRangeNote : null,
+              },
+            }),
+        ...(at < 0
+          ? {}
+          : {
+              step: {
+                at: at + 1,
+                of: visible.length,
+                go(by) {
+                  const next = visible[(at + by + visible.length) % visible.length];
+                  if (next !== undefined) select(next, true);
+                },
+              },
+            }),
+        controls: controlsOf(listing),
+        isEditing: editing?.id === id,
+        actions: [
+          editButton,
+          ...(url === null ? [] : [adLink(url)]),
+          button(position ? strings.moveOnMap : strings.setOnMap, () => startPicking(id)),
+          button(strings.remove, () => removeHome(id)),
+        ],
       },
       deselect,
     );
   }
 
   function startPicking(id: string): void {
+    const { address = '' } = listings.find((listing) => listing.id === id) ?? {};
     picking = id;
-    score.pick((position: LonLat) => {
+    score.pick(strings.clickHome(address), (position: LonLat) => {
       picking = null;
-      update(id, { position, accuracy: 'user' });
+      editHome(id, { position, accuracy: 'user' });
     });
-    refresh();
   }
 
   function stopPicking(): void {
     if (picking === null) return;
     picking = null;
-    score.pick(null);
+    score.stopPicking();
   }
 
   readout.addExclusive(({ originalEvent: { target } }) => {
@@ -542,16 +637,7 @@ export function addListings(
       },
     );
   });
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || picking === null) return;
-    stopPicking();
-    refresh();
-  });
-
-  if (listings.length > 0) {
-    score.showTab('homes');
-    panel.foldImport(true);
-  }
+  if (listings.length > 0) score.showTab('homes');
   score.onChange(refresh);
   coverage.onChange(() => {
     if (score.isOpen) refresh();
@@ -559,6 +645,14 @@ export function addListings(
   refresh();
   // The engine may have been off when the homes were imported.
   if (listings.some(isUnsearched)) void findAddresses();
+}
+
+function adLink(url: string): HTMLAnchorElement {
+  const link = element('a', '', strings.openAd);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
 }
 
 function countRanked(homes: readonly RankedHome[]): number {

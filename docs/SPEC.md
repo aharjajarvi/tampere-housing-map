@@ -3,6 +3,7 @@
 Status: draft 1, 25 December 2026. Phases 0 to 5 are implemented.
 Of the area score (FR-7, section 6.7), the panel, travel time, price,
 closeness to nature and shops, and the best places are built.
+Its interface is that of section 6.10 (FR-9).
 
 ## 1. Purpose
 
@@ -37,8 +38,8 @@ the same map.
 - Live or historical traffic.
 - Automated scraping of listing sites.
 - Multi-user features, accounts, public hosting.
-- Mobile-first layout. The tool must be usable on a phone browser but is designed
-  for a desktop screen.
+- Mobile-first layout. The tool must be usable on a phone browser (with the map in
+  view, 6.10) but is designed for a desktop screen.
 
 ## 3. Context
 
@@ -119,7 +120,7 @@ Priority: **M** must, **S** should, **C** could.
 | ID | Pri | Requirement |
 |---|---|---|
 | FR-6.1 | M | A listing is a map marker with price, size, rooms, type and a link to the original ad. |
-| FR-6.2 | M | The user can add a listing by hand from an address, with a link and details if wanted, and edit any listing. |
+| FR-6.2 | M | The user can add a listing by hand from an address, with a link and details if wanted, and edit any listing, in the table or in its details (FR-9.8). |
 | FR-6.3 | S | The homes of a list can be exported to a CSV file for a spreadsheet, with the user's ratings and notes, and imported from one. Importing an edited export updates the homes. |
 | FR-6.4 | S | Each listing shows its travel time to the current origin and its area price. |
 | FR-6.5 | S | Filter listings by price, size and by being inside the current coverage area. Ranks stay as they are. |
@@ -135,7 +136,7 @@ Priority: **M** must, **S** should, **C** could.
 | ID | Pri | Requirement |
 |---|---|---|
 | FR-7.1 | M | Colour every residential hexagon by a score from 0 to 100 that combines the criteria in use. |
-| FR-7.2 | M | Up to four destinations, set on the map and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
+| FR-7.2 | M | Up to four destinations, set by address or on the map (FR-9.5) and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
 | FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
 | FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
 | FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop, comprehensive school, daycare, health centre or hospital, and pharmacy. |
@@ -145,15 +146,13 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.7 | M | Changing weights, values or switches updates the map without a new routing request. |
 | FR-7.8 | M | Hovering shows the score and, for each criterion, its real value and points. |
 | FR-7.9 | M | Places that lack a value for a criterion in use are drawn as "incomplete", say what is missing, and are not ranked. |
-| FR-7.10 | S | A list of the ten best places, spread out rather than adjacent; selecting one moves the map there. |
+| FR-7.10 | S | A list of the ten best areas (FR-9.6); selecting one moves the map there. |
 | FR-7.11 | S | Settings and destinations survive a reload. They stay in the browser and out of the page address. |
 | FR-7.13 | S | The panel tells where each kind of data comes from, whether it is on this computer or online, and when a routing engine does not answer. |
-| FR-7.15 | S | The panel is split into three parts, of which one is open at a time: homes, areas and criteria. A routing engine that does not answer is reported in all of them. |
-| FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in every part of the panel. Profiles can be exported to a file and imported. |
+| FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in the results. Profiles can be exported to a file and imported. |
 | FR-7.17 | S | Each of the best places tells whether it stays one when any one weight is moved a step, or which criteria it depends on. |
 | FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and by car, and lists their legs; resting the pointer on one previews them. |
 | FR-7.19 | S | The hover box tells the number of transfers to each destination and, with an engine of one's own, the lines used. |
-| FR-7.12 | M | The score has its own panel, opened with one button and closed by default. While it is closed, the rest of the interface looks as it does without the score. |
 
 ### 4.8 Services (FR-8, Phase 11)
 
@@ -162,6 +161,25 @@ Priority: **M** must, **S** should, **C** could.
 | FR-8.1 | S | A layer of grocery shops, daycares, comprehensive schools, upper secondary and other schools, health centres and hospitals, and pharmacies. Each type can be hidden. Off at first. |
 | FR-8.2 | S | Selecting a place shows its name, type, address and web page as far as known, a school's grades and a daycare's evening or shift care, and offers it as the chosen place. |
 
+### 4.9 Find places in one panel (FR-9, Phase 13)
+
+Section 6.10 has the design. These took the place of FR-7.12 and FR-7.15.
+
+| ID | Pri | Requirement |
+|---|---|---|
+| FR-9.1 | M | Find places takes the place of the left panel and shows one view at a time: results, details of a home or area, or what matters. Closed, the rest of the interface looks as it does without it. |
+| FR-9.2 | M | The results begin with a short summary of what counts, followed by the homes or areas. Import and export do not come before them, and filters are folded away until asked for. |
+| FR-9.3 | M | Selecting a home or area shows its details at full height, with ways back to the results and on to the previous and next one. |
+| FR-9.4 | M | Each criterion in use takes one card with its weight from 1 to 5. Its limits and other settings open on request, and their names tell what they do. |
+| FR-9.5 | S | A destination can be set by searching for an address, with an engine of one's own, or by a click on the map. |
+| FR-9.6 | S | Each postal area is at most once among the ten best areas, by its best place. The list can be limited to Tampere. |
+| FR-9.7 | S | Without a destination, the results ask for one first. The question can be passed over. |
+| FR-9.8 | M | Homes are edited directly in the table's cells, and added there, without opening a home first. Scores follow at once and rows stay in place. All facts of a home can also be edited in its details. |
+| FR-9.9 | S | Removing, editing, importing and resetting can be undone once. |
+| FR-9.10 | S | There is no general menu: each control is where it is used, and the profile can be switched in the results. |
+| FR-9.11 | S | In narrow windows the panel is a sheet at the bottom, and the map stays in view above it. |
+| FR-9.12 | S | A routing engine that does not answer is reported in every view. |
+
 ## 5. Non-functional requirements
 
 - **Local-first.** Runs with `npm run dev`. No account, no server to deploy.
@@ -169,7 +187,7 @@ Priority: **M** must, **S** should, **C** could.
   double-click. It needs no installation, administrator rights, Docker or Node.js.
 - **Responsiveness.** Slider changes re-shade within 100 ms. A new origin or
   departure shows coverage within 3 s on a normal connection.
-- **Fast scoring.** Changing a weight or value updates the score within 200 ms.
+- **Fast scoring.** Changing a weight or value, or editing a home, updates the score within 200 ms.
 - **Reproducible data.** One command rebuilds `data/processed/` from public sources.
 - **Polite client.** Routing requests are debounced, cached per origin and
   departure, and cancelled when superseded.
@@ -388,7 +406,7 @@ Permitted ways for listing data to enter:
 
 1. **Text the user has copied** from a results page and pasted (built: `vuokraovi.ts`,
    `oikotie.ts`, `etuovi.ts`).
-2. **Manual entry** by the user (FR-6.2; built: `form.ts`).
+2. **Manual entry** by the user (FR-6.2; built: `fields.ts`, `table.ts`, `editor.ts`).
 3. **File import** of JSON or CSV the user has prepared (FR-6.3; built: `csvFile.ts`).
 4. **The user's own alert emails**, parsed from files the user exports.
 5. **A licensed feed or API**, if a listing site grants access.
@@ -416,13 +434,11 @@ of 24 Oikotie ads tried, 17 were found among 50 Vuokraovi ones. So a home whose
 rent or price has changed is added again. A floor written "4" is the same as "4/5". Of 24
 Oikotie sale ads tried, 9 were found among 18 Etuovi ones.
 
-**Form** (`form.ts`). "Add by hand" opens it empty, and "Edit" in a home's details filled in. Only street
-and municipality are needed. A link is kept but never opened, and must start with `https://`. Numbers may
-have a comma or a point and at most two decimals; "99.000" is refused, as it can mean two things. A home that is
-on the list already (see "Adding more") is not added; the form offers to edit it instead, with what was typed. When
-editing, an emptied field clears the value, one left alone keeps it exactly, and a changed address is looked up
-again. Pasting the ad later can bring its own details back, or add the home again if its price or size
-was changed and there is no link; the form says so.
+**Editing by hand** (`fields.ts`). The table and the details have the same fields, with the same rules (6.10). Only the street
+is needed. A link is kept but never opened, and must start with `https://`. Numbers may have a comma or a point and at most
+two decimals; "99.000" is refused, as it can mean two things. An emptied field clears the value, one left alone keeps it
+exactly, and a changed address is looked up again. Pasting the ad later can bring its own details back, or add the home again
+if its price or size was changed and there is no link; the details say so.
 
 **CSV files** (`csvFile.ts`). An export has one row for each home of the list, rated "no" or not, with
 the columns `address, kind, price, area_m2, rooms, layout, floor, floors, type, built, free, rating, note,
@@ -477,9 +493,8 @@ and rents have limits of their own; the fields show those of the kind being scor
 asked for stays in view, and the app tells how many do. The payment for a right of occupancy does not count
 as a price. While travel times are loading or missing, "within reach" hides nothing.
 
-**Table.** "Compare in a table" opens all homes over the map (`table.ts`): rank, score, rating, price, size,
-€/m², difference from the area's average, rooms, floor, year, when free, and a column for each
-criterion in use, the travel time from the chosen place when there is one, and the note. Any column sorts; unknown values go last. The average is of non-subsidised
+**Table.** All homes over the map (`table.ts`, 6.10): their facts in fields, or what follows from them: rank, difference from the area's
+average, a column for each criterion in use, and the travel time from the chosen place when there is one. Any column sorts; unknown values go last. The average is of non-subsidised
 homes (*vapaarahoitteiset*), or an estimate, and the ads do not say which kind they are.
 
 The table is as wide as its columns need, up to the width of the window.
@@ -734,14 +749,15 @@ would give nearly every place full points.
 
 Traffic allowance: 20 % extra; parking: 3 minutes, both to be adjusted by the user. The
 20 % matches light traffic in three trips compared with Google Maps (see
-`PLAN.md`); rush hour needs more. Parking is a guess. All "rule out" switches start off.
+`PLAN.md`); rush hour needs more. Parking is a guess. The switches that leave places out start off, except for a new
+destination (6.10). "Ideal", "unacceptable" and "rule out" are the words of this section and the code; the app's are in 6.10.
 
 **Public transport times.** The engine's time for one arrival includes the wait at the
 destination until exactly that minute. A place whose train gets in 25 minutes early would
 look 25 minutes farther. The score therefore takes the best trip that arrives within the
 hour before the set time, from leaving home to getting there. A trip up to 3 minutes longer
-than the shortest is preferred when it arrives later. The wait from then to the set time is
-shown in the details and the hover box, but does not affect the score. So a place with one
+than the shortest is preferred when it arrives later. The wait from then to the set time does
+not affect the score; the details and the hover box show when the trip starts and ends. So a place with one
 good train an hour can score the same as one with a tram every few minutes; only the wait
 tells them apart.
 
@@ -793,25 +809,15 @@ cut-off road. A second request then tries seven points spread over each such hex
 takes the middle time. Those still without one are incomplete. To Keskustori that leaves
 6 of 8,582 (counted when the limit was 60 minutes).
 
-**Its own panel.** The existing panel on the left gains only one button, "Find places".
-It opens a second panel on the right, about 360 px wide, that scrolls by itself. It is
-not a dialog over the map: the map between the panels stays visible and usable, because
-the point of moving a slider is to see the map change. In windows narrower than 900 px
-the panel covers the left one instead. From top to bottom it holds:
+**Its own panel.** It takes the place of the left one, and the map beside it stays in use, because the point of moving a slider
+is to see the map change. Section 6.10 describes it. A few rules of what it holds:
 
-1. **Data**: one line that says whether scores use only this computer, opening to a list of
-   every source with where it is and its date (`src/score/sources.ts`).
-2. **Destinations**: one card each, with name, remove, and "Travel by": public transport,
-   car, both, or not counted. Only the weight, limits and allowances of that choice show,
-   and the arrival time only for public transport;
-   "Add destination", after which the next click on the map sets the place. Below the cards, the day of the timetable;
-3. **Criteria**: green areas, forests, lakes, shops, price and availability: one row each, with a switch and a weight slider. Opening a row shows
-   its ideal and unacceptable values and "rule out beyond this". A closed row sums them
-   up, for example "Ideal 15, unacceptable 45 min". "Looking for a home", above price
-   and availability, sets for both whether to buy or rent, and the dwelling type; a change
-   sets that choice's own starting limits. A new destination starts with public transport on and the car off.
-4. **Best places**: the ten best with their scores.
-5. **Legend**, and "Reset to starting values", which keeps the destinations.
+- The data line tells whether scores use only this computer, and opens to a list of every source with where it is and its date
+  (`src/score/sources.ts`).
+- A destination travels by public transport, car, both, or is not counted. Only the weight, limits and allowances of that choice show, and
+  the arrival time only for public transport. A new one starts with public transport on and the car off.
+- To buy or rent, and the dwelling type, are set for both price and availability; a change sets that choice's own starting limits.
+- "Reset to starting values" keeps the destinations.
 
 An unacceptable value must be higher than the ideal one; otherwise the field is marked
 and the last valid values stay in use.
@@ -835,21 +841,20 @@ bars have one colour, since their length says it. A missing value has a dashed, 
 a value that rules the place out is in the warning colour.
 Below the shop's distance is its name. Below the availability of homes to buy is
 the number of sales over the three years. "≈" marks estimated prices.
-Where they come from, and other details, are in the panel after a click (`src/score/card.ts`).
+Where they come from, and other details, are in the panel after a click, below the same bars (`src/score/card.ts`).
 
-**Best places.** Take the highest score, skip everything within 1 km of it, and
-repeat until there are ten. Each is named by its postal area.
+**Best areas.** Each postal area is ranked by its best hexagon, and the ten best are listed (`src/score/best.ts`), in Tampere only or in the whole region.
 
 **Does the ranking hold?** Weights are matters of taste, so a rank that hangs on one of them means
 little. Every weight in use is moved one step down and one up, one at a time, within 1 to 5;
-limits, switches and values stay. A best place is "steady" when a best place is found within
-1 km of it every time. Otherwise it names the criteria that move it out. One criterion
+limits, switches and values stay. A best area is "steady" when it is among the ten
+every time. Otherwise its details name the criteria that move it out. One criterion
 alone gives no verdict, as its weight changes nothing. Points are known already, so nothing
 is assessed anew: 28 tries over all hexagons, with four destinations by both ways of travel, take about
 0.1 s, and start only when settings have rested for 0.15 s. A change of 20 %, tried first, made
 nearly everything look steady. Estimated prices get no try of their own although they can be further off
 (above): few of the best 3 % of places have one, 4 to 9 % when tried, and those are marked
-"price estimated".
+with "≈".
 
 **The trip behind a time.** Shown for the selected place or home, for each destination that counts by public
 transport, on an engine of one's own (`src/score/trips.ts`). The arrival asked for is the set time less
@@ -930,6 +935,140 @@ included, so they would seem to be lost. The engine answers on this computer onl
 **Newer data.** The package does not update itself. A new one replaces the folder; profiles and homes stay in the
 browser, as the address is the same. The timetables end when Nysse's feed does.
 
+### 6.10 Find places in one panel
+
+Status: built 26 December 2026 (Phase 13).
+A clickable mockup with made-up homes is in `docs/mockups/find-places.html`. Where the two differ, this text holds.
+
+**Why.** The first panel was a form, a list of results and a page of details at once, in 360 px. With five homes,
+the list of homes started below the middle of the window, and the details of one left two small
+scrolling areas. The scoring stayed as it was (6.7); what changed is where things are, and how homes are edited.
+
+**One panel, one view at a time.** "Find places" takes the place of the left panel, at the same spot and 360 px wide,
+and "Map" brings the left panel back. Opening and closing hide and restore layers as now (6.7). There are three views, each
+as high as it needs, up to the window:
+
+| View | Opened by | Left by |
+|---|---|---|
+| Results | "Find places" | "Map" |
+| Details of a home or area | A click on it in the list, table or map | "Results", or Esc |
+| What matters | "Edit", or a click on the summary | "Done", or Esc |
+
+Going back to the results keeps their tab, filters and scroll position, and puts the focus on the home or area that was open.
+Esc first closes an open dialog or stops waiting for a click on the map.
+
+**What shows in every view.** A routing engine that does not answer, with "Try again" (FR-9.12). Messages about homes, such as those of
+the other kind of price (6.4), show in the results.
+
+**No general menu.** Each control is where it is used:
+
+| Control | Place |
+|---|---|
+| Choosing a profile, saving one as new, managing profiles | A dropdown beside the title of the results |
+| Choosing a list of homes, adding one, managing lists | The top of the homes table; also above the homes in the results when there is more than one list |
+| Pasting ads, importing CSV, adding by hand | "Add homes" above the homes; "Paste ads" and "Add a home" in the table |
+| Exporting CSV | The bottom of the table |
+| Reset to starting values, data sources | The end of "What matters" |
+| Language | The left panel, as now |
+
+"Manage" opens a dialog to rename, delete, export and import, with the rules of 6.4.
+
+**Results.**
+
+1. A summary of what counts: each destination with its limit, for example "Work ≤ 45 min", then the other criteria by their short names, and "Edit".
+   The sign ≤ is used only when places over the limit are left out; otherwise it is "Work ~ 45 min".
+2. Two tabs, "My homes" with their number, and "Areas". It opens on the homes when there are any, else on the areas.
+3. *My homes:* one row each, with rank, address, price, size, the time to the first destination, the rating, and the score with its colour.
+   Remarks such as "not on the map" are in the row. "Filter" opens the filters of 6.4 and tells how many are in use. Above the list are "Add homes" and "Table".
+4. *Areas:* the ten best postal areas, each by its best hexagon (FR-9.6). "Only in Tampere" is on at first, lasts for the visit, and
+   limits this list only, not the map. A row has the time to the first destination, the price, marked when estimated, and the score.
+
+An area is "steady" (6.7) when the same postal area is among the ten every time a weight is moved. This takes the place of the 1 km rule, with the
+list limited to Tampere or not as it is shown.
+
+**First use.** Without a destination, the best places are those with the nicest surroundings, however far away: with the starting values, first is
+the centre of Valkeakoski. So while a profile has no destination, the results ask "Where do you go often?" in place of the list, with the search and the map below.
+"Go on without one" shows the list at once, and the choice is kept with the profile. Homes that were saved earlier are listed below the question, never hidden by it.
+
+**Setting a destination.** By address, or by a click on the map as now; both are always offered when both work. The search follows the rules
+of 6.4: it asks only an engine of one's own, so without one there is only the click. It starts from the third letter, 0.3 s after the last key, cancels the
+earlier request, and offers up to five places to choose from. Places near the centre of Tampere are preferred, those outside the study area left out,
+and names that begin as typed come first (`src/routing/placeSearch.ts`). It never picks one by itself, unlike the search for homes, whose rules for an exact match stay.
+The chosen name becomes the destination's name, which can be changed. After that "What matters" shows with the destination's card open, also when it
+answered the first question.
+
+**Details.**
+
+- "Results", the position in the list ("3 of 12"), and buttons to the previous and next one, in the order of the list.
+- Name, facts, score and rank. For a home, its rating and note; the note's field keeps what 6.4 says of it.
+- "Why this score": the short name, bar and value of each criterion, drawn by the code of the hover card (6.7). What the card has no room for goes
+  below the value: where an estimated price comes from, the name of the shop, the wait.
+- Public transport is told as departure, arrival and minutes, "7:13–7:52, 39 min". The arrival is the set time less the wait, and the departure is
+  the arrival less the travel time, so no request is needed. This replaces "39 min, then about 57 min wait", which was read as a mistake.
+- "Route" unfolds the trips of 6.7. They are drawn on the map whether it is open or not.
+- The rank's range, or whether the area is steady and what it depends on, with its explanation.
+- For a home: "Edit", "Open the ad", "Move on the map" and "Remove".
+
+A click on a hexagon opens its details also when it is not among the ten best; then there is no position, and no previous or next.
+
+**What matters.** Three groups: "Where you go often", "Nearby, on foot" and "Home". One card for each criterion in use, with its name, its limit in a few words, and
+the weight as a slider from 1 to 5 with its number, all on one line. Opening the name shows the rest, one card at a time:
+
+| Group | In the opened card |
+|---|---|
+| Where you go often | Name, "Travel by", arrival time; for each way in use the two values and "Leave out"; for the car traffic and parking |
+| Nearby, on foot | The two values, "Leave out", and the notes on daycares and schools |
+| Home | To buy or rent and the dwelling type; the two values, "Leave out", and estimates for the price; availability as a card of its own |
+
+A destination that counts by both ways has a slider for each, in the opened card; its closed card shows them as text. The day of the timetable is one for all destinations, below them.
+"Ideal" is called "Full points up to" and "Unacceptable" "No points from", since a place beyond the latter is not left out unless asked. For availability, where more is better, they are
+"Full points from" and "No points up to". "Rule out" is called "Leave out places over 45 min".
+
+A new destination starts with "Leave out" on. A destination with a limit that does nothing is hard to understand: a home 45 minutes away, at the limit, was ranked first.
+Profiles saved earlier keep their switches, and other criteria start with it off, as now.
+
+The map and scores follow each change, as now. The legend is on the map, at the lower right, so that it shows in every view.
+
+**Editing homes in the table.** The table (`table.ts`) opens over the map, as now, and its cells are fields. There is no edit mode and nothing to save.
+Two sets of columns keep it narrow; both begin with address, score and rating, and end with "Show" and "Remove":
+
+| Set | Columns | Can be edited |
+|---|---|---|
+| Edit facts | Price, size, €/m², rooms, floor, built, free, note | All but €/m² |
+| Compare distances | Rank and range, difference from the area's average, travel time from the chosen place, each criterion in use | None |
+
+The other facts, sale or rent, layout, type and link, are edited in the details.
+
+- **Saving.** A cell is saved when it is left or on Enter. An emptied cell clears the value, except the address.
+- **Keys.** Tab goes right, Enter down, Shift with either the other way. Esc brings back what was in the cell; pressed again, it closes the table.
+- **Order.** Editing never moves a row. Rows are sorted when the table opens, when a title is clicked and when filters change. The score and €/m² of the row
+  change at once, and so do the map and the results.
+- **Checks** are those of the form today (6.4). A value that makes no sense is marked and not saved, with the reason below the table; the last valid one stays in use.
+- **Address.** One cell, "Street 5, District, Municipality". When the last part is no municipality of the study area, Tampere is added. A changed address is looked up as in 6.4,
+  and the row tells while that goes on and when nothing is found. Correcting only the district does not move the home.
+- **Adding.** "Add a home" adds an empty row at the end, with the kind of price that is scored. It is saved once it has an address. If it repeats a home on the list, it is not saved, and that home's row is pointed out.
+
+**Editing in the details.** "Edit" turns the details into fields, with all facts of the home, saved and checked by the same code as the table. It is the way to edit on a phone. A note there
+warns about pasting the ad again (6.4).
+
+**Undo.** Removing a home, criterion or destination, editing a home, pasting or importing homes, and resetting can each be undone once: a message tells what was done, with "Undo". It stays
+for at least 10 seconds, or in the table until the next change, and while it has the pointer or focus. Undoing brings back everything, ratings and notes included. There is no history of
+earlier steps. Removing all homes, deleting a list or profile, and replacing notes from a file still ask first.
+
+**Phones.** In windows narrower than 760 px, both the left panel and Find places become a sheet at the bottom. Find places has three heights, changed by dragging or tapping its handle: a strip, half the
+window at first, and nearly all of it. The map moves so that what is selected is in the part that shows. Fields and buttons are at least 34 px high, and text in fields is 16 px, below which
+phones zoom in. The table scrolls sideways with the address in place. The tool is still designed for a desktop screen (section 2).
+The map's credits would cover most of what is left of it, so they fold after 5 seconds behind the usual "i" button. The summary is one line that scrolls sideways, and the table
+leaves setting filters to the results.
+
+**Accessibility.** Changing views moves the focus to the new view's title. Messages and undo are announced. Cells are named by column and home. Bars have their points as text. Colour is never the only sign: scores are written out, and places left out say so.
+
+**Look.** As now: the browser's own buttons and fields, grey cards, underlined tabs and the colours of `src/style.css`. While Find places is open, the timetable's lines are drawn at three quarters of their opacity, and fainter while a trip is drawn (`setFaded`).
+
+**Code.** `src/score/panel/` has a module for each view and one for the address search; `src/listings/panel.ts` gives the homes tab, and `table.ts` and `editor.ts` share `fields.ts`. `src/sheet.ts` has the heights on phones.
+`src/undo.ts` keeps the last change, and `src/listings/revert.ts` takes one back without what has changed since. What is stored stays readable: homes, lists and criteria keep their form, and profiles get one new, optional entry, whether the first question was passed over. Exported files of either age can be imported.
+Every text is in English and Finnish.
+
 ## 7. Processed data files
 
 | File | Content |
@@ -972,6 +1111,8 @@ browser, as the address is the same. The timetables end when Nysse's feed does.
 | D15 | Walks between stops and hexagons are worked out ahead, by the engine's own data script | They do not depend on time; asking for them with every departure took 6 to 15 s instead of 0.1 s |
 | D16 | Texts in typed modules without a translation library; a change of language reloads the page | Two languages need no more, and nothing has to be drawn again piece by piece |
 | D17 | MOTIS serves the packaged app, started by a batch file | One program for both, nothing to install, and no second language or runtime; Electron or a bundled Node.js would only add size |
+| D18 | Find places in one panel with one view at a time, in place of a second panel with tabs (Phase 13) | Setting up, browsing and looking closely are done one after another; each gets the full height, and the map more room |
+| D19 | Homes are edited in the table itself, saved cell by cell, with undo (Phase 13) | Correcting several homes should not take opening each; undo costs less than a question before every change |
 
 ## 9. Known limitations and risks
 
@@ -1033,3 +1174,4 @@ browser, as the address is the same. The timetables end when Nysse's feed does.
 5. Resolved: the user's own routing engine finds the addresses of homes (6.4).
 6. Phase 7: are the starting values and weights in 6.7 right for the user?
 7. Phase 7: which shops matter besides grocery shops, if any?
+8. Phase 13: should new destinations leave out places over their limit from the start (6.10)? Designed so, and to be judged in use.

@@ -9,18 +9,17 @@ type Describe = (event: MapMouseEvent) => string | HTMLElement | null;
 export class Readout {
   readonly #box = document.createElement('div');
   readonly #map: MapLibreMap;
-  readonly #menu: HTMLElement | null;
   /** What the box shows now. */
   #event: MapMouseEvent | null = null;
   readonly #sources: Describe[] = [];
   readonly #exclusive: Describe[] = [];
-  /** Something on the right of the map that the box must not go under. */
-  panel: HTMLElement | null = null;
+  /** The panel on top of the map that the box must not go under. */
+  menu: HTMLElement | null;
   /** Lines on the map that belong to what the box tells, and should stay in view. */
   avoid: () => readonly (readonly LonLat[])[] = () => [];
 
   constructor(map: MapLibreMap, menu: HTMLElement | null = null) {
-    this.#menu = menu;
+    this.menu = menu;
     const box = this.#box;
     box.className = 'readout';
     box.hidden = true;
@@ -72,22 +71,20 @@ export class Readout {
     );
     const { clientWidth, clientHeight } = this.#map.getContainer();
     const origin = this.#map.getContainer().getBoundingClientRect();
+    const menu = this.menu?.getBoundingClientRect();
+    // In narrow windows it lies across the bottom.
+    const isBelow = menu !== undefined && menu.width > clientWidth / 2;
     const [x, y] = placeBox(
       event.point,
       [box.offsetWidth, box.offsetHeight],
-      [
-        this.panel ? this.panel.getBoundingClientRect().left - origin.left : clientWidth,
-        clientHeight,
-      ],
+      [clientWidth, isBelow ? menu.top - origin.top : clientHeight],
       {
         lines: this.avoid().map((line) => line.map((position) => this.#map.project(position))),
         // It lies on top of the box.
-        menu: this.#menu
-          ? {
-              right: this.#menu.getBoundingClientRect().right - origin.left,
-              bottom: this.#menu.getBoundingClientRect().bottom - origin.top,
-            }
-          : null,
+        menu:
+          menu && !isBelow
+            ? { right: menu.right - origin.left, bottom: menu.bottom - origin.top }
+            : null,
       },
     );
     box.style.transform = `translate(${x}px, ${y}px)`;

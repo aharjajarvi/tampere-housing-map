@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { baseMap, defaultView } from '../config';
 import { language } from '../language';
+import { isNarrow } from '../sheet';
 import { strings } from '../strings';
 import type { MapView } from '../urlState';
 
@@ -16,12 +17,22 @@ export function createMap(container: HTMLElement, view: MapView = defaultView): 
     center: view.center,
     zoom: view.zoom,
     // Base map attribution comes from the tile source, overlays add their own.
-    attributionControl: { compact: false },
+    // In narrow windows it would cover most of what is left of the map.
+    attributionControl: { compact: isNarrow() },
     locale: strings.mapControls,
   });
   map.addControl(new NavigationControl(), 'top-right');
   map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
+  if (isNarrow()) setTimeout(() => foldCredits(container), CREDITS_SHOWN_MS);
   return map;
+}
+
+/** All credits show at first, and then a button brings them back. */
+const CREDITS_SHOWN_MS = 5_000;
+function foldCredits(container: HTMLElement): void {
+  const credits = container.querySelector('.maplibregl-ctrl-attrib');
+  credits?.classList.remove('maplibregl-compact-show');
+  credits?.removeAttribute('open');
 }
 
 /**

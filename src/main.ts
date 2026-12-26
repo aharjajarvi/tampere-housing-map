@@ -25,6 +25,7 @@ import {
   createWalkProvider,
   describeServer,
 } from './routing/create';
+import { MotisPlaceSearch } from './routing/placeSearch';
 import { MotisCarProvider } from './routing/MotisCarProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import type { Fetched } from './score/sources';
@@ -147,6 +148,10 @@ const readout = new Readout(map, element('panel'));
 const provider = createRoutingProvider(routingBaseUrl);
 const walks = await streetWalks;
 const server = describeServer(routingBaseUrl);
+// Addresses go only to an engine of one's own.
+const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
+  (url) => url !== null && describeServer(url).place !== 'hosted',
+);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
 addGreenShare(map, registry, readout, () => showStatus(strings.greenShareFailed));
@@ -166,6 +171,8 @@ if (transit && prices && cells) {
             attribution: attributions.openStreetMapRoads,
           }),
     tripProvider: createTripProvider(routingBaseUrl),
+    search: ownEngine ? new MotisPlaceSearch(ownEngine) : null,
+    menu: element('panel'),
     server,
     carServer: carRoutingBaseUrl === null ? null : describeServer(carRoutingBaseUrl),
     fetched: await manifest,
@@ -201,10 +208,6 @@ else {
     initial: fromUrl.settings,
     onSettings: saveSoon,
   });
-  // Addresses go only to an engine of one's own.
-  const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
-    (url) => url !== null && describeServer(url).place !== 'hosted',
-  );
   if (score) {
     const geocoder = ownEngine ? new MotisGeocoder(ownEngine) : null;
     addListings(map, readout, score, geocoder, coverage);

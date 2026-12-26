@@ -151,7 +151,7 @@ describe('createSwitcher', () => {
   function show() {
     const shelf = open(storage());
     const onSwitch = vi.fn();
-    const { element } = createSwitcher({
+    const { dialog: element, createChoice } = createSwitcher({
       shelf,
       kind: 'profiles',
       parse,
@@ -160,36 +160,45 @@ describe('createSwitcher', () => {
     });
     const press = (text: string) =>
       [...element.querySelectorAll('button')].find((each) => each.textContent === text)?.click();
-    const select = element.querySelector('select');
-    const names = () => [...(select?.options ?? [])].map(({ text }) => text);
+    const select = createChoice().querySelector('select');
+    document.body.replaceChildren(element);
+    /** Without what adds and manages. */
+    const names = () => [...(select?.options ?? [])].map(({ text }) => text).slice(0, -2);
+    function choose(value: string): void {
+      if (select) select.value = value;
+      select?.dispatchEvent(new Event('input'));
+    }
     function submitName(name: string): void {
       const input = element.querySelector<HTMLInputElement>('form input');
       if (input) input.value = name;
       element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     }
-    return { shelf, element, onSwitch, press, select, names, submitName };
+    return { shelf, element, onSwitch, press, select, choose, names, submitName };
   }
 
   it('adds a copy under a new name, and switches back', () => {
-    const { shelf, onSwitch, press, select, names, submitName } = show();
+    const { shelf, element, onSwitch, select, choose, names, submitName } = show();
     shelf.save(4);
-    press('Save as new');
+    choose('+add');
+    // Nothing else is in use before it has a name.
+    expect(select?.value).toBe(shelf.active.id);
+    expect(element.open).toBe(true);
     submitName('  ');
     expect(shelf.items).toHaveLength(1);
     submitName('Work');
     expect(names()).toEqual(['Mine', 'Work']);
     expect(shelf.active).toMatchObject({ name: 'Work', content: 4 });
     expect(onSwitch).toHaveBeenCalledTimes(1);
-    if (select) select.value = shelf.items[0]?.id ?? '';
-    select?.dispatchEvent(new Event('input'));
+    expect(element.open).toBe(false);
+    choose(shelf.items[0]?.id ?? '');
     expect(shelf.active.name).toBe('Mine');
     expect(onSwitch).toHaveBeenCalledTimes(2);
   });
 
   it('renames without switching, and asks before deleting', () => {
-    const { shelf, onSwitch, press, names, submitName } = show();
+    const { shelf, onSwitch, press, choose, names, submitName } = show();
     shelf.add('Work', 1);
-    press('Rename');
+    choose('+manage');
     submitName('Office');
     expect(names()).toEqual(['Mine', 'Office']);
     expect(onSwitch).not.toHaveBeenCalled();

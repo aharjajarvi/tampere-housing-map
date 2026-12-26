@@ -30,14 +30,15 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/strings/` | All user-facing text: `en.ts` in English, `fi.ts` in Finnish, `index.ts` picks the one in use |
 | `src/language.ts`, `src/languageChoice.ts` | Language in use, from the user's choice or the browser; the control to choose it |
 | `src/attributions.ts` | Credits of data sources in the language in use |
+| `src/dom.ts`, `src/undo.ts`, `src/sheet.ts` | Helpers for building the interface; taking back the last change; the panel's heights on phones |
 | `src/geo.ts` | Shared coordinate type and distance |
 | `src/map/` | Base map creation, Finnish place names, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
 | `src/coverage/` | Reachable area: grid computation, walks along streets, typical time over an hour, two places together, request handling, colour scale, transfer boundaries, controls |
 | `src/green/` | Region-wide land cover and green share by hexagon, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
-| `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |
-| `src/listings/` | Homes the user has collected: reading copied ads, form, CSV files, storage, address search, ranking, filters, ratings and notes, list and markers |
+| `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best areas and how steady they are, trips, overlay; `panel/` has the results, details and what matters |
+| `src/listings/` | Homes the user has collected: reading copied ads, fields for editing, CSV files, storage, address search, ranking, filters, ratings and notes, list, table and markers |
 | `src/services/` | Shops, daycares, schools and health services on the map: icons, switches by type, popups |
 | `src/shelf.ts`, `src/switcher.ts` | Named profiles and home lists: storage, files, and the controls to switch and manage them |
 | `src/csv.ts`, `src/saveFile.ts` | Reading and writing CSV, also used by the pipeline; saving a file from the browser |
@@ -47,7 +48,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
 | `src/origin.ts` | Chosen place and the optional second one: picking, markers, panel |
-| `src/routing/` | `RoutingProvider`, `CarRoutingProvider`, `WalkProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisWalkProvider`, `MotisTripProvider`, `FixtureProvider`, and recorded responses |
+| `src/routing/` | `RoutingProvider`, `CarRoutingProvider`, `WalkProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisWalkProvider`, `MotisTripProvider`, `MotisPlaceSearch`, `FixtureProvider`, and recorded responses |
 | `src/transit/` | Lines and stops: loading, filtering, overlays, popups, stop timetables, controls |
 
 ## Pipeline and tests
@@ -75,6 +76,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | [docs/SPEC.md](docs/SPEC.md) | Requirements, architecture, data model, extension points |
 | [docs/PLAN.md](docs/PLAN.md) | Phases, tasks, acceptance criteria, open decisions |
 | [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | External endpoints, what they return, when last verified |
+| `docs/mockups/` | Clickable mockups of planned layouts, one file each, with made-up homes. Not kept in step with the app once built |
 | `docs/images/` | Pictures used in the README and the documents. Homes in them are made up; the green cover layer must not appear (licence unconfirmed) |
 
 ## Data (`data/`)

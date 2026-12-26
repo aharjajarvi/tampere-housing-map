@@ -1,3 +1,4 @@
+import { button, dialog, element, labelled, note, option } from './dom';
 import { fromFile, toFile, type FileKind, type Saved, type Shelf } from './shelf';
 import { saveFile } from './saveFile';
 import { strings } from './strings';
@@ -14,66 +15,84 @@ interface Options<T> {
 }
 
 export interface Switcher {
-  readonly element: HTMLElement;
+  /** A dropdown of what is on the shelf, with adding and managing at its end. */
+  createChoice(): HTMLElement;
+  /** Where all else is done: renaming, deleting, exporting and importing. */
+  readonly dialog: HTMLDialogElement;
+  /** Tells when the browser refused to save. */
+  readonly warning: HTMLElement;
   /** After changes to the shelf that were made elsewhere. */
   refresh(): void;
 }
+
+/** Of the dropdown, beside the ids of what is on the shelf. */
+const ADD = '+add';
+const MANAGE = '+manage';
 
 /** Picks one of the named things on a shelf, and adds, renames, removes, exports and imports. */
 export function createSwitcher<T>(options: Options<T>): Switcher {
   const { shelf, kind, parse, start, onSwitch } = options;
   const texts = strings.switchers[kind];
+  const choices: HTMLSelectElement[] = [];
+  const { box, heading } = dialog(texts.manage, 'small-dialog', strings.close);
 
-  const choice = document.createElement('select');
-  choice.addEventListener('input', () => {
-    shelf.use(choice.value);
-    changed('');
-  });
-  const label = document.createElement('label');
-  label.append(texts.label, choice);
+  function createChoice(): HTMLElement {
+    const choice = element('select');
+    choice.setAttribute('aria-label', texts.label);
+    choice.addEventListener('input', () => {
+      const { value } = choice;
+      if (value === ADD || value === MANAGE) {
+        // Neither is something to be in use.
+        choice.value = shelf.active.id;
+        open(value === ADD);
+        return;
+      }
+      shelf.use(value);
+      changed('');
+    });
+    choices.push(choice);
+    fill(choice);
+    return element('span', 'switcher', choice);
+  }
 
-  const tools = document.createElement('div');
-  tools.className = 'switcher-tools';
-  tools.id = `switcher-${kind}`;
-  tools.hidden = true;
-  const manage = button(strings.manage, () => {
-    tools.hidden = !tools.hidden;
-    manage.setAttribute('aria-expanded', String(!tools.hidden));
-    if (tools.hidden) closeForm();
-  });
-  manage.setAttribute('aria-label', texts.manage);
-  manage.setAttribute('aria-controls', tools.id);
-  manage.setAttribute('aria-expanded', 'false');
-
-  const form = document.createElement('form');
-  form.hidden = true;
-  const name = document.createElement('input');
+  const name = element('input');
+  name.type = 'text';
   name.required = true;
   name.maxLength = 60;
-  name.setAttribute('aria-label', texts.name);
-  const submit = document.createElement('button');
+  const submit = element('button');
   submit.type = 'submit';
-  form.append(name, submit, button(strings.cancel, closeForm));
-  let onName: (name: string) => void = () => undefined;
+  const form = element('form', '', labelled(texts.name, name), submit);
+  let isAdding = false;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (name.value.trim() === '') return;
-    onName(name.value);
-    closeForm();
+    if (isAdding) {
+      shelf.add(name.value, start(shelf.active.content));
+      changed('');
+      box.close();
+    } else {
+      shelf.rename(name.value);
+      refresh();
+      name.value = shelf.active.name;
+      show(strings.renamed);
+    }
   });
-  function ask(action: string, value: string, use: typeof onName): void {
-    form.hidden = false;
-    submit.textContent = action;
-    name.value = value;
-    onName = use;
+
+  /** For a new one, or for the one in use. */
+  function open(isNew: boolean): void {
+    isAdding = isNew;
+    heading.textContent = isNew ? texts.add : texts.manage;
+    box.setAttribute('aria-label', heading.textContent);
+    submit.textContent = isNew ? strings.saveName : strings.rename;
+    tools.hidden = isNew;
+    name.value = isNew ? '' : shelf.active.name;
+    show('');
+    if (!box.open) box.showModal();
     name.focus();
     name.select();
   }
-  function closeForm(): void {
-    form.hidden = true;
-  }
 
-  const file = document.createElement('input');
+  const file = element('input');
   file.type = 'file';
   file.accept = '.json,application/json';
   file.hidden = true;
@@ -109,80 +128,48 @@ export function createSwitcher<T>(options: Options<T>): Switcher {
     changed('');
   });
   const exportAll = button(strings.exportAll, () => exportFile(shelf.items, texts.all));
-  tools.append(
-    button(texts.add, () =>
-      ask(strings.saveName, '', (text) => {
-        shelf.add(text, start(shelf.active.content));
-        changed('');
-      }),
-    ),
-    button(strings.rename, () =>
-      ask(strings.rename, shelf.active.name, (text) => {
-        shelf.rename(text);
-        refresh();
-      }),
-    ),
-    remove,
+  const tools = element(
+    'div',
+    'actions',
     button(strings.exportOne, () => exportFile([shelf.active], shelf.active.name)),
     exportAll,
     button(strings.importFile, () => file.click()),
+    remove,
     file,
-    form,
-    note(texts.note),
   );
-
   const message = note('');
   message.setAttribute('role', 'status');
-  const warning = note(strings.notSaved);
-  warning.className = 'warning';
+  const warning = element('p', 'warning', strings.notSaved);
+  box.append(form, tools, message, note(texts.note));
 
   function show(text: string): void {
     message.textContent = text;
-    message.hidden = text === '';
   }
 
   function changed(text: string): void {
-    show(text);
-    closeForm();
     refresh();
+    name.value = shelf.active.name;
+    show(text);
     onSwitch();
   }
 
-  function refresh(): void {
-    const { active, items } = shelf;
+  function fill(choice: HTMLSelectElement): void {
+    const line = element('hr');
     choice.replaceChildren(
-      ...items.map((item) => {
-        const option = document.createElement('option');
-        option.value = item.id;
-        option.textContent = item.name;
-        return option;
-      }),
+      ...shelf.items.map((item) => option(item.id, item.name)),
+      line,
+      option(ADD, strings.andMore(texts.add)),
+      option(MANAGE, strings.andMore(strings.manage)),
     );
-    choice.value = active.id;
-    remove.disabled = items.length < 2;
-    exportAll.hidden = items.length < 2;
-    warning.hidden = shelf.isSaved;
+    choice.value = shelf.active.id;
   }
 
-  const element = document.createElement('div');
-  element.className = 'switcher';
-  element.append(label, manage, tools, message, warning);
-  show('');
+  function refresh(): void {
+    for (const choice of choices) fill(choice);
+    remove.disabled = shelf.items.length < 2;
+    exportAll.hidden = shelf.items.length < 2;
+    warning.hidden = shelf.isSaved;
+  }
   refresh();
-  return { element, refresh };
-}
-
-function note(text: string): HTMLElement {
-  const created = document.createElement('p');
-  created.className = 'note';
-  created.textContent = text;
-  return created;
-}
-
-function button(text: string, onClick: () => void): HTMLButtonElement {
-  const created = document.createElement('button');
-  created.type = 'button';
-  created.textContent = text;
-  created.addEventListener('click', onClick);
-  return created;
+  return { createChoice, dialog: box, warning, refresh };
 }

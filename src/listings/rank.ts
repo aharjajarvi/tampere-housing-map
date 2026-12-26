@@ -85,17 +85,24 @@ export function pricePerM2(ad: Ad): number | null {
   return priceEur === null || !areaM2 || isRightOfOccupancy(ad) ? null : priceEur / areaM2;
 }
 
-/** For example "845 €/month · 57.5 m² · 14.70 €/m² · 2h + k + s · built 1963 · free 1 Feb 2027". */
-export function describeHome(listing: Listing, isShort = false): string {
-  const { kind, priceEur, areaM2, layout, floor, buildYear, available } = listing;
-  const perM2 = pricePerM2(listing);
-  const parts = [
+/** For example "845 €/month · 57.5 m²". */
+export function describePrice({ kind, priceEur, areaM2 }: Ad): string {
+  return [
     priceEur === null
       ? strings.unknown
       : kind === 'sale'
         ? strings.euros(priceEur)
         : strings.eurosAMonth(priceEur),
     ...(areaM2 === null ? [] : [strings.squareMetres(areaM2)]),
+  ].join(' · ');
+}
+
+/** For example "845 €/month · 57.5 m² · 14.70 €/m² · 2h + k + s · built 1963 · free 1 Feb 2027". */
+export function describeHome(listing: Listing, isShort = false): string {
+  const { kind, layout, floor, buildYear, available } = listing;
+  const perM2 = pricePerM2(listing);
+  const parts = [
+    describePrice(listing),
     ...(perM2 === null
       ? []
       : [kind === 'sale' ? strings.salePriceValue(Math.round(perM2)) : strings.briefRent(perM2)]),

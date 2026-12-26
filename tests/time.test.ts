@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { finnishDate, finnishTimeToInstant, nextWeekday, selectableDates } from '../src/time';
+import {
+  clockBefore,
+  finnishDate,
+  finnishTimeToInstant,
+  nextWeekday,
+  selectableDates,
+} from '../src/time';
 
 it('converts Finnish time in winter, in summer and around the clock change', () => {
   const iso = (date: string, time: string) => finnishTimeToInstant(date, time).toISOString();
@@ -41,4 +47,9 @@ it.each([
   ['2028-12-05', '2028-12-07'], // Independence Day
 ])('passes over Finnish holidays after %s', (today, next) => {
   expect(nextWeekday({ min: '2026-01-01', max: '2029-12-31' }, today)).toBe(next);
+});
+
+it('counts clock times back, also past midnight', () => {
+  expect(clockBefore('07:52', 39)).toBe('07:13');
+  expect(clockBefore('00:10', 25)).toBe('23:45');
 });

@@ -272,8 +272,8 @@ export const score = {
   /** Few and seldom needed, so further away is fine. */
   health: { ideal: 1000, unacceptable: 5000, weight: 1 },
   pharmacy: { ideal: 500, unacceptable: 2500, weight: 1 },
-  /** OpenStreetMap lacks many daycares elsewhere. */
-  daycaresKnownIn: 'Tampere',
+  /** Where the list of areas can be limited to. OpenStreetMap lacks many daycares elsewhere. */
+  city: 'Tampere',
   /**
    * More is better: sales a year, or tenancies. Counts of tenancies under 20 are withheld.
    */
@@ -301,7 +301,6 @@ export const score = {
   /** Prices are averaged over this many years, counting the newest of the table as the first. */
   priceYears: 3,
   bestCount: 10,
-  bestSpacingMetres: 1000,
   /** Darkest for the best. Apart from the colours of prices and travel times. */
   colors: ['#fbe3f0', '#f3b0d6', '#df73b4', '#b83a90', '#80196f', '#43083f'],
   /** Parts of the places below each colour's limit: the best few stand out. */
@@ -313,7 +312,9 @@ export const score = {
   walkColor: '#333',
   /** Apart from those of buses, trams and trains, and from the score's. */
   carColor: '#f08c00',
-  /** What the timetable's lines keep of their opacity while a trip is drawn. It adds up where many run. */
+  /** What the timetable's lines keep of their opacity while places are compared. */
+  comparedLines: 0.75,
+  /** What they keep while a trip is drawn. It adds up where many run. */
   fadedLines: 0.07,
   /** A trip that takes this many minutes more than its scored time is remarked on. */
   tripToleranceMin: 3,

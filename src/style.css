@@ -381,6 +381,22 @@ body {
   white-space: nowrap;
 }
 
+/* In the details there is room for all of it. */
+.score-card-rows.is-full {
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  width: 100%;
+  font-size: 13px;
+}
+
+.is-full :is(.score-card-label, .score-card-footnote) {
+  overflow: visible;
+  white-space: normal;
+}
+
+.is-full .score-card-label {
+  overflow-wrap: anywhere;
+}
+
 .score-card-footnote {
   grid-column: 2 / -1;
   overflow: hidden;
@@ -525,13 +541,15 @@ body {
   position: absolute;
   z-index: 2;
   top: 10px;
-  right: 10px;
+  left: 10px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   width: 360px;
   max-width: calc(100% - 20px);
+  /* The scale of the map stays in view below it. */
   max-height: calc(100% - 50px);
+  overflow: hidden;
   border-radius: 6px;
   background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
@@ -542,20 +560,19 @@ body {
   display: none;
 }
 
-#score-panel header {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-#score-panel > header {
-  padding: 10px 12px;
-  border-bottom: 1px solid #ddd;
+/* One panel takes the place of the other. */
+.score-open #panel {
+  display: none;
 }
 
 #score-panel :is(h2, h3, p) {
   margin: 0;
+}
+
+/* They take the focus only to be read out. */
+#score-panel :is(h2, h3):focus,
+.undo:focus {
+  outline: none;
 }
 
 #score-panel h2 {
@@ -566,41 +583,271 @@ body {
   font-size: 14px;
 }
 
-#score-panel :is(input, select, button) {
+:where(#score-panel, .homes-table, .small-dialog, .undo) :is(input, select, button, textarea) {
   font: inherit;
 }
 
-#score-panel .close {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
+.score-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-#score-panel .close:hover {
-  background: #eee;
+.score-view > header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px 6px;
+}
+
+.score-view > header h2 {
+  flex: 1;
+}
+
+.score-view > .warning {
+  padding: 0 12px 6px;
+  font-size: 12px;
 }
 
 .score-body {
   overflow-y: auto;
-  padding: 0 12px;
+  padding: 0 12px 12px;
+  scrollbar-width: thin;
 }
 
 .score-body section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   justify-items: start;
-  padding: 12px 0;
+  padding: 10px 0 0;
 }
 
-.score-body section + section {
-  border-top: 1px solid #ddd;
+:is(.close, .link, .back, .card-name) {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.close:hover:not(:disabled) {
+  background: #eee;
+}
+
+:is(.link, .back) {
+  padding: 2px 0;
+  color: #1a4a8f;
+}
+
+:is(.link, .back):hover {
+  text-decoration: underline;
+}
+
+.main {
+  padding: 4px 12px;
+  font-weight: 600;
+}
+
+/* What shows above every view: a problem, or what a click on the map does. */
+.notice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ddd;
+  background: #fdf3e3;
+  font-size: 12px;
+}
+
+.notice button {
+  flex: none;
+}
+
+/* What counts, in a few words. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  padding: 0 12px 4px;
+  font-size: 12px;
+}
+
+.chip {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: #f0f0f2;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: #e4e4e8;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.check input {
+  flex: none;
+  margin: 0;
+}
+
+.hero {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.destination-search {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  width: 100%;
+}
+
+.destination-search label,
+.destination-search label input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.destination-search p:empty {
+  display: none;
+}
+
+.hits {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hits button {
+  display: grid;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hits button:hover {
+  background: #eee;
+}
+
+.facts {
+  color: #666;
+  font-size: 12px;
+}
+
+/* Homes or areas, best first. */
+.results {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.results button:hover {
+  background: #eee;
+}
+
+.results button[aria-current] {
+  background: #f3e3ee;
+}
+
+.results .rank {
+  flex: none;
+  width: 20px;
+  color: #666;
+  text-align: right;
+}
+
+.result {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  align-self: flex-start;
+}
+
+.result .legend-swatch {
+  height: 14px;
+  margin: 0;
+}
+
+.list-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.list-top .link {
+  margin-left: auto;
+}
+
+/* One home or area. */
+.steps {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.place-title {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.details > * + * {
+  margin-top: 6px !important;
+}
+
+.place-title h2 {
+  overflow-wrap: anywhere;
+}
+
+.route {
+  width: 100%;
+  padding-top: 6px;
+  border-top: 1px solid #eee;
+}
+
+.route summary {
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .score-list {
@@ -613,25 +860,6 @@ body {
 .score-list:empty,
 .score-status:empty {
   display: none;
-}
-
-.destination {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px;
-  border-radius: 6px;
-  background: #f5f5f6;
-}
-
-.destination :is(input, select) {
-  box-sizing: border-box;
-  min-width: 0;
-}
-
-.destination > header input {
-  flex: 1;
-  font-weight: 600;
 }
 
 .timetable-date {
@@ -656,21 +884,6 @@ body {
 
 .travel label:first-child {
   flex: 1;
-}
-
-.destination .criterion {
-  padding: 0;
-}
-
-/* With one way to travel, the choice above says it already. */
-#score-panel .destination:not(.has-both) .criterion > header {
-  display: none;
-}
-
-.has-both .criterion {
-  padding-top: 8px;
-  border-top: 1px solid #ddd;
-  border-radius: 0;
 }
 
 .mode {
@@ -729,71 +942,111 @@ body {
   color: #a33000;
 }
 
-.score-selected table {
-  width: 100%;
-  margin-top: 4px;
-  border-collapse: collapse;
-  font-size: 12px;
+.limits input[aria-invalid='true'] {
+  outline: 2px solid #a33000;
 }
 
-.score-selected :is(th, td) {
-  padding: 3px 8px 3px 0;
-  border-top: 1px solid #eee;
-  text-align: left;
-  vertical-align: top;
+/* What matters. */
+.weight-scale {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 20px 4px 12px;
 }
 
-.score-selected th {
-  width: 34%;
-  font-weight: 600;
-}
-
-.score-selected td:last-child {
-  padding-right: 0;
-  text-align: right;
-  white-space: nowrap;
-}
-
-#score-panel li small {
+.scale {
+  display: flex;
+  justify-content: space-between;
+  width: 124px;
   color: #666;
-  white-space: nowrap;
+  font-size: 12px;
 }
 
 .criterion {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px;
   border-radius: 6px;
   background: #f5f5f6;
 }
 
-.criterion > header > p {
-  overflow-wrap: anywhere;
+.criterion :is(input, select) {
+  box-sizing: border-box;
+  min-width: 0;
 }
 
-.add-criterion {
-  width: 100%;
-  margin: 8px 0;
+.card-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.criterion .score-list {
-  gap: 6px;
+.card-name {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 12px minmax(0, 1fr);
+  padding: 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.card-name::before {
+  content: '▸';
+  grid-row: span 2;
+  font-size: 11px;
+}
+
+.card-name[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.card-name small {
+  color: #666;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.card-name small:empty {
+  display: none;
 }
 
 .weight {
   display: grid;
-  grid-template-columns: auto 1fr 1ch;
+  flex: none;
+  grid-template-columns: 96px 1ch;
   gap: 8px;
   align-items: center;
 }
 
 .weight input {
-  min-width: 0;
+  width: 100%;
   margin: 0;
 }
 
-.criterion summary {
-  cursor: pointer;
+.card-body,
+.travel-way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.travel-way > .card-line {
+  font-weight: 600;
+}
+
+.travel-way + .travel-way {
+  padding-top: 8px;
+  border-top: 1px solid #ddd;
+}
+
+.card-body > label:not(.check) {
+  display: grid;
+}
+
+.add-criterion {
+  width: 100%;
 }
 
 .limits,
@@ -801,10 +1054,13 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  width: 100%;
 }
 
-.limits {
-  margin: 6px 0;
+/* The fields of one line, also when a name takes two. */
+.limits label {
+  display: grid;
+  align-content: space-between;
 }
 
 .limits input,
@@ -813,52 +1069,59 @@ body {
   width: 100%;
 }
 
-.limits input[aria-invalid='true'] {
-  outline: 2px solid #a33000;
+.score-legend {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
 }
 
-#score-panel ol {
-  margin: 0;
-  padding-left: 24px;
+.score-legend[hidden] {
+  display: none;
 }
 
-#score-panel li button {
+/* What was done last, and taking it back. */
+.undo {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(var(--sheet, 0px) + 40px);
+  left: 50%;
   display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  width: 100%;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  text-align: left;
-  cursor: pointer;
+  gap: 12px;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 35%);
 }
 
-#score-panel li button:hover {
-  background: #eee;
+.undo[hidden] {
+  display: none;
 }
 
-.score-selected {
-  padding: 10px 12px;
-  border-top: 1px solid #ddd;
+.undo button {
+  flex: none;
+}
+
+.homes-table .undo {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  transform: none;
+  box-shadow: none;
+}
+
+.sheet-handle {
+  display: none;
 }
 
 .picking {
   cursor: crosshair !important;
-}
-
-@media (width >= 900px) {
-  .score-open :is(.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right) {
-    right: 370px;
-  }
-}
-
-@media (width < 900px) {
-  #score-panel {
-    right: auto;
-    left: 10px;
-  }
 }
 
 .tabs {
@@ -866,7 +1129,8 @@ body {
   border-bottom: 1px solid #ddd;
 }
 
-#score-panel .tabs button {
+.tabs button {
+  white-space: nowrap;
   flex: 1;
   padding: 8px 0;
   border: 0;
@@ -875,11 +1139,11 @@ body {
   cursor: pointer;
 }
 
-#score-panel .tabs button:hover {
+.tabs button:hover {
   background: #f5f5f6;
 }
 
-#score-panel .tabs button[aria-selected='true'] {
+.tabs button:is([aria-selected='true'], [aria-pressed='true']) {
   border-color: #a02f80;
   font-weight: 600;
 }
@@ -888,13 +1152,14 @@ body {
   box-sizing: border-box;
   /* As wide as its columns need, when the window has the room. */
   width: max-content;
-  min-width: min(1400px, calc(100% - 40px));
+  min-width: min(1100px, calc(100% - 40px));
   max-width: calc(100% - 40px);
   max-height: calc(100% - 40px);
   padding: 0;
   border: 0;
   border-radius: 6px;
   box-shadow: 0 2px 12px rgb(0 0 0 / 40%);
+  color: inherit;
 }
 
 .homes-table[open] {
@@ -902,10 +1167,15 @@ body {
   flex-direction: column;
 }
 
-.homes-table header {
+.homes-table [hidden] {
+  display: none;
+}
+
+.homes-table > header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   align-items: center;
-  justify-content: space-between;
   padding: 10px 16px 4px;
 }
 
@@ -914,8 +1184,15 @@ body {
   font-size: 16px;
 }
 
+.homes-table > header .close {
+  margin-left: auto;
+}
+
 .homes-table > p {
   margin: 0;
+  /* Wraps to the width of the table rather than widening the box. */
+  width: 0;
+  min-width: calc(100% - 32px);
   padding: 0 16px 8px;
 }
 
@@ -927,39 +1204,55 @@ body {
 
 .homes-table table {
   width: 100%;
-  border-collapse: collapse;
+  /* Borders of cells that stay in place would scroll away if they were shared. */
+  border-spacing: 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .homes-table :is(th, td) {
-  padding: 5px 8px;
+  padding: 3px 4px;
   border-bottom: 1px solid #e6e6e8;
   text-align: right;
   white-space: nowrap;
 }
 
-.homes-table .is-text {
+.homes-table th {
+  padding: 6px 8px;
+}
+
+.homes-table :is(.is-text, .column-address, .column-rating, .column-note) {
   text-align: left;
 }
 
-.homes-table thead {
+.homes-table thead :is(th, td) {
   position: sticky;
+  z-index: 2;
   top: 0;
   background: #f5f5f6;
 }
 
-.homes-table button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+/* The address stays while the rest scrolls sideways. */
+.homes-table .column-address {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  min-width: 220px;
+  padding-left: 16px;
+  background: #fff;
+}
+
+.homes-table thead .column-address {
+  z-index: 3;
+  background: #f5f5f6;
 }
 
 .homes-table th button {
+  padding: 0;
+  border: 0;
+  background: none;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .homes-table th[aria-sort='ascending'] button::after {
@@ -970,128 +1263,156 @@ body {
   content: ' ▼';
 }
 
-.homes-table .link {
-  color: #0b57a4;
-  text-align: left;
-}
-
-.homes-table .link:hover {
-  text-decoration: underline;
-}
-
-.homes-table .close {
-  width: 24px;
-  height: 24px;
-  font-size: 18px;
-  line-height: 1;
-}
-
-.homes-table tbody tr:hover {
-  background: #f8f2f6;
-}
-
-.homes-table tr.is-selected {
-  background: #f3e3ee;
-}
-
-/* Choosing among saved profiles or lists. */
-.switcher {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  align-items: center;
+.homes-table td :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
+  height: 26px;
+  padding: 3px 5px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background: #fff;
+  text-align: inherit;
 }
 
-#score-panel > .switcher {
-  padding: 8px 12px 4px;
+.homes-table td textarea {
+  display: block;
+  min-width: 180px;
+  overflow: hidden;
+  white-space: pre;
+  resize: none;
 }
 
-.switcher > label {
-  display: flex;
-  flex: 1;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
+/* Several lines show while one writes them. */
+.homes-table td textarea:focus {
+  height: auto;
+  field-sizing: content;
+  min-height: 26px;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
 }
 
-.switcher select {
-  flex: 1;
-  min-width: 0;
+.homes-table td .warning {
+  display: block;
+  font-size: 12px;
 }
 
-.switcher > p,
-.switcher-tools {
-  width: 100%;
-}
-
-.switcher-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  box-sizing: border-box;
-  padding: 8px;
-  border-radius: 4px;
-  background: #f5f5f6;
-}
-
-.switcher form {
-  display: flex;
-  gap: 6px;
-  width: 100%;
-}
-
-.switcher form input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Homes the user has collected. */
-.score-body .import {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-}
-
-.home-files {
-  display: flex;
-  gap: 8px;
-}
-
-.import summary {
-  cursor: pointer;
-}
-
-.import textarea {
-  box-sizing: border-box;
-  width: 100%;
-  margin: 8px 0;
-  font:
-    12px/1.3 system-ui,
-    sans-serif;
-  resize: vertical;
-}
-
-.score-body section > p:empty {
+.homes-table td .warning:empty {
   display: none;
 }
 
-#score-panel .homes {
-  width: 100%;
-  padding: 0;
-  list-style: none;
+.homes-table .column-price {
+  min-width: 78px;
 }
 
-#score-panel .homes button[aria-current] {
+.homes-table :is(.column-area, .column-rooms, .column-floor, .column-year) {
+  min-width: 56px;
+}
+
+.homes-table :is(.column-free, .column-rating) {
+  min-width: 82px;
+}
+
+.homes-table .column-actions {
+  padding-right: 16px;
+}
+
+.homes-table :is(tbody tr:hover, tbody tr:hover .column-address) {
+  background: #f8f2f6;
+}
+
+.homes-table :is(tr.is-selected, tr.is-selected .column-address) {
   background: #f3e3ee;
 }
 
-.homes .rank {
-  flex: none;
-  width: 28px;
-  color: #666;
-  text-align: right;
+.homes-table :is(tr.is-repeated, tr.is-repeated .column-address) {
+  background: #fdf3e3;
+}
+
+.homes-table .tabs button {
+  padding: 4px 10px;
+}
+
+.homes-table > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px 12px;
+}
+
+.table-messages {
+  flex: 1;
+}
+
+.table-messages p {
+  margin: 0;
+}
+
+.table-messages p:empty {
+  display: none;
+}
+
+/* A box over the page with a few controls. */
+.small-dialog {
+  box-sizing: border-box;
+  width: 460px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  padding: 12px 16px 16px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 40%);
+  color: inherit;
+}
+
+.small-dialog[open] {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.small-dialog [hidden],
+.small-dialog p:empty {
+  display: none;
+}
+
+.small-dialog :is(h2, p) {
+  margin: 0;
+}
+
+.small-dialog h2 {
+  font-size: 16px;
+}
+
+.small-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.small-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+
+.small-dialog form {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  width: 100%;
+}
+
+.small-dialog form label {
+  display: grid;
+  flex: 1;
+}
+
+/* Choosing among saved profiles or lists. */
+.switcher select {
+  max-width: 150px;
 }
 
 .home {
@@ -1101,20 +1422,8 @@ body {
   overflow-wrap: anywhere;
 }
 
-.home .facts {
-  color: #666;
-  font-size: 12px;
-}
-
 .home .warning {
   font-size: 12px;
-}
-
-.score-selected {
-  flex: none;
-  overflow-y: auto;
-  box-sizing: border-box;
-  max-height: 45vh;
 }
 
 .actions {
@@ -1122,7 +1431,6 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin-top: 8px;
 }
 
 /* Keeps markers, however stacked among themselves, under the panels and the hover box. */
@@ -1153,27 +1461,13 @@ body {
   color: #fff;
 }
 
-/* Room for it from the start, so that the list does not jump when it comes. */
-#score-panel li .verdict {
-  display: block;
-  min-height: 1.3em;
-  white-space: normal;
-}
-
-.homes .range {
-  display: block;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
 /* The trips behind the travel times of the selected place. */
 .trips:empty {
   display: none;
 }
 
 .trips {
-  padding: 6px 0;
-  border-top: 1px solid #eee;
+  padding-top: 6px;
   font-size: 12px;
 }
 
@@ -1297,100 +1591,54 @@ body {
   min-width: 0;
 }
 
-.homes-table .filter-result button {
-  color: #0b57a4;
-  text-decoration: underline;
-}
-
-.home-form {
-  box-sizing: border-box;
-  width: 460px;
-  max-width: calc(100% - 40px);
-  max-height: calc(100% - 40px);
-  padding: 16px;
-  border: 0;
-  border-radius: 6px;
-}
-
-.home-form :is(h2, p) {
-  margin: 0;
-}
-
-.home-form h2 {
-  font-size: 16px;
-}
-
-.home-form form {
+/* All facts of a home, for editing. */
+.home-editor {
   display: grid;
-  gap: 12px;
-}
-
-.home-form :is(input, select, button) {
-  box-sizing: border-box;
-  font: inherit;
-}
-
-.home-form .fields {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-}
-
-.home-form label {
-  display: grid;
-  grid-column: span 2;
-  gap: 2px;
-  align-content: start;
-}
-
-.home-form label[hidden] {
-  display: none;
-}
-
-.home-form label > * {
-  width: 100%;
-  height: 28px;
-}
-
-.home-form :is(.field-street, .field-url) {
-  grid-column: span 6;
-}
-
-.home-form :is(.field-district, .field-municipality) {
-  grid-column: span 3;
-}
-
-.home-form [role='alert']:empty {
-  display: none;
-}
-
-.home-form [role='alert'] {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
-
-.home-form .actions {
-  display: flex;
   gap: 8px;
+  justify-items: start;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f5f5f6;
 }
 
-#score-panel .is-out .rank,
-#score-panel .is-out .home,
-#score-panel .is-out strong,
-.homes-table tr.is-out {
+.home-editor > p:empty {
+  display: none;
+}
+
+.home-editor .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.home-editor label {
+  display: grid;
+  min-width: 0;
+}
+
+.home-editor :is(.field-address, .field-url) {
+  grid-column: span 2;
+}
+
+.home-editor :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+:is(.home-editor, .homes-table) [aria-invalid='true'] {
+  outline: 2px solid #b3261e;
+}
+
+.results .is-out > span,
+.homes-table .is-out > td:not(.column-address, .column-actions) {
   opacity: 0.6;
 }
 
 /* MapLibre sets the opacity of markers itself. */
 .home-marker.is-out {
   opacity: 0.5 !important;
-}
-
-.homes-table .home-note {
-  overflow: hidden;
-  max-width: 260px;
-  text-overflow: ellipsis;
 }
 
 /* Not at the building itself. */
@@ -1601,4 +1849,120 @@ body {
   flex: none;
   width: 18px;
   height: 18px;
+}
+
+.maplibregl-map :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
+  /* Of the map, and not of the panel at the bottom of narrow windows. */
+  bottom: var(--sheet, 0px);
+}
+
+/* Below `NARROW` of sheet.ts there is no room for a panel beside the map. */
+@media (width < 760px) {
+  #panel,
+  #score-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    border-radius: 10px 10px 0 0;
+  }
+
+  #panel {
+    max-height: 50%;
+  }
+
+  #score-panel {
+    height: 54%;
+    max-height: none;
+  }
+
+  #score-panel[data-sheet='strip'] {
+    height: 18%;
+  }
+
+  #score-panel[data-sheet='full'] {
+    height: 93%;
+  }
+
+  #score-panel .sheet-handle {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    touch-action: none;
+  }
+
+  .sheet-handle::before {
+    content: '';
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto;
+    border-radius: 3px;
+    background: #bbb;
+  }
+
+  .score-view > header {
+    padding-top: 0;
+  }
+
+  /* Phones zoom in on smaller text in fields, and fingers need room. */
+  :is(#panel, #score-panel, .homes-table, .small-dialog)
+    :is(input:not([type='checkbox'], [type='range']), select, textarea) {
+    min-height: 34px;
+    font-size: 16px !important;
+  }
+
+  :is(#score-panel, .homes-table, .small-dialog, .undo) button:not(.sheet-handle) {
+    min-height: 34px;
+  }
+
+  :is(#score-panel, .homes-table) .close {
+    width: 34px;
+  }
+
+  .check {
+    min-height: 34px;
+  }
+
+  .homes-table,
+  .homes-table[open] {
+    width: 100%;
+    max-width: calc(100% - 12px);
+    max-height: calc(100% - 12px);
+  }
+
+  .homes-table .column-address {
+    min-width: 165px;
+    max-width: 165px;
+    padding-left: 8px;
+  }
+
+  /* One line that scrolls, to leave room for the results. */
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chips > * {
+    flex: none;
+  }
+
+  /* Filters are set in the results; here is only what they do. */
+  .homes-table > .note,
+  .homes-table > .home-filter > :not(.filter-result) {
+    display: none;
+  }
+
+  /* As a scale, with what the colours mean at its ends. */
+  .score-legend .legend {
+    grid-template-columns: repeat(4, auto);
+    font-size: 11px;
+  }
 }

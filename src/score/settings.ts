@@ -55,6 +55,8 @@ export interface ScoreSettings {
   /** Of the kind and dwelling type chosen in `price`. The ideal value is the higher one. */
   readonly availability: CriterionSettings;
   readonly price: PriceSettings;
+  /** Whether to go on without a destination, rather than be asked for one. Not when left out. */
+  readonly isWithoutDestination?: boolean;
 }
 
 export type PriceLimits = Pick<CriterionSettings, 'ideal' | 'unacceptable'>;
@@ -68,6 +70,27 @@ export function defaultCar(): CarSettings {
   const { ideal, unacceptable, weight, trafficPercent, parkingMinutes } = score.car;
   const limits = { ideal, unacceptable, weight, trafficPercent, parkingMinutes };
   return { enabled: false, ruleOut: false, ...limits };
+}
+
+/**
+ * A destination that was just set. It leaves out places over its limit, unlike other criteria: a
+ * limit that does nothing is hard to understand (spec section 6.10).
+ */
+export function newDestination(name: string, position: LonLat): Destination {
+  return {
+    id: crypto.randomUUID(),
+    name,
+    position,
+    time: score.initialArrivalTime,
+    ...startingTravel(),
+  };
+}
+
+export function startingTravel(): Pick<Destination, 'transit' | 'car'> {
+  return {
+    transit: { ...defaultTransit(), ruleOut: true },
+    car: { ...defaultCar(), ruleOut: true },
+  };
 }
 
 export function defaultNearby(): NearbySettings {
@@ -118,6 +141,7 @@ export function parseSettings(saved: unknown): Partial<ScoreSettings> | null {
         ? saved.availability
         : defaultAvailability(isPrice(price) ? price.kind : 'sale'),
     ...(isPrice(price) ? { price } : {}),
+    ...(saved.isWithoutDestination === true ? { isWithoutDestination: true } : {}),
   };
 }
 

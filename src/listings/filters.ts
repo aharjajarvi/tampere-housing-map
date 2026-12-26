@@ -1,7 +1,7 @@
 import type { PriceKind } from '../score/settings';
 import { strings } from '../strings';
+import { button, option } from '../dom';
 import { readAmount } from './amount';
-import { button, option } from './panel';
 import { isRightOfOccupancy } from './rank';
 import type { ReachOf } from './reach';
 import type { Listing } from './types';
@@ -30,6 +30,17 @@ export const noFilter: HomeFilter = {
   area: open,
   isWithinReach: false,
 };
+
+/** How many of its parts are in use. */
+export function countFilters({ rating, price, area, isWithinReach }: HomeFilter): number {
+  const isUsed = ({ min, max }: Limits) => min !== null || max !== null;
+  return [
+    rating !== 'all',
+    isUsed(price.sale) || isUsed(price.rent),
+    isUsed(area),
+    isWithinReach,
+  ].filter(Boolean).length;
+}
 
 export interface Filtered {
   readonly isShown: boolean;

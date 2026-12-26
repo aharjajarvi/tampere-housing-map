@@ -95,6 +95,15 @@ export function finnishClock(instant: Date): string {
   );
 }
 
+/** A clock time some minutes earlier, for example "07:13" for 39 minutes before "07:52". */
+export function clockBefore(time: string, minutes: number): string {
+  const [hours = 0, own = 0] = time.split(':').map(Number);
+  const DAY = 24 * 60;
+  const at = (((hours * 60 + own - minutes) % DAY) + DAY) % DAY;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(Math.floor(at / 60))}:${pad(at % 60)}`;
+}
+
 /** For example "Monday", in the language in use. */
 export function weekdayName(date: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(

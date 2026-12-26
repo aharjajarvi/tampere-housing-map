@@ -124,9 +124,11 @@ describe('Finnish texts', () => {
     const english = new Map(texts(en));
     const same = texts(fi).flatMap(([path, text]) => (english.get(path) === text ? [path] : []));
     expect(same).toEqual([
+      '.fieldHints.floor',
+      '.fieldHints.layout',
+      '.fieldHints.url',
       '.metresUnit',
       '.minutesUnit',
-      '.homeForm.streetHint',
       '.columns.rank',
       '.columns.price',
       '.columns.area',

@@ -6,7 +6,7 @@ import { colorOf, quantileScale, type ColorScale } from '../quantiles';
 import { strings } from '../strings';
 import type { Nature } from './settings';
 import type { ScoreCell } from './types';
-import { scorePlace, type CriterionSettings, type Part, type Score } from './scoring';
+import { scorePlace, type CriterionSettings, type Score } from './scoring';
 
 /** A residential hexagon, ready for the map. */
 export interface Place {
@@ -26,17 +26,16 @@ export interface Place {
 /** A criterion with its wording and its value at any place. */
 export interface Criterion {
   readonly id: string;
-  readonly label: string;
-  /** A label of a word or two, for the hover box. */
+  /** A name of a word or two. */
   readonly brief: string;
   readonly settings: CriterionSettings;
   valueAt(place: Place): number | null;
-  /** The value with its unit, and anything else worth knowing about it. */
-  describe(value: number | null, place: Place): string;
   /** The value with its unit only. */
   summarize(value: number | null, place: Place): string;
-  /** What the value rests on, on a line of its own in the hover box. */
-  footnote?(place: Place): string;
+  /** What the value rests on, on a line of its own. `trip` is what is known of the way there. */
+  footnote?(place: Place, trip?: string): string;
+  /** What there is no room for in the hover box; empty when there is nothing to add. */
+  remark?(value: number | null, place: Place): string;
 }
 
 export interface ScoredPlace {
@@ -113,30 +112,4 @@ export function describeResult(result: Score): string {
     case 'incomplete':
       return strings.scoreIncomplete;
   }
-}
-
-/** One criterion in words. */
-export interface PartText {
-  readonly label: string;
-  readonly value: string;
-  /** Empty when there is nothing to give points for. */
-  readonly points: string;
-}
-
-/** One entry per criterion in use. */
-export function describeParts(
-  { place, result }: ScoredPlace,
-  criteria: readonly Criterion[],
-): PartText[] {
-  return result.parts.flatMap((part) => {
-    const criterion = criteria.find(({ id }) => id === part.id);
-    if (!criterion) return [];
-    const { label } = criterion;
-    return [{ label, value: criterion.describe(part.value, place), points: points(part) }];
-  });
-}
-
-function points({ points, rulesOut }: Part): string {
-  if (rulesOut) return strings.beyondLimit;
-  return points === null ? '' : strings.points(Math.round(points));
 }

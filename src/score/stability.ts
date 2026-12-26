@@ -1,6 +1,5 @@
 import { score as config } from '../config';
-import { distanceMetres } from '../geo';
-import { bestPlaces, type Ranked } from './best';
+import { bestAreas, type Ranked } from './best';
 import type { CriterionSettings, Score } from './scoring';
 
 /** The weights of all criteria in use, with one of them moved a step. */
@@ -54,33 +53,31 @@ export interface Rescorable extends Ranked {
 }
 
 /**
- * For each of the best places, the criteria that move it off the list: with the weight a
- * step lower or higher, no best place is left within the spacing between them. Empty for a
- * place that stays every time. Null when there is nothing to try.
+ * For each of the best areas, the criteria that move it off the list: with the weight a step
+ * lower or higher, its postal area is no longer among them. Empty for an area that stays every
+ * time. By cell; null when there is nothing to try.
  */
 export function unsettlingCriteria(
   places: readonly Rescorable[],
   best: readonly Ranked[],
   criteria: readonly Weighted[],
   count: number,
-  spacingMetres: number,
 ): ReadonlyMap<string, readonly string[]> | null {
   const variants = weightVariants(criteria);
   if (variants.length === 0) return null;
   const found = new Map(best.map(({ cell }) => [cell, new Set<string>()]));
   for (const variant of variants) {
-    const others = bestPlaces(
-      places.map(({ cell, position, result }) => ({
+    const others = bestAreas(
+      places.map(({ cell, postalCode, result }) => ({
         cell,
-        position,
+        postalCode,
         score: rescore(result, variant) ?? 0,
       })),
       count,
-      spacingMetres,
     );
-    for (const { cell, position } of best)
-      if (others.every((other) => distanceMetres(other.position, position) >= spacingMetres))
-        found.get(cell)?.add(variant.moved);
+    const codes = new Set(others.map(({ postalCode }) => postalCode));
+    for (const { cell, postalCode } of best)
+      if (!codes.has(postalCode)) found.get(cell)?.add(variant.moved);
   }
   return new Map([...found].map(([cell, ids]) => [cell, [...ids]]));
 }

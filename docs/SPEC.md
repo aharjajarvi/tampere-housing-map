@@ -23,7 +23,7 @@ the same map.
 - Green space overlay.
 - Area-level sale price and rent overlay.
 - Everyday services: shops, daycares, schools, health centres and pharmacies (Phase 11).
-- A package for Windows that runs without installing anything (Phase 12).
+- A package for Windows and one for Linux that run without installing anything (Phase 12).
 - Area score (Phase 7): one figure per place that weighs travel times by public
   transport and car, closeness to nature and shops, and price.
 
@@ -184,7 +184,8 @@ Section 6.10 has the design. These took the place of FR-7.12 and FR-7.15.
 
 - **Local-first.** Runs with `npm run dev`. No account, no server to deploy.
 - **Usable without developer tools.** On Windows 10 (version 1803) or newer, 64-bit, the package (6.9) starts with a
-  double-click. It needs no installation, administrator rights, Docker or Node.js.
+  double-click; on 64-bit Linux (x86-64), from the file manager or a terminal. It needs no installation, administrator
+  rights, Docker or Node.js.
 - **Responsiveness.** Slider changes re-shade within 100 ms. A new origin or
   departure shows coverage within 3 s on a normal connection.
 - **Fast scoring.** Changing a weight or value, or editing a home, updates the score within 200 ms.
@@ -903,19 +904,20 @@ A run that fails is not recorded, so the next one starts over. `npm run engine -
 case. The street map is not downloaded, but a newer one put in its place counts as a change. `npm run data`
 tells when the engine has fallen behind.
 
-### 6.9 Package for Windows
+### 6.9 Packages for Windows and Linux
 
-`npm run package` (`pipeline/package/`, Phase 12) makes `release/tampere-housing-map-windows.zip`: a folder to extract
-and start with a double-click. It runs on Windows only, because MOTIS on Windows does not read data imported on Linux
+`npm run package` (`pipeline/package/`, Phase 12) makes `release/tampere-housing-map-windows.zip` on Windows and
+`release/tampere-housing-map-linux.tar.gz` on Linux: a folder to extract and start. Each is made on the system it is for,
+because MOTIS on Windows does not read data imported on Linux
 (tried 2026-12-26: "invalid static version"). It does not need Docker, and leaves an engine in Docker and
 `data/processed/` as they are.
 
 | In the folder | What it is |
 |---|---|
-| `Start.cmd` | Starts the engine and opens the browser |
+| `Start.cmd` (Windows), `start.sh` (Linux) | Starts the engine and opens the browser |
 | `README.txt`, `LICENCES.txt` | Instructions in Finnish and English; licences and credits |
 | `app/` | The production build, with the data of `data/processed/` |
-| `engine/` | MOTIS for Windows and its imported data |
+| `engine/` | MOTIS for the same system and its imported data |
 
 **Making it.**
 
@@ -928,10 +930,15 @@ and start with a double-click. It runs on Windows only, because MOTIS on Windows
 5. Start the engine from the finished folder, make the check of 6.8, step 5, and work out the walks (6.3) for this package.
 6. Stop it, remove logs, and compress.
 
-**Starting it.** `Start.cmd` runs the engine in its own window; closing the window stops everything. The browser is opened
+**Starting it.** The start file runs the engine in its own window; closing the window stops everything. The browser is opened
 once the engine answers. If the same package is already running, only the browser is opened. If something else
 has the port, it says so and stops. It never picks another port: browsers keep profiles and homes by address, port
 included, so they would seem to be lost. The engine answers on this computer only (`127.0.0.1`).
+
+**On Linux.** MOTIS is one statically linked program, so the distribution does not matter. `start.sh` needs only Bash and
+coreutils: without `xdg-open` it shows the address to open. File managers may run it without a terminal; it then opens one,
+so that there is a window to close. If it finds none, it runs without a window. The log goes to `~/.cache/tampere-housing-map.log`. The archive is a
+`.tar.gz`, which keeps the file executable.
 
 **Newer data.** The package does not update itself. A new one replaces the folder; profiles and homes stay in the
 browser, as the address is the same. The timetables end when Nysse's feed does.

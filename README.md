@@ -179,16 +179,18 @@ farther than on the hosted service.
 
 ## Package for others
 
-For people without Docker or Node.js, make a zip that they extract and start with a double-click on
-`Start.cmd`. It has the app, the routing engine and all data, and needs 64-bit Windows 10 (version 1803) or newer:
+For people without Docker or Node.js, make a package that they extract and start with `Start.cmd` on
+Windows or `start.sh` on Linux. It has the app, the routing engine and all data, and needs 64-bit Windows 10 (version 1803) or newer,
+or 64-bit Linux (x86-64):
 
 ```
 npm run data
 npm run package
 ```
 
-This runs on Windows, needs the street map of [step 1 above](#your-own-routing-engine) but not Docker, and takes a few
-minutes. The result is `release/tampere-housing-map-windows.zip`, about 0.5 GB, or 1.2 GB extracted. A package does not update
+This makes the package for the system it runs on. It needs the street map of [step 1 above](#your-own-routing-engine) but not Docker,
+and takes a few minutes. The result is `release/tampere-housing-map-windows.zip` or `release/tampere-housing-map-linux.tar.gz`,
+about 0.5 GB, or 1.2 GB extracted. A package does not update
 itself: make a new one when Nysse publishes new timetables. Profiles and homes are kept when the folder is replaced.
 
 The program is not signed, so Windows may warn about it. The background map and nature layers still

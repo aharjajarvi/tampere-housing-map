@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fillTemplate, motis, port, toPackageSettings } from '../pipeline/package/settings';
+import {
+  fillTemplate,
+  motisVersion,
+  port,
+  targets,
+  toPackageSettings,
+} from '../pipeline/package/settings';
 import { createWalkProvider, describeServer, resolveServer } from '../src/routing/create';
 
 describe('the engine in the package', () => {
@@ -8,8 +14,9 @@ describe('the engine in the package', () => {
 
   it('is the version that runs in Docker', () => {
     const compose = readFileSync('routing-engine/compose.yaml', 'utf8');
-    expect(compose).toContain(`ghcr.io/motis-project/motis:${motis.version}@`);
-    expect(motis.url).toContain(`/v${motis.version}/`);
+    expect(compose).toContain(`ghcr.io/motis-project/motis:${motisVersion}@`);
+    for (const target of Object.values(targets))
+      expect(target.engineUrl).toContain(`/v${motisVersion}/`);
   });
 
   it('answers on this computer only, serves the app and has no absolute paths', () => {
@@ -28,12 +35,14 @@ describe('the engine in the package', () => {
 });
 
 describe('fillTemplate', () => {
-  it('puts values in place and ends lines as Windows does', () => {
-    expect(fillTemplate('a {{x}}\nb\r\n', { x: '$1' })).toBe('a $1\r\nb\r\n');
+  it('puts values in place and ends lines as the system does', () => {
+    const values = { x: '$1' };
+    expect(fillTemplate('a {{x}}\nb\r\n', values, '\r\n')).toBe('a $1\r\nb\r\n');
+    expect(fillTemplate('a {{x}}\nb\r\n', values, '\n')).toBe('a $1\nb\n');
   });
 
   it('fails when a value is missing', () => {
-    expect(() => fillTemplate('{{x}}', {})).toThrow('{{x}}');
+    expect(() => fillTemplate('{{x}}', {}, '\n')).toThrow('{{x}}');
   });
 });
 

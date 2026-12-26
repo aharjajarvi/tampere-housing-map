@@ -1,12 +1,12 @@
 THE APP
 Source code: https://github.com/aharjajarvi/tampere-housing-map
-Libraries in it: app\licences.md
+Libraries in it: app/licences.md
 
 {{licence}}
 
 THE ROUTING ENGINE (folder "engine")
 MOTIS {{motisVersion}}, https://github.com/motis-project/motis
-Libraries in it are listed in that project. The Microsoft Visual C++ runtime comes with it.
+Libraries in it are listed in that project.{{engineNote}}
 
 MIT License
 
@@ -35,7 +35,7 @@ THE DATA
 All of it was converted from the originals.
 
 Streets, addresses, shops and services: (c) OpenStreetMap contributors, under the Open
-Database License (ODbL) 1.0. The database made from it, in "engine\data" and "app", is
+Database License (ODbL) 1.0. The database made from it, in "engine/data" and "app", is
 available under the same licence.
   https://www.openstreetmap.org/copyright
   https://opendatacommons.org/licenses/odbl/1-0/

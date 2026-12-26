@@ -34,6 +34,16 @@ describe('LayerRegistry', () => {
     ]);
   });
 
+  it('can place single layers elsewhere', () => {
+    const registry = new LayerRegistry();
+    const map = fakeMap();
+    map.getLayer.mockReturnValue({});
+    const layerBeforeIds = { 'parks-line': null };
+    registry.register(testOverlay({ beforeId: 'water', layerBeforeIds }));
+    registry.attach(map.asMap);
+    expect(map.addLayer.mock.calls.map((call) => call[1])).toEqual(['water', undefined]);
+  });
+
   it('puts the overlay attribution on its sources', () => {
     const registry = new LayerRegistry();
     const map = fakeMap();

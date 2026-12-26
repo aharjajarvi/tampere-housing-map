@@ -1,7 +1,7 @@
 import { coverage } from '../config';
 import { strings } from '../strings';
 import { finnishTimeToInstant, formatDate, type DateRange } from '../time';
-import { bandsWithin } from './bands';
+import { gradientCss, gradientTicks } from './gradient';
 import type { CoverageState } from './loader';
 import type { CoverageSettings } from './settings';
 
@@ -42,7 +42,23 @@ export function renderCoveragePanel(
   const bandsLabel = document.createElement('label');
   bandsLabel.append(bands, ` ${strings.showBands}`);
   const legend = document.createElement('div');
-  legend.className = 'legend';
+  legend.className = 'gradient';
+  const scale = document.createElement('div');
+  scale.className = 'gradient-scale';
+  scale.setAttribute('role', 'img');
+  scale.style.background = gradientCss();
+  scale.style.opacity = String(coverage.opacity);
+  const ticks = document.createElement('div');
+  ticks.className = 'gradient-ticks';
+  legend.append(scale, ticks);
+
+  const transfers = input('checkbox');
+  transfers.checked = initial.transfers;
+  const transfersLabel = document.createElement('label');
+  transfersLabel.append(transfers, ` ${strings.showTransfers}`);
+  const transfersNote = document.createElement('p');
+  transfersNote.className = 'note';
+  transfersNote.textContent = strings.transfersNote;
 
   const direction = document.createElement('select');
   direction.setAttribute('aria-label', strings.direction);
@@ -74,6 +90,7 @@ export function renderCoveragePanel(
       time: time.value,
       arriveBy: direction.value === 'arrive',
       bands: bands.checked,
+      transfers: transfers.checked,
     };
   }
 
@@ -87,17 +104,16 @@ export function renderCoveragePanel(
     const { maxMinutes } = settings();
     minutes.textContent = strings.minutes(maxMinutes);
     legend.hidden = !bands.checked;
-    legend.replaceChildren(
-      ...bandsWithin(maxMinutes).map((band) => {
-        const swatch = document.createElement('span');
-        swatch.className = 'legend-swatch';
-        swatch.style.background = band.color;
-        swatch.style.opacity = String(coverage.opacity);
-        const item = document.createElement('span');
-        item.append(swatch, strings.band(band.fromMinutes, band.toMinutes));
-        return item;
+    scale.setAttribute('aria-label', strings.gradientLabel(maxMinutes));
+    ticks.replaceChildren(
+      ...gradientTicks(maxMinutes).map((tick) => {
+        const mark = document.createElement('span');
+        mark.textContent = String(tick);
+        mark.style.left = `${(tick / maxMinutes) * 100}%`;
+        return mark;
       }),
     );
+    transfersNote.hidden = !transfers.checked;
   }
 
   function showStatus(): void {
@@ -115,7 +131,7 @@ export function renderCoveragePanel(
     retry.hidden = invalid || !failed;
   }
 
-  for (const control of [slider, bands]) {
+  for (const control of [slider, bands, transfers]) {
     control.addEventListener('input', () => {
       showLimit();
       handlers.onShading();
@@ -132,6 +148,8 @@ export function renderCoveragePanel(
     limit,
     bandsLabel,
     legend,
+    transfersLabel,
+    transfersNote,
     direction,
     departureFields,
     sourceNote,

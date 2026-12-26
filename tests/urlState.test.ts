@@ -4,7 +4,14 @@ import { formatUrlState, parseUrlState, type UrlState } from '../src/urlState';
 const state: UrlState = {
   view: { center: [23.761, 61.4981], zoom: 12.5 },
   origin: [23.77576, 61.50129],
-  settings: { maxMinutes: 45, date: '2027-01-12', time: '03:00', arriveBy: true, bands: false },
+  settings: {
+    maxMinutes: 45,
+    date: '2027-01-12',
+    time: '03:00',
+    arriveBy: true,
+    bands: false,
+    transfers: false,
+  },
   visibleLayers: ['coverage', 'transit-lines'],
 };
 
@@ -12,7 +19,7 @@ it('writes a readable address and reads it back', () => {
   const hash = formatUrlState(state);
   expect(hash).toBe(
     '#map=12.50/61.49810/23.76100&place=61.50129/23.77576&max=45' +
-      '&arrive=2027-01-12T03:00&bands=0&layers=coverage,transit-lines',
+      '&arrive=2027-01-12T03:00&bands=0&transfers=0&layers=coverage,transit-lines',
   );
   expect(parseUrlState(hash)).toEqual(state);
 });

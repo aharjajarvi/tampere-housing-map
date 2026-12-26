@@ -11,6 +11,8 @@ export interface CoverageSettings {
   readonly arriveBy: boolean;
   /** Colour by travel time, rather than show one area. */
   readonly bands: boolean;
+  /** Outline areas by number of transfers. */
+  readonly transfers: boolean;
 }
 
 /** Defaults, overridden by what is given. An unavailable date is not kept. */
@@ -25,6 +27,7 @@ export function initialSettings(
     time: coverage.initialDepartureTime,
     arriveBy: false,
     bands: true,
+    transfers: true,
     ...given,
     date: date && dates.min <= date && date <= dates.max ? date : nextWeekday(dates, today),
   };

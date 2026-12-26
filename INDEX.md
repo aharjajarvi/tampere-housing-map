@@ -31,7 +31,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/geo.ts` | Shared coordinate type and distance |
 | `src/map/` | Base map creation, hatching pattern |
 | `src/layers/` | Overlay type, layer registry, layer panel |
-| `src/coverage/` | Reachable area: grid computation, request handling, bands, controls |
+| `src/coverage/` | Reachable area: grid computation, request handling, colour scale, transfer boundaries, controls |
 | `src/green/` | Region-wide land cover, Tampere's green cover, parks |
 | `src/prices/` | Housing prices and rents: measures, colour scale, selectors, totals, trend chart, lookup by position |
 | `src/score/` | "Find places": scoring, destinations, settings kept in the browser, best places and how steady they are, trips, panel, overlay |

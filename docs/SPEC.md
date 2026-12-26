@@ -82,12 +82,13 @@ Priority: **M** must, **S** should, **C** could.
 | FR-3.3 | M | The user picks a departure date and time. Any time of day is allowed, including night. Dates are limited to the feed's validity period. |
 | FR-3.4 | M | The map shades the area reachable within the chosen time by public transport plus walking, including the area reachable by walking alone. |
 | FR-3.5 | M | Changing the travel time re-shades the map without a new routing request. |
-| FR-3.6 | S | Coverage can be shown as graduated bands (for example 15, 30, 45 minutes) rather than one area. |
+| FR-3.6 | S | Coverage is coloured by travel time on a continuous scale, or shown as one area. |
 | FR-3.7 | S | "Arrive by" mode: the area from which the selected spot can be reached by the chosen time. |
 | FR-3.8 | S | Departure-window mode: coverage based on several departures across a window, so a single lucky or unlucky minute does not distort the picture. |
 | FR-3.9 | S | Hovering a location shows its travel time and number of transfers. |
 | FR-3.10 | C | Two origins at once (for example two workplaces), showing the area that satisfies both. |
 
+| FR-3.11 | S | Lines show where the number of transfers changes, and labels how many each area needs. |
 ### 4.4 Green space (FR-4)
 
 | ID | Pri | Requirement |
@@ -276,7 +277,7 @@ Done in the browser, from the provider's stop list.
 4. Walking time is straight-line distance times a detour factor of 1.3, at
    1.4 m/s. The walk after the last stop is capped at 15 minutes.
 5. Cells whose time is at or below the selected limit are shaded. Each cell keeps
-   its time, so the slider (FR-3.5) and bands (FR-3.6) need no new request.
+   its time, so the slider (FR-3.5) and colours (FR-3.6) need no new request.
 
 Lakes are kept unshaded by layer order: the base map's water is moved above its
 land cover, and the shading is drawn just below the water. Shading therefore ends
@@ -293,8 +294,19 @@ previous departure is removed as soon as a new one starts loading.
 With "arrive by", the engine searches backwards and the same sums give the time
 from each cell to the origin.
 
-Bands are 15 minutes wide and coloured from dark (near) to light; they can be
-turned off to show one area. The hover read-out gives the time to the cell under
+Cells are coloured on a continuous scale from light yellow (near) through orange and pink to
+blue-violet (`src/coverage/gradient.ts`), after the look of time2reach, but darkest far away because
+the base map is light. The scale always spans from the place to the chosen limit, so a colour means
+another time when the limit changes; the legend marks the minutes. Colours can be turned off to
+show one area.
+
+Transfer boundaries (FR-3.11, `src/coverage/transfers.ts`) are the cell edges between areas whose
+fastest trips need a different number of transfers; walking all the way counts as none. Each area of
+at least 6 cells is labelled at the cell farthest from its edge. They follow the limit, are drawn
+above roads and below names, and can be turned off. They describe the fastest trip only: a slightly
+slower one may need fewer transfers.
+
+The hover read-out gives the time to the cell under
 the pointer, rounded up to minutes, with the number of transfers. It covers the
 full 60 minutes whatever the slider says, and is hidden over water.
 
@@ -423,7 +435,7 @@ Rules: coordinates leave the pipeline as WGS84; every output is listed in
 
 Each overlay is a module that registers itself with: id, label, attribution,
 MapLibre sources and layers, an optional legend, an optional click handler, and an
-optional base map layer to be drawn below.
+optional base map layer to be drawn below, which single layers can override.
 Panel opacity multiplies the layer's own opacity, so that property must be a
 number or an expression that does not use `zoom`.
 The layer panel is generated from the registry. Adding an overlay, including
@@ -468,7 +480,7 @@ new source data, so the registry needs no notion of either. Where several lines
 share the clicked street, a popup asks which one to highlight.
 
 Bookmarks (FR-1.4): the map view, chosen place, travel-time limit, date and time,
-direction, bands and visible layers are kept after `#` in the address, which
+direction, colouring, transfer boundaries and visible layers are kept after `#` in the address, which
 browsers do not send to servers. Malformed parts are ignored, and a date that is
 no longer available falls back to the default. Transit filters, price selections,
 the dwelling size and layer opacity are not kept. See `src/urlState.ts`.

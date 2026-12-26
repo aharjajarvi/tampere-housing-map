@@ -19,15 +19,18 @@ export const strings = {
   maxTravelTime: 'At most',
   minutes: (minutes: number) => `${minutes} min`,
   showBands: 'Colour by travel time',
-  band: (from: number, to: number) => `${from}–${to} min`,
+  gradientLabel: (max: number) => `Colour scale from 0 to ${max} minutes`,
+  showTransfers: 'Outline by number of transfers',
+  transfersNote: 'Lines: the number of transfers changes. Areas are labelled with it.',
   direction: 'Direction',
   departAt: 'Leave the place at',
   arriveBy: 'Arrive at the place by',
   date: 'Date',
   time: 'Time',
   onFoot: (minutes: string) => `${minutes} on foot`,
-  byTransit: (minutes: string, transfers: number) =>
-    `${minutes}, ${transfers === 0 ? 'no transfers' : transfers === 1 ? '1 transfer' : `${transfers} transfers`}`,
+  byTransit: (minutes: string, transfers: string) => `${minutes}, ${transfers}`,
+  transfers: (count: number) =>
+    count === 0 ? 'no transfers' : count === 1 ? '1 transfer' : `${count} transfers`,
   invalidDeparture: (from: string, to: string) =>
     `Choose a time, and a date from ${from} to ${to}.`,
   coverageLoading: 'Calculating travel times…',

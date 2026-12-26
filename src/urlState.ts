@@ -34,6 +34,7 @@ export function formatUrlState({ view, origin, settings, visibleLayers }: UrlSta
     ['max', String(settings.maxMinutes)],
     [settings.arriveBy ? 'arrive' : 'depart', `${settings.date}T${settings.time}`],
     ['bands', settings.bands ? '1' : '0'],
+    ['transfers', settings.transfers ? '1' : '0'],
     ['layers', visibleLayers.map(encodeURIComponent).join(',')],
   ];
   return `#${parts.map((part) => part.join('=')).join('&')}`;
@@ -77,6 +78,8 @@ function parseSettings(parameters: URLSearchParams): Partial<CoverageSettings> {
 
   const bands = parameters.get('bands');
   if (bands === '0' || bands === '1') settings.bands = bands === '1';
+  const transfers = parameters.get('transfers');
+  if (transfers === '0' || transfers === '1') settings.transfers = transfers === '1';
   return settings;
 }
 

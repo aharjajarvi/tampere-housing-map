@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { bandColor, bandsWithin } from '../src/coverage/bands';
+import { gradientColor, gradientTicks } from '../src/coverage/gradient';
 import { renderCoveragePanel } from '../src/coverage/panel';
 import { describe as describeTime } from '../src/coverage/describe';
 import { initialSettings } from '../src/coverage/settings';
@@ -74,23 +74,34 @@ it('switches between leaving and arriving', () => {
   expect(handlers.onDeparture).toHaveBeenCalledOnce();
 });
 
-it('lists the bands inside the limit', () => {
+it('marks minutes along the colour scale, which always ends at the limit', () => {
   const { container, input } = setUp();
-  const legend = () =>
-    [...(container.querySelector('.legend')?.children ?? [])].map((item) => item.textContent);
-  expect(legend()).toEqual(['0–15 min', '15–30 min']);
+  const ticks = () =>
+    [...container.querySelectorAll('.gradient-ticks span')].map((tick) => tick.textContent);
+  expect(ticks()).toEqual(['0', '10', '20', '30']);
   input('range', '40');
-  expect(legend()).toEqual(['0–15 min', '15–30 min', '30–40 min']);
-  expect(bandsWithin(5)).toHaveLength(1);
-  expect(bandsWithin(60)).toHaveLength(4);
+  expect(ticks()).toEqual(['0', '15', '30', '40']);
+  expect(gradientTicks(5)).toEqual([0, 5]);
+  expect(gradientTicks(35)).toEqual([0, 15, 35]);
+  expect(gradientTicks(60)).toEqual([0, 15, 30, 45, 60]);
 });
 
-it('counts a band limit as part of the band', () => {
-  expect(
-    bandColor()
-      .slice(3)
-      .filter((part) => typeof part === 'number'),
-  ).toEqual([901, 1801, 2701]);
+it('spreads the colours from the place to the limit', () => {
+  const seconds = gradientColor(30)
+    .slice(3)
+    .filter((part) => typeof part === 'number');
+  expect(seconds).toEqual([0, 300, 600, 900, 1200, 1500, 1800]);
+});
+
+it('reports when the transfer outlines are switched off', () => {
+  const { container, handlers, panel } = setUp();
+  const box = container.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1];
+  expect(panel.settings.transfers).toBe(true);
+  if (!box) throw new Error('no box');
+  box.checked = false;
+  box.dispatchEvent(new Event('input'));
+  expect(panel.settings.transfers).toBe(false);
+  expect(handlers.onShading).toHaveBeenCalled();
 });
 
 it('describes travel times in whole minutes, rounded up', () => {
@@ -102,7 +113,7 @@ it('describes travel times in whole minutes, rounded up', () => {
 
 it('keeps given settings, except a date that is not available', () => {
   const dates = { min: '2026-12-25', max: '2027-04-11' };
-  const given = { maxMinutes: 45, time: '23:30', arriveBy: true, bands: false };
+  const given = { maxMinutes: 45, time: '23:30', arriveBy: true, bands: false, transfers: true };
   expect(initialSettings({ ...given, date: '2027-01-12' }, dates, '2026-12-25')).toEqual({
     ...given,
     date: '2027-01-12',

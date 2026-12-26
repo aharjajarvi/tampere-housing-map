@@ -25,6 +25,8 @@ export interface Overlay {
    * no such layer, the overlay goes on top.
    */
   readonly beforeId?: string;
+  /** Other places for single layers, by layer id. Null puts one on top. */
+  readonly layerBeforeIds?: Readonly<Record<string, string | null>>;
   /** Defaults to true. */
   readonly initiallyVisible?: boolean;
   /** Whether the layer panel offers it. Defaults to true. */

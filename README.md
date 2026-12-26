@@ -38,9 +38,10 @@ The homes in these pictures are made up.
 ### See how far you get
 
 The area within reach of any spot by public transport and walking, for a chosen date, time
-and longest trip, leaving or arriving. Night schedules work too.
+and longest trip, leaving or arriving. Night schedules work too. Lines and labels show where another
+transfer is needed.
 
-![Area within 45 minutes of the centre of Tampere, coloured by travel time](docs/images/travel-time.jpg)
+![Area within 45 minutes of the centre of Tampere, coloured by travel time, with outlines by number of transfers](docs/images/travel-time.jpg)
 
 ### Explore the map
 

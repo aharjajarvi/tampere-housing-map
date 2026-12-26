@@ -137,9 +137,10 @@ function addToMap(map: OverlayMap, { overlay, visible, opacity }: OverlayState):
   for (const [id, source] of Object.entries(overlay.sources)) {
     map.addSource(id, { ...source, attribution: overlay.attribution });
   }
-  const { beforeId } = overlay;
-  const below = beforeId !== undefined && map.getLayer(beforeId) ? beforeId : undefined;
   for (const layer of overlay.layers) {
+    const own = overlay.layerBeforeIds?.[layer.id];
+    const beforeId = own === undefined ? overlay.beforeId : (own ?? undefined);
+    const below = beforeId !== undefined && map.getLayer(beforeId) ? beforeId : undefined;
     map.addLayer(
       {
         ...layer,

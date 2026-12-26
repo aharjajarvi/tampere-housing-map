@@ -47,15 +47,18 @@ export const coverage = {
   initialTravelTimeSec: 30 * 60,
   /** Finnish time, on the next weekday. */
   initialDepartureTime: '08:00',
-  /** Used when bands are off. */
+  /** Used when colouring by travel time is off. */
   color: '#f4a952',
   opacity: 0.75,
-  bandMinutes: 15,
   /**
-   * One hue, darkest nearest. Light enough at the opacity above for place names
-   * to stay readable; the legend and hover read-out back up the faint last band.
+   * From the place to the travel-time limit. Runs through several hues, like time2reach's
+   * map, and steadily darker, so that it also works for colour-blind readers. The far end
+   * is still light enough at the opacity above for place names to stay readable.
    */
-  bandColors: ['#aa5500', '#d67f12', '#f4a952', '#ffd09d'],
+  gradient: ['#fff29a', '#fdc65f', '#f68f5b', '#dd6478', '#a9539a', '#6d4da6', '#3b4a94'],
+  transferLineColor: '#111',
+  /** Smaller areas with their own number of transfers are outlined but not labelled. */
+  minLabelledCells: 6,
 } as const;
 
 /** The base map, and the layers in its style that overlays are placed around. */
@@ -64,6 +67,8 @@ export const baseMap = {
   waterLayerId: 'water',
   /** The lowest layer above all land cover. Roads and labels come after it. */
   firstBuiltLayerId: 'building',
+  /** The lowest layer of names, above all roads. */
+  firstLabelLayerId: 'waterway_line_label',
 } as const;
 
 /** External services. Each one is documented in docs/DATA_SOURCES.md. */

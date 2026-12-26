@@ -19,7 +19,7 @@ Read these before changing anything:
 
 ## Current state
 
-Phases 0 to 4 are done, except for the optional P3-5. Phase 7 (area score) is built; its acceptance checks are open. Phase 8 (stability of the ranking, ratings and notes, trips) is built and checked. The map shows every Nysse line
+Phases 0 to 4 are done, except for the optional P3-5. Phase 7 (area score) is built; its acceptance checks are open. Phase 8 (stability of the ranking, ratings and notes, trips) is built and checked. Phase 9 (travel-time gradient, transfer boundaries) is built. The map shows every Nysse line
 and stop, and the local trains M and R, with popups, highlighting and filters, the area reachable to or from a
 chosen place, Tampere's green cover and parks, region-wide land cover, and housing prices and rents. "Find places" scores residential areas by travel time, by public transport or car, walks to green areas, forests, lakes and grocery shops, and price, estimated where none is published. Homes pasted from copied ads are ranked by the same score, and can be rated and noted (`src/listings/`). Car times, single trips and address search need the local engine in `routing-engine/`, which can also serve public transport (see README). Run
 `npm run data` once before `npm run dev`; without it the map has no transit, park or price data.

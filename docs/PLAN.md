@@ -19,6 +19,7 @@ done and keep this file current.
 | 6 | Listings | 2, 4 |
 | 7 | Area score: the best places by travel time, nature, shops and price | 2, 4; car times also need P5-1 |
 | 8 | How steady the ranking is, own ratings and notes on homes, the trip behind a travel time | 6, 7; trips also need P5-1 |
+| 9 | Travel-time gradient, transfer boundaries | 2 |
 
 Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
 Phase 6, and can come before it.
@@ -393,6 +394,16 @@ no such request follows from there being no provider for it, which a test checks
 A, then B, then C. A has the least to build and shows how far the current results can be trusted.
 B is the most useful once homes are being viewed. C is the largest, and P8-10 is best done
 together with P5-3, since both run the import again.
+
+## Phase 9: Clearer travel times
+
+Status: built 2026-12-26, on request.
+
+- [x] P9-1 Colour travel times on a continuous scale over the whole chosen limit (FR-3.6).
+- [x] P9-2 Outline and label areas by number of transfers (FR-3.11).
+
+Checked on 2026-12-26. Going from 30 to 60 minutes redraws colours and boundaries in under 20 ms, without
+a request.
 
 ## Decisions needed from the user
 

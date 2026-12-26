@@ -65,6 +65,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-1.4 | S | Map position, visible layers, origin, time and departure are kept in the URL so a view can be bookmarked. |
 | FR-1.5 | C | Address search to move the map or set the origin. |
 | FR-1.6 | M | The interface is in Finnish and English. It follows the browser's language, or English when the browser prefers neither, until the user chooses one. |
+| FR-1.7 | S | "About" in the left panel tells the version, how far the timetables reach, where each kind of data comes from, and its licences. |
 
 ### 4.2 Transit network (FR-2)
 
@@ -148,7 +149,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.9 | M | Places that lack a value for a criterion in use are drawn as "incomplete", say what is missing, and are not ranked. |
 | FR-7.10 | S | A list of the ten best areas (FR-9.6); selecting one moves the map there. |
 | FR-7.11 | S | Settings and destinations survive a reload. They stay in the browser and out of the page address. |
-| FR-7.13 | S | The panel tells where each kind of data comes from, whether it is on this computer or online, and when a routing engine does not answer. |
+| FR-7.13 | S | "About" (FR-1.7) tells where each kind of data comes from, and whether it is on this computer or online. The panel tells when travel times come from the internet, and when a routing engine does not answer. |
 | FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in the results. Profiles can be exported to a file and imported. |
 | FR-7.17 | S | Each of the best places tells whether it stays one when any one weight is moved a step, or which criteria it depends on. |
 | FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and by car, and lists their legs; resting the pointer on one previews them. |
@@ -622,6 +623,11 @@ names of MapLibre's controls, the credits, and Finnish instead of English names 
 data, columns of CSV files, names the user has given or that were given when a first profile, list or destination was made, and
 messages in the console. Whether a CSV file has decimal commas follows the browser, not this choice.
 
+**About** (FR-1.7, `src/about.ts`). A box opened from below the language choice: the version, the last day of the timetables, the sources
+with whether each is on this computer, their licences, and links to the source code and its releases. In the package it also tells that
+only the region's streets are known. The credits on the map stay there. The app never checks for a newer version itself, as
+that would tell GitHub of every use.
+
 ### 6.7 Area score
 
 Status: built (25 December 2026).
@@ -814,8 +820,8 @@ takes the middle time. Those still without one are incomplete. To Keskustori tha
 **Its own panel.** It takes the place of the left one, and the map beside it stays in use, because the point of moving a slider
 is to see the map change. Section 6.10 describes it. A few rules of what it holds:
 
-- The data line tells whether scores use only this computer, and opens to a list of every source with where it is and its date
-  (`src/score/sources.ts`).
+- A line at the end of "What matters" tells when travel times are asked online or an engine does not answer; otherwise it is hidden.
+  Every source, with where it is and its date (`src/score/sources.ts`), is listed in "About" (6.6).
 - A destination travels by public transport, car, both, or is not counted. Only the weight, limits and allowances of that choice show, and
   the arrival time only for public transport. A new one starts with public transport on and the car off.
 - To buy or rent, and the dwelling type, are set for both price and availability; a change sets that choice's own starting limits.
@@ -906,8 +912,8 @@ tells when the engine has fallen behind.
 
 ### 6.9 Packages for Windows and Linux
 
-`npm run package` (`pipeline/package/`, Phase 12) makes `release/tampere-housing-map-windows.zip` on Windows and
-`release/tampere-housing-map-linux.tar.xz` on Linux: a folder to extract and start. Each is made on the system it is for,
+`npm run package` (`pipeline/package/`, Phase 12) makes `release/tampere-housing-map-<version>-windows.zip` on Windows and
+`release/tampere-housing-map-<version>-linux.tar.xz` on Linux: a folder to extract and start. Each is made on the system it is for,
 because MOTIS on Windows does not read data imported on Linux
 (tried 2026-12-26: "invalid static version"). It does not need Docker, and leaves an engine in Docker and
 `data/processed/` as they are.
@@ -945,6 +951,9 @@ coreutils: without `xdg-open` it shows the address to open. File managers may ru
 so that there is a window to close. If it finds none, it runs without a window. The log goes to `~/.cache/tampere-housing-map.log`. The archive is a
 `.tar.xz`, which keeps the file executable and is much smaller than a `.tar.gz`.
 
+**Version.** `version` in `package.json` is the only place where it is set. It is in the names of the archive and folder, in `README.txt` and in "About".
+A package with only newer data gets a new patch version too, so that any two packages can be told apart.
+
 **Newer data.** The package does not update itself. A new one replaces the folder; profiles and homes stay in the
 browser, as the address is the same. The timetables end when Nysse's feed does.
 
@@ -981,7 +990,8 @@ the other kind of price (6.4), show in the results.
 | Choosing a list of homes, adding one, managing lists | The top of the homes table; also above the homes in the results when there is more than one list |
 | Pasting ads, importing CSV, adding by hand | "Add homes" above the homes; "Paste ads" and "Add a home" in the table |
 | Exporting CSV | The bottom of the table |
-| Reset to starting values, data sources | The end of "What matters" |
+| Reset to starting values | The end of "What matters" |
+| Data sources | "About" in the left panel (6.6) |
 | Language | The left panel, as now |
 
 "Manage" opens a dialog to rename, delete, export and import, with the rules of 6.4.

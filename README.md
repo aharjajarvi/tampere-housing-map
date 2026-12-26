@@ -189,9 +189,12 @@ npm run package
 ```
 
 This makes the package for the system it runs on. It needs the street map of [step 1 above](#your-own-routing-engine) but not Docker,
-and takes a few minutes. The result is `release/tampere-housing-map-windows.zip` or `release/tampere-housing-map-linux.tar.xz`,
+and takes a few minutes. The result is `release/tampere-housing-map-<version>-windows.zip` or `release/tampere-housing-map-<version>-linux.tar.xz`,
 about 50 MB on Linux and somewhat more on Windows, or 0.3 GB extracted. Its streets and addresses cover the Tampere region only. A package does not update
 itself: make a new one when Nysse publishes new timetables. Profiles and homes are kept when the folder is replaced.
+
+Before sharing a new package, raise the version, also when only the data is newer: `npm version patch --no-git-tag-version`.
+The app shows it under "About".
 
 The program is not signed, so Windows may warn about it. The background map and nature layers still
 need the internet.

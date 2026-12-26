@@ -11,3 +11,6 @@ export const carRoutingBaseUrl: string | null = resolveServer(
   import.meta.env.VITE_CAR_ROUTING_BASE_URL,
   location.href,
 );
+
+/** Set when the package is made (spec section 6.9). */
+export const isPackage = import.meta.env.VITE_PACKAGE === '1';

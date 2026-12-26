@@ -9,6 +9,7 @@ const finnish: readonly (readonly [string, string])[] = [
   ['daycares', 'päiväkodit'],
   ['schools', 'koulut'],
   ['Services', 'Palvelut'],
+  ['Background map', 'Taustakartta'],
   ['Transit data', 'Joukkoliikennetiedot'],
   ['Trains', 'Junat'],
   ['Parks', 'Puistot'],

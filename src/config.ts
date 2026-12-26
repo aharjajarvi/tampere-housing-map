@@ -91,6 +91,7 @@ export const baseMap = {
 
 /** External services. Each one is documented in docs/DATA_SOURCES.md. */
 export const services = {
+  repository: 'https://github.com/aharjajarvi/tampere-housing-map',
   /** Default only; the app reads the effective value from `env.ts`. */
   defaultRoutingBaseUrl: 'https://api.transitous.org',
   /** Where `routing-engine/compose.yaml` puts the local engine. */
@@ -109,6 +110,9 @@ export const services = {
 
 /** Credits shown on the map and stored in the pipeline's manifest, as HTML. */
 export const attributions = {
+  /** Only for "About": on the map, the base map brings its own. */
+  baseMap:
+    'Background map: <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   nysse:
     'Transit data: <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs">Nysse</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   rail: 'Trains: <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic / digitraffic.fi</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',

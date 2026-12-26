@@ -44,7 +44,7 @@ import { describeShare, scoreCard } from './card';
 import { homeCriteria, nearestPlace, typeForRooms, type HomePrice } from './homes';
 import { createScorePanel, type ResultTab, type SelectedPlace, type SummaryPart } from './panel';
 import type { CriterionSettings, Score } from './scoring';
-import { listSources, type Fetched } from './sources';
+import { listSources, type Fetched, type SourceInfo } from './sources';
 import { unsettlingCriteria } from './stability';
 import { priceLookup, priceYears, startingLimits, tableFor, typesFor } from './price';
 import {
@@ -176,6 +176,8 @@ interface Options {
   readonly carServer: RoutingServer | null;
   /** When the data files were downloaded, if known. */
   readonly fetched: Fetched;
+  /** Told again when something changes, such as an engine that stops answering. */
+  readonly onSources: (sources: readonly SourceInfo[]) => void;
   readonly feed: TransitMeta;
   readonly prices: PriceData;
   readonly cells: readonly ScoreCell[];
@@ -665,18 +667,18 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
           ? strings.carFailed
           : null,
     );
-    panel.showSources(
-      listSources({
-        server: options.server,
-        carServer: options.carServer,
-        isFailing: has('transit', 'failed'),
-        isCarFailing: has('car', 'failed'),
-        feed,
-        fetched: options.fetched,
-        priceKind: settings.price.kind,
-        priceTable: tableFor(settings.price.kind, prices),
-      }),
-    );
+    const sources = listSources({
+      server: options.server,
+      carServer: options.carServer,
+      isFailing: has('transit', 'failed'),
+      isCarFailing: has('car', 'failed'),
+      feed,
+      fetched: options.fetched,
+      priceKind: settings.price.kind,
+      priceTable: tableFor(settings.price.kind, prices),
+    });
+    panel.showSources(sources);
+    options.onSources(sources);
   }
 
   /** Recalculates everything that depends on the settings and travel times. */

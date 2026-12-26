@@ -891,22 +891,9 @@ body {
 }
 
 .sources {
-  padding: 8px 0;
-  border-bottom: 1px solid #ddd;
+  width: 100%;
+  margin: 0;
   font-size: 12px;
-}
-
-.sources summary {
-  cursor: pointer;
-}
-
-.sources.is-failing summary {
-  color: #a33000;
-  font-weight: 600;
-}
-
-.sources dl {
-  margin: 8px 0 0;
 }
 
 .sources dt {
@@ -1408,6 +1395,32 @@ body {
 .small-dialog form label {
   display: grid;
   flex: 1;
+}
+
+/* Version, sources and credits. */
+.about {
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.about h3 {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.about summary {
+  cursor: pointer;
+}
+
+.about ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+#about-panel button {
+  font: inherit;
+  font-size: 12px;
 }
 
 /* Choosing among saved profiles or lists. */

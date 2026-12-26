@@ -29,6 +29,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/env.ts` | Settings that `.env.local` can override |
 | `src/strings/` | All user-facing text: `en.ts` in English, `fi.ts` in Finnish, `index.ts` picks the one in use |
 | `src/language.ts`, `src/languageChoice.ts` | Language in use, from the user's choice or the browser; the control to choose it |
+| `src/about.ts` | "About": version, where the data is, licences |
 | `src/attributions.ts` | Credits of data sources in the language in use |
 | `src/dom.ts`, `src/undo.ts`, `src/sheet.ts` | Helpers for building the interface; taking back the last change; the panel's heights on phones |
 | `src/geo.ts` | Shared coordinate type and distance |

@@ -10,6 +10,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { basename, dirname, join, resolve } from 'node:path';
 import { unzipSync } from 'fflate';
 import { build } from 'vite';
+import { version } from '../../package.json';
 import { finnishDate } from '../../src/time';
 import type { TransitMeta } from '../../src/transit/types';
 import { checkTimetable, findWalks, waitForEngine, walksFile } from '../engine/ready';
@@ -27,7 +28,7 @@ import {
 } from './settings';
 
 const target = findTarget();
-const name = `tampere-housing-map-${target.name}`;
+const name = `tampere-housing-map-${version}-${target.name}`;
 const folder = `release/${name}`;
 const archive = `${folder}.${target.archiveType}`;
 const engineFolder = `${folder}/engine`;
@@ -145,6 +146,7 @@ async function buildApp(): Promise<void> {
   // These go before what `.env.local` says.
   process.env.VITE_ROUTING_BASE_URL = '/';
   process.env.VITE_CAR_ROUTING_BASE_URL = '/';
+  process.env.VITE_PACKAGE = '1';
   await build({
     logLevel: 'warn',
     build: {
@@ -169,6 +171,7 @@ async function writeTexts(id: string): Promise<void> {
   ) as TransitMeta;
   const values = {
     id,
+    version,
     port: String(port),
     made: finnishDay(finnishDate()),
     validTo: finnishDay(validTo),

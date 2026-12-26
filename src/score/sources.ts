@@ -71,12 +71,17 @@ export function listSources(used: Used): SourceInfo[] {
       place: 'local',
       detail: strings.sourceNatureDetail(downloaded('score')),
     },
-    { what: strings.sourceShops, place: 'local', detail: strings.sourceShopsDetail },
+    {
+      what: strings.sourceShops,
+      place: 'local',
+      detail: strings.sourceShopsDetail(downloaded('services')),
+    },
     {
       what: strings.sourceBaseMap,
       place: 'online',
       detail: strings.sourceBaseMapDetail(new URL(baseMap.styleUrl).host),
     },
+    { what: strings.sourceNatureMaps, place: 'online', detail: strings.sourceNatureMapsDetail },
   ];
 }
 

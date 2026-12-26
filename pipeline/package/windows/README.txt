@@ -13,8 +13,8 @@ Käynnistys
 Mitään ei asenneta. Voit poistaa ohjelman poistamalla kansion.
 
 Tiedot
-- Tehty {{made}}. Aikataulut ulottuvat enintään päivään {{validTo}}.
-- Uusi versio korvaa vanhan kansion. Profiilisi ja asuntosi säilyvät, sillä ne ovat
+- Versio {{version}}, tehty {{made}}. Aikataulut ulottuvat enintään päivään {{validTo}}.
+- Kun otat uuden version, voit poistaa vanhan kansion. Profiilisi ja asuntosi säilyvät, sillä ne ovat
   selaimessasi. Tee niistä silti varmuuskopio: "Hallitse" ja "Vie".
 - Taustakartta ja luontokartat haetaan netistä. Reitit ja osoitteet lasketaan ja
   etsitään omalla koneellasi. Ne kattavat Tampereen seudun, eivät koko Suomea.
@@ -34,8 +34,8 @@ Starting
 Nothing is installed. To remove the program, delete the folder.
 
 Data
-- Made on {{made}} (day.month.year). Timetables reach {{validTo}} at most.
-- A new version replaces the old folder. Your profiles and homes are kept, as they are in
+- Version {{version}}, made on {{made}} (day.month.year). Timetables reach {{validTo}} at most.
+- With a new version, you can delete the old folder. Your profiles and homes are kept, as they are in
   your browser. Make a backup all the same: "Manage" and "Export".
 - The background map and nature maps come from the internet. Routes and addresses are
   worked out on your own computer. They cover the Tampere region, not all of Finland.

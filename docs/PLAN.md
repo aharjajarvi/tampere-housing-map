@@ -474,6 +474,7 @@ the same answers as the engine in Docker to 12 queries (public transport, car ti
 - [ ] P12-4 Try the zip on a Windows computer without developer tools.
 - [x] P12-5 The same for Linux: `start.sh` and an archive of its own. Its data has to be imported on Linux.
 - [x] P12-6 Make it smaller with a street map of the region only. Compare the answers with the full map's.
+- [x] P12-8 A version, in the package's names and in "About" with the data sources (FR-1.7). Starts at 1.0.0.
 - [ ] P12-7 Decide how to share it and how often to renew it.
 
 P12-1 to P12-3, checked 2026-12-26 on the developer's computer. The zip is 481 MB, 1.2 GB extracted. Extracted to a folder

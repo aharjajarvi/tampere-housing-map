@@ -4,6 +4,13 @@ export const en = {
   language: 'Language',
   browserLanguage: (name: string) => `As in the browser (${name})`,
   languageNotSaved: 'The browser did not save the choice, so the language stays.',
+  about: 'About',
+  timetablesUntil: (date: string) => `Timetables until ${date}`,
+  regionOnly: 'Streets and addresses cover the Tampere region only.',
+  dataTitle: 'Where the data is',
+  credits: 'Sources and licences',
+  sourceCode: 'Source code',
+  releases: 'Versions',
   /** Names that MapLibre gives to its own controls. */
   mapControls: {
     'AttributionControl.ToggleAttribution': 'Toggle attribution',
@@ -514,12 +521,14 @@ export const en = {
   sourceNature: 'Homes, green areas, forests, lakes',
   sourceNatureDetail: (downloaded: string) => `Syke, Corine land cover 2024${downloaded}`,
   sourceShops: 'Shops, schools, daycares, health',
-  sourceShopsDetail: 'City of Tampere and OpenStreetMap, saved by "npm run data"',
+  sourceShopsDetail: (downloaded: string) => `City of Tampere and OpenStreetMap${downloaded}`,
   sourceLines: 'Lines and stops on the map',
   sourceLinesDetail: (from: string, to: string, downloaded: string) =>
     `Nysse and Fintraffic, timetable ${from} to ${to}${downloaded}`,
   sourceBaseMap: 'Background map',
   sourceBaseMapDetail: (host: string) => `OpenFreeMap at ${host}, loaded as you move the map`,
+  sourceNatureMaps: 'Nature and green cover maps',
+  sourceNatureMapsDetail: 'Syke and City of Tampere, loaded when the layer is shown',
 
   manage: 'Manage',
   saveName: 'Save',

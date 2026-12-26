@@ -1,9 +1,10 @@
 import './style.css';
+import { renderAbout } from './about';
 import { attributions } from './attributions';
 import { addCoverage } from './coverage';
 import { StreetWalks, type StopWalks } from './coverage/walks';
 import { loadProcessed } from './data';
-import { carRoutingBaseUrl, routingBaseUrl } from './env';
+import { carRoutingBaseUrl, isPackage, routingBaseUrl } from './env';
 import { greenCoverOverlay } from './green/cover';
 import { landCoverOverlay } from './green/landCover';
 import { addGreenShare } from './green/share';
@@ -148,6 +149,11 @@ const readout = new Readout(map, element('panel'));
 const provider = createRoutingProvider(routingBaseUrl);
 const walks = await streetWalks;
 const server = describeServer(routingBaseUrl);
+const about = renderAbout(element('about-panel'), {
+  validTo: transit?.meta.validTo ?? null,
+  isHosted: server.place === 'hosted',
+  isPackage,
+});
 // Addresses go only to an engine of one's own.
 const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
   (url) => url !== null && describeServer(url).place !== 'hosted',
@@ -176,6 +182,7 @@ if (transit && prices && cells) {
     server,
     carServer: carRoutingBaseUrl === null ? null : describeServer(carRoutingBaseUrl),
     fetched: await manifest,
+    onSources: about.showSources,
     feed: transit.meta,
     prices,
     cells,

@@ -118,10 +118,9 @@ export function createCriteria(
     return choice;
   }
 
-  const sources = element('details', 'sources');
-  const sourceSummary = element('summary');
-  const sourceList = element('dl');
-  sources.append(sourceSummary, sourceList);
+  /** Only when something is sent out, or fails. The whole list is in "About". */
+  const sourceNote = element('p');
+  sourceNote.hidden = true;
 
   const group = (name: string, ...content: readonly HTMLElement[]) =>
     element('section', '', element('h3', '', name), ...content);
@@ -151,7 +150,7 @@ export function createCriteria(
     ),
     group(strings.nearby, nearby, more.nearby, walkNote),
     group(strings.home, home, more.home),
-    element('section', '', button(strings.resetScore, handlers.onReset), sources),
+    element('section', '', button(strings.resetScore, handlers.onReset), sourceNote),
   );
   search.element.hidden = true;
   const own = element(
@@ -313,9 +312,10 @@ export function createCriteria(
     },
     showSources(list: readonly SourceInfo[]) {
       const isFailing = list.some((source) => source.isFailing);
-      sourceSummary.textContent = strings.sourceSummary(isFailing, list[0]?.place === 'online');
-      sources.classList.toggle('is-failing', isFailing);
-      sourceList.replaceChildren(...list.flatMap(sourceRow));
+      const isOnline = list[0]?.place === 'online';
+      sourceNote.hidden = !isFailing && !isOnline;
+      sourceNote.className = isFailing ? 'warning' : 'note';
+      sourceNote.textContent = strings.sourceSummary(isFailing, isOnline);
     },
   };
 }
@@ -609,15 +609,6 @@ function estimateSwitch(
   const { input, label } = checkbox(estimate, strings.estimatePrices);
   input.addEventListener('input', () => onChange({ estimate: input.checked }));
   return label;
-}
-
-function sourceRow({ what, place, detail, isFailing }: SourceInfo): HTMLElement[] {
-  const badge = element(
-    'span',
-    `badge badge-${isFailing ? 'failing' : place}`,
-    isFailing ? strings.sourceFailing : strings.sourcePlaces[place],
-  );
-  return [element('dt', '', what, badge), element('dd', '', detail)];
 }
 
 function statusText(by: TravelMode, status: RequestStatus): string | null {

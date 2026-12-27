@@ -25,7 +25,7 @@ export async function buildStopWalks(
   /** Hexagons near stops, with those stops. */
   const near = new Map<string, string[]>();
 
-  await inParallel([...stops], async ([key, origin]) => {
+  await inParallel([...stops], AT_ONCE, async ([key, origin]) => {
     const cells = cellsWithin(origin, maxSeconds * walking.engineMaxMetresPerSec);
     const times = await provider.walkTimes({ origin, places: cells.map(centreOf), maxSeconds });
     const walks = new Map<string, number>();
@@ -42,7 +42,7 @@ export async function buildStopWalks(
   });
 
   const cutOff = [...near].filter(([cell]) => !reached.has(cell));
-  await inParallel(cutOff, async ([cell, keys]) => {
+  await inParallel(cutOff, AT_ONCE, async ([cell, keys]) => {
     const places = cellToChildren(cell, coverage.h3Resolution + 1).map(centreOf);
     for (const key of keys) {
       const origin = stops.get(key);
@@ -68,15 +68,19 @@ export async function buildStopWalks(
   return { stops: Object.fromEntries(packed) as StopWalks['stops'], cells: [...indexes.keys()] };
 }
 
-function centreOf(cell: string): LonLat {
+export function centreOf(cell: string): LonLat {
   const [lat, lon] = cellToLatLng(cell);
   return [lon, lat];
 }
 
-async function inParallel<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+export async function inParallel<T>(
+  items: readonly T[],
+  atOnce: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
   const left = items.values();
   await Promise.all(
-    Array.from({ length: AT_ONCE }, async () => {
+    Array.from({ length: atOnce }, async () => {
       // All share one iterator, so each item is taken once.
       for (const item of left) await work(item);
     }),

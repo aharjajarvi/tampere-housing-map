@@ -162,7 +162,7 @@ From source, some things need [a routing engine of your own](#your-own-routing-e
 | Routes of trips in "Find places", by public transport and car | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
 | Destinations | Click them on the map | Also by searching for an address or place |
-| Walks to and from stops | Estimated from straight lines | Along streets |
+| Walks to and from stops, and to shops, services and nature | Estimated from straight lines | Along streets |
 | Typical travel time over an hour | No | Yes |
 | Everything else | Yes | Yes |
 
@@ -178,7 +178,7 @@ while importing.
    https://download.geofabrik.de/europe/finland-latest.osm.pbf and save it as
    `motis-data/input/finland.osm.pbf`.
 2. With Docker running, download the timetables, import everything, start the engine and work out walks from
-   every stop (two to three minutes):
+   every stop and home (about five minutes). Run `npm run data` first, as walks to shops, services and nature need it:
 
    ```
    npm run engine

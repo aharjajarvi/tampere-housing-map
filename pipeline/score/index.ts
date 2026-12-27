@@ -11,7 +11,7 @@ import { buildGreenShares } from './greenShare';
 import { collectServices } from '../services/convert';
 import { readSources } from '../services';
 
-const rawFile = 'data/raw/corine_2024.tif';
+export const landCoverFile = 'data/raw/corine_2024.tif';
 const WGS84 = 'http://www.opengis.net/def/crs/EPSG/0/4326';
 const [west, south, east, north] = studyArea.bounds;
 
@@ -28,6 +28,18 @@ const query = new URLSearchParams([
 ]);
 const url = `${services.sykeLandCoverWcsUrl}?${query}`;
 
+/** What the score is built from, also for the walks along streets (`npm run engine`). */
+export async function readScoreSources() {
+  const areas = JSON.parse(
+    await readFile('data/processed/prices/postal-areas.geojson', 'utf8'),
+  ) as PostalAreaCollection;
+  const places = collectServices(
+    await readSources(),
+    (position) => areaAt(areas, position)?.municipality ?? null,
+  );
+  return { areas, services: places, raster: readTiff(await readFile(landCoverFile)) };
+}
+
 /**
  * Uses the postal areas that the `prices` dataset builds, and what `services` downloads, so it
  * runs after them.
@@ -36,18 +48,11 @@ export const score: Dataset = {
   id: 'score',
   async fetch() {
     // 60 MB, and one edition does not change.
-    const result = await downloadIfChanged(url, rawFile, { keepForDays: 365 });
-    console.log(`  ${rawFile}: ${result}`);
+    const result = await downloadIfChanged(url, landCoverFile, { keepForDays: 365 });
+    console.log(`  ${landCoverFile}: ${result}`);
   },
   async build() {
-    const areas = JSON.parse(
-      await readFile('data/processed/prices/postal-areas.geojson', 'utf8'),
-    ) as PostalAreaCollection;
-    const near = collectServices(
-      await readSources(),
-      (position) => areaAt(areas, position)?.municipality ?? null,
-    );
-    const raster = readTiff(await readFile(rawFile));
+    const { areas, services: near, raster } = await readScoreSources();
     const cells = buildScoreCells(raster, areas, near);
     if (cells.length === 0) throw new Error('No residential hexagons found');
     await writeProcessed('score/cells.json', cells);
@@ -55,7 +60,7 @@ export const score: Dataset = {
     const shares = buildGreenShares(raster, (position) => areaAt(areas, position) !== null);
     await writeProcessed('green/shares.json', shares);
     console.log(`  built the green share of ${Object.keys(shares).length} hexagons`);
-    const { fetchedAt } = await readDownloadMeta(rawFile);
+    const { fetchedAt } = await readDownloadMeta(landCoverFile);
     return {
       files: ['score/cells.json', 'green/shares.json'],
       sourceUrl: url,

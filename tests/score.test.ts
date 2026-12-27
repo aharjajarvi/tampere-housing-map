@@ -1,7 +1,7 @@
 import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildScoreCells } from '../pipeline/score/convert';
-import { nearestPatch } from '../pipeline/score/nearby';
+import { findPatches } from '../pipeline/score/nearby';
 import type { Service } from '../pipeline/services/convert';
 import { parseGroceries } from '../pipeline/services/shops';
 import { readTiff, type Raster } from '../pipeline/tiff';
@@ -573,7 +573,12 @@ describe('createScorePanel', () => {
       onDeselect: vi.fn(),
       onRetryTrips: vi.fn(),
     };
-    const panel = createScorePanel(container, handlers, { dates, hasCarTimes, search });
+    const panel = createScorePanel(container, handlers, {
+      dates,
+      hasCarTimes,
+      isAlongStreets: false,
+      search,
+    });
     panel.showSettings(settings, '2026-12-28', typesFor);
     return { container, handlers, panel };
   }
@@ -1048,7 +1053,7 @@ describe('buildScoreCells', () => {
   });
 });
 
-describe('nearestPatch', () => {
+describe('findPatches', () => {
   /** One letter per pixel; pixels are about 111 m high and 53 m wide. */
   const map = (rows: string[]): Raster => ({
     width: rows[0]?.length ?? 0,
@@ -1068,16 +1073,32 @@ describe('nearestPatch', () => {
   it('skips patches that are too small, however near', () => {
     // A pixel is about 5,900 square metres. Pixels touching at a corner are not connected.
     const raster = map(['.g......', 'g.....gg', '......gg']);
-    expect(nearestPatch(raster, green, 5000)(at(2, 1))).toBeCloseTo(106.1, 0);
-    expect(nearestPatch(raster, green, 20_000)(at(2, 1))).toBeCloseTo(212.3, 0);
-    expect(nearestPatch(raster, green, 30_000)(at(2, 1))).toBeNull();
+    expect(findPatches(raster, green, 5000).nearest(at(2, 1))).toBeCloseTo(106.1, 0);
+    expect(findPatches(raster, green, 20_000).nearest(at(2, 1))).toBeCloseTo(212.3, 0);
+    expect(findPatches(raster, green, 30_000).nearest(at(2, 1))).toBeNull();
   });
 
   it('finds the nearest one although pixels are not square', () => {
     // Two columns away is nearer than one row away.
     const raster = map(['..g..', '.....', '....g']);
-    expect(nearestPatch(raster, green, 0)(at(2, 2))).toBeCloseTo(106.1, 0);
-    expect(nearestPatch(raster, green, 0)(at(4, 2))).toBe(0);
+    expect(findPatches(raster, green, 0).nearest(at(2, 2))).toBeCloseTo(106.1, 0);
+    expect(findPatches(raster, green, 0).nearest(at(4, 2))).toBe(0);
+  });
+
+  it('gives points along the edges, and none inside or too far away', () => {
+    const raster = map(['.......', '..ggg..', '..ggg..', '..ggg..', '......g']);
+    const { edgesWithin } = findPatches(raster, green, 20_000);
+    const near = edgesWithin(at(0, 2), 230).map((point) => point.map((x) => x.toFixed(4)).join());
+    const text = (column: number, row: number) =>
+      at(column, row)
+        .map((x) => x.toFixed(4))
+        .join();
+    expect(near).toContain(text(2, 2));
+    expect(near).toContain(text(4, 2));
+    // Surrounded by the patch, and in a patch that is too small.
+    expect(near).not.toContain(text(3, 2));
+    expect(near).not.toContain(text(6, 4));
+    expect(edgesWithin(at(0, 2), 50)).toEqual([]);
   });
 });
 

@@ -46,6 +46,8 @@ export const walking = {
   maxStreetEgressSec: 20 * 60,
   /** No walk of the engine is faster; sets how far around a place to ask. */
   engineMaxMetresPerSec: 1.25,
+  /** The engine's own speed, for turning its times into metres. */
+  engineMetresPerSec: 1.2,
 } as const;
 
 /** Coverage grid and travel-time limits (spec section 6.3, FR-3.2). */

@@ -48,6 +48,7 @@ export interface CriteriaHandlers {
 interface Options {
   readonly dates: DateRange;
   readonly hasCarTimes: boolean;
+  readonly isAlongStreets: boolean;
   readonly search: DestinationSearch;
   readonly onDone: () => void;
 }
@@ -55,7 +56,7 @@ interface Options {
 /** "What matters": a card for each criterion in use, of which one is open at a time. */
 export function createCriteria(
   handlers: CriteriaHandlers,
-  { dates, hasCarTimes, search, onDone }: Options,
+  { dates, hasCarTimes, isAlongStreets, search, onDone }: Options,
 ) {
   const heading = title('h2', strings.criteria);
   const destinations = element('div', 'score-list');
@@ -100,7 +101,7 @@ export function createCriteria(
   add.setAttribute('aria-expanded', 'false');
   const full = note(strings.maxDestinations(config.maxDestinations));
   const arrivalNote = note(strings.arrivalNote);
-  const walkNote = note(strings.walkNote);
+  const walkNote = note(isAlongStreets ? strings.streetWalkNote : strings.walkNote);
   const more = {
     nearby: addChoice(strings.addNearby),
     home: addChoice(strings.addCriterion),

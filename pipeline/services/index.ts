@@ -37,6 +37,9 @@ const amenities = {
 const schools = { url: cityLayer('KOULUT_GSVIEW'), file: 'data/raw/tampere_schools.json' };
 const daycares = { url: cityLayer('PAIVAKODIT_GSVIEW'), file: 'data/raw/tampere_daycares.json' };
 
+/** Every file that `readSources` reads. */
+export const sourceFiles = [shopsFile, amenities.file, schools.file, daycares.file];
+
 const readJson = async (file: string) => JSON.parse(await readFile(file, 'utf8')) as unknown;
 
 /** What has been downloaded, also for the score. */

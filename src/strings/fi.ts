@@ -410,6 +410,8 @@ export const fi: Strings = {
   addCriterion: 'Lisää kriteeri…',
   removeCriterion: (criterion) => `Poista: ${criterion}`,
   criterionGroups: { nature: 'Luonto', services: 'Palvelut', housing: 'Asunnot' },
+  streetWalkNote:
+    'Kävelymatkat kulkevat katuja ja polkuja pitkin kuusikulmion keskeltä. Lyhimmät ja ne, joille ei löydy reittiä, on arvioitu linnuntietä.',
   walkNote:
     'Kävelymatkat on arvioitu linnuntietä. Teiden, ratojen ja vesistöjen kohdalla ne voivat olla pidempiä.',
   metresUnit: 'm',

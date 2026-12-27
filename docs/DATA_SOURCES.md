@@ -179,6 +179,9 @@ Walks (`mode=WALK`), tried on the local engine on 2026-12-26, and used by `Motis
 
 - About 1.2 m/s. `pedestrianSpeed` is not a parameter of this request, and changes nothing when sent.
 - 2,791 hexagons around Keskustori, up to 90 minutes: 0.4 s. From 2,527 stops to the hexagons around each: 12 s.
+- `withDistance: true` adds metres along the streets. They leave out the way between a place and the nearest street,
+  which `duration` includes, so the app uses `duration` (tried 2026-12-27).
+- `max` above `street_routing_max_direct_seconds` is refused with an error.
 
 ### MOTIS `one-to-many-intermodal` (not used)
 

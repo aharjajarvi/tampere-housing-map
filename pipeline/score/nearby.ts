@@ -4,11 +4,24 @@ import type { Raster } from '../tiff';
 /** Straight-line metres from a position to the nearest of something; null when there is none. */
 export type Nearest = (position: LonLat) => number | null;
 
+export interface Patches {
+  readonly nearest: Nearest;
+  /**
+   * Points along the edges of patches, at most so many metres away in a straight line. They are
+   * close together near the position and sparser further away.
+   */
+  edgesWithin(position: LonLat, metres: number): LonLat[];
+}
+
+/** Of points in the same direction and about as far away, only the nearest is kept. */
+const DIRECTIONS = 36;
+const RING_GROWTH = 1.2;
+
 /**
- * Finds the nearest connected patch of the given land-cover classes that is at least
- * `minM2` large. Pixels connect along their sides. Patches are cut at the raster's edge.
+ * Finds connected patches of the given land-cover classes that are at least `minM2` large.
+ * Pixels connect along their sides. Patches are cut at the raster's edge.
  */
-export function nearestPatch(raster: Raster, codes: ReadonlySet<number>, minM2: number): Nearest {
+export function findPatches(raster: Raster, codes: ReadonlySet<number>, minM2: number): Patches {
   const { width, height, west, north, stepLon, stepLat } = raster;
   const isIncluded = largePatches(raster, codes, minM2);
   const centre = (column: number, row: number): LonLat => [
@@ -19,9 +32,13 @@ export function nearestPatch(raster: Raster, codes: ReadonlySet<number>, minM2: 
   // Widths shrink northwards, so the first row has the narrowest pixels.
   const pixelM = Math.min(distanceMetres(first, right), distanceMetres(first, below));
 
-  return (position) => {
-    const column = Math.floor((position[0] - west) / stepLon);
-    const row = Math.floor((north - position[1]) / stepLat);
+  const pixelAt = ([lon, lat]: LonLat) => ({
+    column: Math.floor((lon - west) / stepLon),
+    row: Math.floor((north - lat) / stepLat),
+  });
+
+  const nearest: Nearest = (position) => {
+    const { column, row } = pixelAt(position);
     let best = Infinity;
     const look = (x: number, y: number) => {
       if (x < 0 || y < 0 || x >= width || y >= height || !isIncluded[y * width + x]) return;
@@ -42,6 +59,37 @@ export function nearestPatch(raster: Raster, codes: ReadonlySet<number>, minM2: 
     }
     return best === Infinity ? null : best;
   };
+
+  const isEdge = (x: number, y: number) => {
+    const pixel = y * width + x;
+    if (!isIncluded[pixel]) return false;
+    return (
+      (x > 0 && !isIncluded[pixel - 1]) ||
+      (x < width - 1 && !isIncluded[pixel + 1]) ||
+      (y > 0 && !isIncluded[pixel - width]) ||
+      (y < height - 1 && !isIncluded[pixel + width])
+    );
+  };
+
+  const edgesWithin = (position: LonLat, metres: number): LonLat[] => {
+    const { column, row } = pixelAt(position);
+    const reach = Math.ceil(metres / pixelM) + 1;
+    const kept = new Map<number, { readonly at: LonLat; readonly distance: number }>();
+    for (let y = Math.max(0, row - reach); y <= Math.min(height - 1, row + reach); y++)
+      for (let x = Math.max(0, column - reach); x <= Math.min(width - 1, column + reach); x++) {
+        if (!isEdge(x, y)) continue;
+        const at = centre(x, y);
+        const distance = distanceMetres(position, at);
+        if (distance > metres) continue;
+        const turn = Math.atan2(y - row, x - column) / (2 * Math.PI) + 0.5;
+        const ring = Math.floor(Math.log(Math.max(1, distance)) / Math.log(RING_GROWTH));
+        const sector = ring * DIRECTIONS + (Math.floor(turn * DIRECTIONS) % DIRECTIONS);
+        if (distance < (kept.get(sector)?.distance ?? Infinity)) kept.set(sector, { at, distance });
+      }
+    return [...kept.values()].map(({ at }) => at);
+  };
+
+  return { nearest, edgesWithin };
 }
 
 /** One byte per pixel: 1 where the pixel belongs to a large enough patch. */

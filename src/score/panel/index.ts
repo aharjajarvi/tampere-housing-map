@@ -41,6 +41,8 @@ interface Handlers extends CriteriaHandlers {
 interface Options {
   readonly dates: DateRange;
   readonly hasCarTimes: boolean;
+  /** Whether walks nearby follow streets, and are not estimates. */
+  readonly isAlongStreets: boolean;
   /** Null when addresses would have to be sent to someone else. */
   readonly search: PlaceSearch | null;
   /** Filled by whoever adds homes. */
@@ -96,6 +98,7 @@ export function createScorePanel(
   {
     dates,
     hasCarTimes,
+    isAlongStreets,
     search,
     homes = element('section'),
     profiles = element('div'),
@@ -124,6 +127,7 @@ export function createScorePanel(
   const criteria = createCriteria(handlers, {
     dates,
     hasCarTimes,
+    isAlongStreets,
     search: newSearch(),
     onDone: () => go('results'),
   });

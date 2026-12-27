@@ -57,7 +57,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | Path | What it holds |
 |---|---|
 | `pipeline/index.ts` | `npm run data`: runs every dataset's fetch and build steps |
-| `pipeline/engine/` | `npm run engine`: renews the data of the local routing engine, and works out walks from stops along streets |
+| `pipeline/engine/` | `npm run engine`: renews the data of the local routing engine, and works out walks along streets, from stops and from homes to what is near them |
 | `pipeline/package/` | `npm run package`: makes the package for Windows or Linux, whichever it runs on. Their start files and instructions are in `windows/` and `linux/`, the licences in `common/`. `clip.ts` cuts the region out of the street map |
 | `pipeline/run.ts` | Fetching and building datasets, for both commands |
 | `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV columns by name, output writer |

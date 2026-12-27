@@ -1,6 +1,6 @@
 /**
  * Renews the data of one's own routing engine (`npm run engine`): downloads newer timetables,
- * imports them when anything changed, and works out walks between stops and hexagons. With
+ * imports them when anything changed, and works out walks from stops and from homes. With
  * `--force` it imports in any case. See spec section 6.8.
  */
 import { spawn } from 'node:child_process';
@@ -10,7 +10,16 @@ import { writeProcessed } from '../output';
 import { rail } from '../rail';
 import { buildDatasets, fetchDatasets } from '../run';
 import { transit } from '../transit';
-import { checkTimetable, findWalks, waitForEngine, walksFile } from './ready';
+import {
+  areNearbyWalksOld,
+  checkTimetable,
+  findNearbyWalks,
+  findWalks,
+  hasNearbySources,
+  nearbyWalksFile,
+  waitForEngine,
+  walksFile,
+} from './ready';
 import { changedInputs, inputs, readImported, readInputs, streetMap, writeImported } from './state';
 
 const { ownEngineUrl } = services;
@@ -30,6 +39,7 @@ async function main(): Promise<void> {
     await waitForEngine(ownEngineUrl);
     if (!existsSync(`data/processed/${walksFile}`))
       await writeProcessed(walksFile, await findWalks(ownEngineUrl));
+    if (await areNearbyWalksOld()) await renewNearbyWalks();
     return;
   }
   console.log(`To import: ${isForced ? 'everything' : changed.join(', ')}`);
@@ -43,9 +53,20 @@ async function main(): Promise<void> {
   await waitForEngine(ownEngineUrl);
   await checkTimetable(ownEngineUrl);
   await writeProcessed(walksFile, await findWalks(ownEngineUrl));
+  // The streets may have changed.
+  await renewNearbyWalks();
   // Last, so that a run that failed half-way is done again.
   await writeImported(now);
   console.log('The engine has the newest data. Reload the page to use it.');
+}
+
+async function renewNearbyWalks(): Promise<void> {
+  if (hasNearbySources())
+    await writeProcessed(nearbyWalksFile, await findNearbyWalks(ownEngineUrl));
+  else
+    console.log(
+      'Walks to services and nature stay estimates. Run "npm run data", then "npm run engine" again.',
+    );
 }
 
 function compose(...command: string[]): Promise<void> {

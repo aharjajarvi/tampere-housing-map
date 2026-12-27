@@ -406,6 +406,8 @@ export const en = {
   addCriterion: 'Add criterion…',
   removeCriterion: (criterion: string) => `Remove: ${criterion}`,
   criterionGroups: { nature: 'Nature', services: 'Services', housing: 'Homes' },
+  streetWalkNote:
+    'Walks follow streets and paths, from the middle of each hexagon. The shortest ones, and those with no known way, are estimated from straight lines.',
   walkNote:
     'Walks are estimated from straight lines. Around roads, railways and water they can be longer.',
   metresUnit: 'm',

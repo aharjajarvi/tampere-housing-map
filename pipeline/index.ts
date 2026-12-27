@@ -3,6 +3,7 @@
  * module; see spec section 6.5.
  */
 import type { Dataset } from './dataset';
+import { areNearbyWalksOld } from './engine/ready';
 import { changedInputs, readImported, readInputs } from './engine/state';
 import { green } from './green';
 import { prices } from './prices';
@@ -22,3 +23,5 @@ for (const dataset of datasets) {
 const imported = await readImported();
 if (imported && changedInputs(await readInputs(), imported).length > 0)
   console.log('Your routing engine still has older data. Run "npm run engine" to renew it.');
+else if (imported && (await areNearbyWalksOld()))
+  console.log('Walks to services and nature are out of date. Run "npm run engine" to renew them.');

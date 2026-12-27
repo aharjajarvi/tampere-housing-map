@@ -657,12 +657,27 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 | Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area, else an estimate | Only with estimates switched off, where none was published in the last three years of the table, 2023 to 2025 now |
 | Availability | Sales a year, averaged over the same three years, or tenancies in a typical quarter | The same tables | Never: no number counts as none |
 
-Distances are straight lines from the hexagon's centre times the walking detour factor
-(6.3), rounded to 10 m; the pipeline computes them. Green areas and lakes are connected
+Distances are walks from the hexagon's centre, rounded to 10 m. `npm run data` estimates them: straight
+lines times the walking detour factor (6.3). With an engine of one's own, `npm run engine` (6.8) works
+out walks along streets, and the app puts them in place of the estimates when it loads
+(`src/score/walks.ts`). Green areas and lakes are connected
 patches of 20 m land-cover pixels, cut at the edge of the study area. Small lakes and
 parks below the size limits do not count, and rivers are not lakes. Specialist food shops
 do count: they stand next to ordinary ones, and telling them apart from village shops
 needs guesses.
+
+**Walks along streets to what is nearby** (`pipeline/engine/nearby.ts`, Phase 14).
+
+- Services are where the source has them. For green areas, forests and lakes, which have no entrances in the data,
+  the points tried are along their edges: all directions, close together near the hexagon and sparser further away.
+- Everything is tried that could be the nearest on foot, not only the nearest in a straight line: first
+  within 2.5 times the straight line (at least 500 m), then within the length of the best walk found. So the shop shown
+  can be another one than with estimates.
+- The metres are the engine's time at its 1.2 m/s. Its time includes the way between a place and the nearest
+  street, up to 250 m; its own `distance` does not.
+- The estimate stays where the straight line is at most 100 m, as the engine goes by the nearest street even to what is
+  next door; where no way is found; and beyond the engine's limit of 90 minutes, about 6.5 km.
+- "What matters" says which of the two is in use.
 
 For rents the archived postal-code table is used, not the current one: the current
 table has one figure for each of three large parts of Tampere and none elsewhere, so
@@ -904,7 +919,11 @@ the car is on: those go to the local engine.
 4. Stop the engine, import, and start it again. Travel times are not available meanwhile, up to a minute
    and a half: the import writes over files that a running engine reads.
 5. Check that at least 500 stops are within an hour of Keskustori on a weekday morning.
-6. Work out the walks from every stop (6.3), and record the inputs.
+6. Work out the walks from every stop (6.3), and from every residential hexagon to services, green areas,
+   forests and lakes (6.7). The second takes a minute and a half. Then record the inputs.
+
+The walks of 6.7 are also renewed when only the hexagons or services have changed since, without an import. They need
+what `npm run data` downloads; without it they are skipped, and the estimates stay.
 
 A run that fails is not recorded, so the next one starts over. `npm run engine -- --force` imports in any
 case. The street map is not downloaded, but a newer one put in its place counts as a change. `npm run data`
@@ -935,7 +954,7 @@ because MOTIS on Windows does not read data imported on Linux
    whole, and so are outlines of areas. The engine in Docker keeps the whole country.
 5. Import with the settings of `routing-engine/config.yml`, changed only in paths, port and the folder of web pages. All
    paths are relative, so the folder can be moved, and nothing in it tells where it was made.
-6. Start the engine from the finished folder, make the check of 6.8, step 5, and work out the walks (6.3) for this package.
+6. Start the engine from the finished folder, make the check of 6.8, step 5, and work out the walks (6.3 and 6.7) for this package.
 7. Stop it, remove logs, and compress.
 
 **Only the region's streets.** The map of all Finland made the package ten times larger. Without the rest, addresses farther away are not
@@ -1110,6 +1129,7 @@ Every text is in English and Finnish.
 | `prices/municipal-sale.json` | The same by municipality name, for flats and terraced houses, to estimate missing prices |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
 | `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none), and `services`: `metres` and `name` (or null) of the nearest `grocery`, `school`, `daycare`, `health` and `pharmacy` |
+| `score/walks.json` | Only with an engine of one's own, written by `npm run engine`: walks along streets from the hexagons in `cells`. `metres` to each of `green`, `forest`, `lake` and the services, null where the estimate of `score/cells.json` stays; `services`, the nearest of each as index in `names`; and `madeFrom`, a checksum of the data used. 0.7 MB |
 | `green/shares.json` | Green share by H3 cell, in whole per cent: 62,443 hexagons, 1.3 MB. Loaded when its layer is switched on |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 
@@ -1142,8 +1162,10 @@ Every text is in English and Finnish.
 - **Without an engine of one's own, walking is approximated** by straight-line distance. Around Pyhäjärvi and
   Näsijärvi this can shade places that need a long walk around water. Lakes themselves are not
   shaded, but a far shore can be. Observed error: 5 minutes too fast for one last walk in Nokia (see the
-  Phase 2 acceptance check in `PLAN.md`). Walks to green areas, lakes and shops in the score are always
-  such estimates.
+  Phase 2 acceptance check in `PLAN.md`). Walks to green areas, lakes and shops in the score are then
+  such estimates too.
+- **Where one can enter a green area, forest or lake shore is not known.** Walks along streets lead to the easiest point
+  of its edge to reach, which can be a private shore or a fence.
 - **Walks of a hexagon are to its centre**, up to 200 m from a home in it.
 - **Trains count as public transport.** Coverage includes VR trains, which Nysse's
   own journey planner may not offer. Only local trains (M and R) are drawn;

@@ -3,9 +3,15 @@ import { coverage, score, walking } from '../../src/config';
 import { distanceMetres, type LonLat } from '../../src/geo';
 import { areaAt } from '../../src/prices/lookup';
 import type { PostalAreaCollection } from '../../src/prices/types';
-import { scoredServices, type NearestService, type ScoreCell } from '../../src/score/types';
+import type { Nature } from '../../src/score/settings';
+import {
+  scoredServices,
+  type NearestService,
+  type ScoreCell,
+  type ScoredService,
+} from '../../src/score/types';
 import type { Raster } from '../tiff';
-import { nearestPatch } from './nearby';
+import { findPatches, type Patches } from './nearby';
 import type { Service } from '../services/convert';
 
 /** Corine 2024 level 4: blocks of flats, and small houses. */
@@ -32,6 +38,28 @@ export const GREEN: ReadonlySet<number> = new Set([
 const LAKE = new Set([5121]);
 const METRES_PER_DEGREE = 111_195;
 
+/** Green areas, forests and lakes that are large enough to count. */
+export function findNature(raster: Raster): Record<Nature, Patches> {
+  return {
+    green: findPatches(raster, GREEN, score.minGreenM2),
+    // Roads split forests. Bridging even 20 m gaps would chain nearly all trees into one.
+    forest: findPatches(raster, new Set(FOREST), score.minForestM2),
+    lake: findPatches(raster, LAKE, score.minLakeM2),
+  };
+}
+
+export function servicesByType(
+  services: readonly Service[],
+): Record<ScoredService, readonly Service[]> {
+  return Object.fromEntries(
+    scoredServices.map((type) => {
+      const places = services.filter((service) => service.type === type);
+      if (places.length === 0) throw new Error(`No places of type "${type}" found`);
+      return [type, places];
+    }),
+  ) as unknown as Record<ScoredService, readonly Service[]>;
+}
+
 /** Hexagons of the travel-time grid with enough homes, and what is near them. */
 export function buildScoreCells(
   raster: Raster,
@@ -50,15 +78,8 @@ export function buildScoreCells(
       homesM2.set(cell, (homesM2.get(cell) ?? 0) + pixelM2);
     }
   }
-  const byType = scoredServices.map((type) => {
-    const places = services.filter((service) => service.type === type);
-    if (places.length === 0) throw new Error(`No places of type "${type}" found`);
-    return [type, places] as const;
-  });
-  const toGreen = nearestPatch(raster, GREEN, score.minGreenM2);
-  // Roads split forests. Bridging even 20 m gaps would chain nearly all trees into one.
-  const toForest = nearestPatch(raster, new Set(FOREST), score.minForestM2);
-  const toLake = nearestPatch(raster, LAKE, score.minLakeM2);
+  const byType = servicesByType(services);
+  const { green, forest, lake } = findNature(raster);
   return [...homesM2]
     .map(([cell, m2]) => {
       const [lat, lon] = cellToLatLng(cell);
@@ -75,11 +96,11 @@ export function buildScoreCells(
           cell,
           postalCode: area.postalCode,
           residentialShare,
-          greenM: walk(toGreen([...position])),
-          forestM: walk(toForest([...position])),
-          lakeM: walk(toLake([...position])),
+          greenM: walk(green.nearest([...position])),
+          forestM: walk(forest.nearest([...position])),
+          lakeM: walk(lake.nearest([...position])),
           services: Object.fromEntries(
-            byType.map(([type, places]) => [type, nearest(places, [...position])]),
+            scoredServices.map((type) => [type, nearest(byType[type], [...position])]),
           ) as ScoreCell['services'],
         },
       ];

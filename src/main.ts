@@ -107,7 +107,11 @@ const priceData = loadPriceData().catch((error: unknown) => {
   return null;
 });
 
-const scoreCells = loadScoreCells().catch((error: unknown) => {
+// Addresses go only to an engine of one's own, which also gives the walks to what is nearby.
+const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
+  (url) => url !== null && describeServer(url).place !== 'hosted',
+);
+const scoreCells = loadScoreCells(ownEngine !== undefined).catch((error: unknown) => {
   console.error(error);
   showStatus(strings.scoreFailed);
   return null;
@@ -154,10 +158,6 @@ const about = renderAbout(element('about-panel'), {
   isHosted: server.place === 'hosted',
   isPackage,
 });
-// Addresses go only to an engine of one's own.
-const ownEngine = [routingBaseUrl, carRoutingBaseUrl].find(
-  (url) => url !== null && describeServer(url).place !== 'hosted',
-);
 registry.register(landCoverOverlay());
 registry.register(greenCoverOverlay());
 addGreenShare(map, registry, readout, () => showStatus(strings.greenShareFailed));
@@ -185,7 +185,8 @@ if (transit && prices && cells) {
     onSources: about.showSources,
     feed: transit.meta,
     prices,
-    cells,
+    cells: cells.cells,
+    isAlongStreets: cells.isAlongStreets,
     onToggle() {
       origins.setAdding(false);
       renderLayerPanel(element('layer-panel'), registry);

@@ -3,7 +3,7 @@ export const scoredServices = ['grocery', 'school', 'daycare', 'health', 'pharma
 export type ScoredService = (typeof scoredServices)[number];
 
 export interface NearestService {
-  /** Of walking, estimated from a straight line. */
+  /** Of walking; see `ScoreCell`. */
   readonly metres: number;
   /** Null when the source has no name for it. */
   readonly name: string | null;
@@ -16,7 +16,10 @@ export interface ScoreCell {
   readonly postalCode: string;
   /** Part of the hexagon covered by homes and their yards, from 0 to 1. */
   readonly residentialShare: number;
-  /** Walking distances in metres, estimated from straight lines. Null when there is none. */
+  /**
+   * Walking distances in metres, here and in `services`. The file has estimates from straight
+   * lines; `withWalks` puts walks along streets in their place. Null when there is none.
+   */
   readonly greenM: number | null;
   readonly forestM: number | null;
   readonly lakeM: number | null;

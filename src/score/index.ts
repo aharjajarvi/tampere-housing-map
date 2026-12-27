@@ -63,6 +63,7 @@ import {
   type ScoreSettings,
 } from './settings';
 import { scoredServices, type ScoreCell } from './types';
+import { withWalks, type NearbyWalks } from './walks';
 import type { DwellingType } from '../prices/types';
 import {
   askEngines,
@@ -95,12 +96,22 @@ const HIDDEN_WHILE_OPEN = ['prices', 'coverage', 'green-share'];
 /** How long settings must rest before the best places are tried with other weights. */
 const STABILITY_DELAY_MS = 150;
 
-export async function loadScoreCells(): Promise<ScoreCell[]> {
+/** With `hasWalks`, walks follow streets where `npm run engine` has worked them out. */
+export async function loadScoreCells(
+  hasWalks: boolean,
+): Promise<{ readonly cells: readonly ScoreCell[]; readonly isAlongStreets: boolean }> {
+  const walks = hasWalks
+    ? loadProcessed<NearbyWalks>('score/walks.json').catch((error: unknown) => {
+        console.warn(error);
+        return null;
+      })
+    : null;
   const cells = await loadProcessed<ScoreCell[]>('score/cells.json');
   // Data built by an earlier version would make every place look far from everything.
   if (cells.some((cell) => !('services' in cell)))
     throw new Error('score/cells.json is from an earlier version');
-  return cells;
+  const known = await walks;
+  return { cells: known ? withWalks(cells, known) : cells, isAlongStreets: known !== null };
 }
 
 export interface AreaScore {
@@ -181,6 +192,8 @@ interface Options {
   readonly feed: TransitMeta;
   readonly prices: PriceData;
   readonly cells: readonly ScoreCell[];
+  /** Whether their walks follow streets, and are not estimates. */
+  readonly isAlongStreets: boolean;
   /** The panel opened or closed. */
   readonly onToggle: () => void;
 }
@@ -398,6 +411,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     {
       dates,
       hasCarTimes: carTimes !== null,
+      isAlongStreets: options.isAlongStreets,
       search: options.search,
       homes,
       profiles: profileSwitcher.createChoice(),

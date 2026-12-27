@@ -2,7 +2,7 @@
 
 Status: draft 1, 25 December 2026. Phases 0 to 5 are done. Phase 7 is built; its travel times are checked, with open points under its acceptance.
 Phase 8 is built and checked. Phase 12 is built for Windows and Linux; a try on another computer is open.
-Phase 13 is built.
+Phases 13 and 14 are built.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -22,6 +22,7 @@ done and keep this file current.
 | 9 | Travel-time gradient, transfer boundaries, stop timetables | 1, 2 |
 | 12 | A package that runs without installing anything | 5 |
 | 13 | Find places in one panel, with homes edited in the table | 6, 7, 8; address search also needs P5-1 |
+| 14 | Walks along streets to services and nature | 7; needs P5-1 |
 
 Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
 Phase 6, and can come before it.
@@ -558,6 +559,28 @@ The first rests on tests: how files are read and scores are counted did not chan
 
 Left out on purpose, from the review of 2026-12-26: one colour layer at a time, folding the map's credits in wide windows, and home markers that can be reached
 by keyboard. They do not depend on this phase.
+
+## Phase 14: Walks along streets to what is nearby
+
+Outcome: "Nearby, on foot" follows streets and paths where the engine is one's own, and estimates otherwise.
+
+Status: built 2026-12-27. The design is in section 6.7 of the spec.
+
+- [x] P14-1 Points along the edges of green areas, forests and lakes, and the shortest walk to each kind of target from every residential hexagon, in `npm run engine`. Tests.
+- [x] P14-2 The app puts them in place of the estimates, and says which it uses. Without the file nothing changes.
+- [x] P14-3 The same in the packages. Written, but no package has been made with it yet.
+
+Checked 2026-12-27 on the own engine, 8,582 hexagons:
+
+- It took 99 s in all, and 2 s when run again with nothing changed.
+- For every 43rd hexagon, trying every edge or service within 6 km gave the same metres in all 551 walks compared.
+- Walks against estimates, median and 90th percentile: green and forest 13 % and 68 to 76 % longer, lakes 10 % and 63 %,
+  shops, schools and daycares 4 to 7 % and 43 to 47 %, health and pharmacies equal and 28 to 32 %.
+- With the starting limits, points for a criterion fall by 1 to 6 on average, and change by more than 20 in 226 to 970
+  hexagons, most for lakes. Another shop is the nearest in 879.
+- The largest changes are across water: homes opposite Linnavuori have 5.2 km to its shop, not 1.5.
+- No way was found to a service estimated to be within 5 km in 45 to 113 hexagons by kind. Some are farther than the
+  engine looks, so their estimates are too short.
 
 ## Decisions needed from the user
 

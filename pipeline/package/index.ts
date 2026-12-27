@@ -13,7 +13,15 @@ import { build } from 'vite';
 import { version } from '../../package.json';
 import { finnishDate } from '../../src/time';
 import type { TransitMeta } from '../../src/transit/types';
-import { checkTimetable, findWalks, waitForEngine, walksFile } from '../engine/ready';
+import {
+  checkTimetable,
+  findNearbyWalks,
+  findWalks,
+  hasNearbySources,
+  nearbyWalksFile,
+  waitForEngine,
+  walksFile,
+} from '../engine/ready';
 import { inputs, streetMap } from '../engine/state';
 import { clipMap } from './clip';
 import {
@@ -52,6 +60,7 @@ async function main(): Promise<void> {
     throw new Error(`${streetMap} is missing. README.md tells where to download it.`);
   for (const file of [inputs.nysse, inputs.rail, 'data/processed/score/cells.json'])
     if (!existsSync(file)) throw new Error(`${file} is missing. Run "npm run data" first.`);
+  if (!hasNearbySources()) throw new Error('Downloads are missing. Run "npm run data" first.');
   // Otherwise the checks below would ask that one.
   if (await isAnswering()) throw new Error(`Close what is running at ${address} first.`);
 
@@ -77,6 +86,8 @@ async function main(): Promise<void> {
     await Promise.race([waitForEngine(address), failure(engine)]);
     await checkTimetable(address);
     await writeFile(join(folder, 'app', walksFile), JSON.stringify(await findWalks(address)));
+    const nearby = await findNearbyWalks(address);
+    await writeFile(join(folder, 'app', nearbyWalksFile), JSON.stringify(nearby));
     const served = await (await fetch(`${address}/build.txt`)).text();
     if (served.trim() !== id) throw new Error('The engine does not serve the app.');
   } finally {

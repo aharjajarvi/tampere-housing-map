@@ -4,17 +4,23 @@ import { locale } from '../../language';
 import type { DwellingType } from '../../prices/types';
 import { strings } from '../../strings';
 import { formatDate, isInRange, weekdayName, type DateRange } from '../../time';
-import type { CarStatus } from '../carTimes';
+import { vehicles } from '../../routing/types';
+import type { StreetStatus } from '../streetTimes';
 import type { CriterionSettings } from '../scoring';
 import {
   amenities,
   areValidLimits,
+  isInMetres,
   isWholeUpTo,
   nature,
+  waysTo,
+  waysUsed,
+  type Allowances,
   type Amenity,
-  type CarSettings,
   type CriterionId,
   type Destination,
+  type NearbyCriterion,
+  type NearbyWay,
   type PriceKind,
   type PriceSettings,
   type ScoreSettings,
@@ -25,8 +31,9 @@ import { everydayServices } from '../types';
 import type { DestinationSearch } from './search';
 
 /** Ways to reach a destination. */
-export type TravelMode = 'transit' | 'car';
-export type RequestStatus = CarStatus;
+export const travelModes = ['transit', ...vehicles] as const;
+export type TravelMode = (typeof travelModes)[number];
+export type RequestStatus = StreetStatus;
 
 export interface CriteriaHandlers {
   onReset(): void;
@@ -37,8 +44,9 @@ export interface CriteriaHandlers {
   /** Which ways of getting there count. */
   onTravel(id: string, by: Readonly<Record<TravelMode, boolean>>): void;
   onTransit(id: string, change: Partial<CriterionSettings>): void;
-  onCar(id: string, change: Partial<CarSettings>): void;
-  onNearby(amenity: Amenity, change: Partial<CriterionSettings>): void;
+  onBike(id: string, change: Partial<CriterionSettings>): void;
+  onCar(id: string, change: Partial<CriterionSettings & Allowances>): void;
+  onNearby(amenity: Amenity, change: Partial<NearbyCriterion>): void;
   /** A criterion was added or removed. */
   onSwitch(id: CriterionId, enabled: boolean): void;
   onPrice(change: Partial<Omit<PriceSettings, 'kind' | 'type'>>): void;
@@ -48,7 +56,8 @@ export interface CriteriaHandlers {
 
 interface Options {
   readonly dates: DateRange;
-  readonly hasCarTimes: boolean;
+  readonly hasStreetTimes: boolean;
+  readonly hasRides: boolean;
   readonly isAlongStreets: boolean;
   readonly search: DestinationSearch;
   readonly onDone: () => void;
@@ -60,7 +69,7 @@ const amenityNotes: Readonly<Partial<Record<Amenity, string>>> = strings.amenity
 /** "What matters": a card for each criterion in use, of which one is open at a time. */
 export function createCriteria(
   handlers: CriteriaHandlers,
-  { dates, hasCarTimes, isAlongStreets, search, onDone }: Options,
+  { dates, hasStreetTimes, hasRides, isAlongStreets, search, onDone }: Options,
 ) {
   const heading = title('h2', strings.criteria);
   const destinations = element('div', 'score-list');
@@ -208,11 +217,13 @@ export function createCriteria(
       const criterion = (
         id: CriterionId,
         name: string,
-        rest: Omit<LimitOptions, 'id' | 'name'>,
+        { prefix = '', ...rest }: Omit<LimitOptions, 'id' | 'name'> & { readonly prefix?: string },
         extra: readonly HTMLElement[],
+        /** Goes before the limits. */
+        ...first: readonly HTMLElement[]
       ): HTMLElement[] => {
         if (!rest.settings.enabled) return [];
-        const card = createCard({ id, name, onToggle: toggle(id) });
+        const card = createCard({ id, name, prefix, onToggle: toggle(id) });
         const limits = createLimits({ id, name, ...rest }, card.showLimits);
         card.line.append(createWeight(id, name, rest.settings.weight, rest.onChange));
         const remove = button(strings.remove, () => {
@@ -220,40 +231,64 @@ export function createCriteria(
           (amenities.some((each) => each === id) ? more.nearby : more.home).focus();
         });
         remove.setAttribute('aria-label', strings.removeCriterion(name));
-        card.body.append(limits, ...extra, element('div', '', remove));
+        card.body.append(...first, limits, ...extra, element('div', '', remove));
         cards.set(id, card);
         return [card.element];
       };
       destinations.replaceChildren(
         ...settings.destinations.map((destination) => {
           const { id } = destination;
-          const status = { transit: element('div'), car: element('div') };
-          for (const by of ['transit', 'car'] as const) {
+          const status = {
+            transit: element('div'),
+            bike: element('div'),
+            car: element('div'),
+          };
+          for (const by of travelModes) {
             status[by].className = 'score-status';
             statuses.set(`${by} ${id}`, status[by]);
           }
-          const card = destinationCard(destination, status, hasCarTimes, handlers, toggle(id));
+          const card = destinationCard(destination, status, hasStreetTimes, handlers, toggle(id));
           cards.set(id, card);
           return card.element;
         }),
       );
       nearby.replaceChildren(
-        ...amenities.flatMap((amenity) =>
-          criterion(
+        ...amenities.flatMap((amenity) => {
+          const own = settings.nearby[amenity];
+          const ways = waysUsed(amenity, own, hasRides);
+          const change = (next: Partial<NearbyCriterion>) => handlers.onNearby(amenity, next);
+          const inMetres = isInMetres(ways);
+          return criterion(
             amenity,
             strings.briefAmenities[amenity],
-            {
-              settings: settings.nearby[amenity],
-              unit: strings.metresUnit,
-              step: 50,
-              onChange: (change) => handlers.onNearby(amenity, change),
-            },
+            inMetres
+              ? { settings: own, unit: strings.metresUnit, step: 50, onChange: change }
+              : {
+                  settings: { ...own, ...own.minutes },
+                  prefix: ways.map((way) => strings.travelBy[way]).join(', ') + '.',
+                  unit: strings.minutesUnit,
+                  step: 1,
+                  max: config.maxNearbyMinutes,
+                  // Those for walks are kept, for going back to them.
+                  onChange({ ideal, unacceptable, ...rest }) {
+                    const minutes =
+                      ideal === undefined || unacceptable === undefined
+                        ? {}
+                        : { minutes: { ideal, unacceptable } };
+                    change({ ...rest, ...minutes });
+                  },
+                },
             [
-              note(strings.amenities[amenity]),
+              ...(ways.includes('car') ? [allowances(amenity, own, change)] : []),
+              // Unless it only repeats the card's name.
+              ...(strings.amenities[amenity] === strings.briefAmenities[amenity]
+                ? []
+                : [note(strings.amenities[amenity])]),
               ...(amenityNotes[amenity] === undefined ? [] : [note(amenityNotes[amenity])]),
             ],
-          ),
-        ),
+            nearbyWaysChoice(amenity, ways, hasRides, (by) => change({ by })),
+          );
+        }),
       );
       walkNote.hidden = nearby.children.length === 0;
       home.replaceChildren(
@@ -372,7 +407,8 @@ function createCard({
       body.hidden = !isOpen;
       toggle.setAttribute('aria-expanded', String(isOpen));
     },
-    focus: () => (body.querySelector<HTMLElement>('input, select') ?? toggle).focus(),
+    focus: () =>
+      (body.querySelector<HTMLElement>('input:not([disabled]), select') ?? toggle).focus(),
   };
 }
 
@@ -476,25 +512,27 @@ function createLimits(
 
 /** A destination with how to get there, and what matters about each way in use. */
 function destinationCard(
-  { id, name, time, transit, car }: Destination,
+  { id, name, time, ...settingsBy }: Destination,
   status: Readonly<Record<TravelMode, HTMLElement>>,
-  hasCarTimes: boolean,
+  hasStreetTimes: boolean,
   handlers: CriteriaHandlers,
   onToggle: () => void,
 ): Card {
-  const usesCar = car.enabled && hasCarTimes;
-  const isBoth = transit.enabled && usesCar;
+  const isOffered = (by: TravelMode) => by === 'transit' || hasStreetTimes;
+  const used = travelModes.filter((by) => settingsBy[by].enabled && isOffered(by));
+  const [only] = used;
+  const isSeveral = used.length > 1;
   const card = createCard({
     id,
     name,
     onToggle,
-    prefix: isBoth
+    prefix: isSeveral
       ? ''
-      : transit.enabled
-        ? strings.transitBy(time)
-        : usesCar
-          ? `${strings.travelBy.car}.`
-          : strings.travelBy.none,
+      : only === undefined
+        ? strings.travelBy.none
+        : only === 'transit'
+          ? strings.transitBy(time)
+          : `${strings.travelBy[only]}.`,
   });
 
   const nameInput = element('input');
@@ -507,23 +545,19 @@ function destinationCard(
     handlers.onDestination(id, { name: nameInput.value.trim() || name });
   });
 
-  const travel = select(strings.travelTo(name), [
-    ['transit', strings.travelBy.transit],
-    ['car', hasCarTimes ? strings.travelBy.car : strings.needsEngine(strings.travelBy.car)],
-    ['both', hasCarTimes ? strings.travelBy.both : strings.needsEngine(strings.travelBy.both)],
-    ['none', strings.travelBy.none],
-  ]);
-  travel.dataset.key = `travel-${id}`;
-  for (const each of travel.options)
-    each.disabled = !hasCarTimes && (each.value === 'car' || each.value === 'both');
-  travel.value = isBoth ? 'both' : transit.enabled ? 'transit' : usesCar ? 'car' : 'none';
-  travel.addEventListener('input', () => {
-    const { value } = travel;
-    handlers.onTravel(id, {
-      transit: value === 'transit' || value === 'both',
-      car: value === 'car' || value === 'both',
-    });
-  });
+  const travel = waysChoice(
+    id,
+    strings.travelTo(name),
+    travelModes,
+    (by) => used.includes(by),
+    (by) => !isOffered(by),
+    (chosen) =>
+      handlers.onTravel(id, {
+        transit: chosen.includes('transit'),
+        bike: chosen.includes('bike'),
+        car: chosen.includes('car'),
+      }),
+  );
 
   const timeInput = element('input');
   timeInput.type = 'time';
@@ -536,29 +570,30 @@ function destinationCard(
   });
   const timeLabel = labelled(strings.arriveAt, timeInput);
   // Drives do not depend on the time of day.
-  timeLabel.hidden = !transit.enabled;
+  timeLabel.className = 'arrive-by';
+  timeLabel.hidden = !used.includes('transit');
   card.body.append(
     labelled(strings.destinationName, nameInput),
-    element('div', 'travel', labelled(strings.travelByLabel, travel), timeLabel),
+    travel,
+    timeLabel,
+    ...(hasStreetTimes ? [] : [note(strings.needsEngineFor(vehicleNames()))]),
+    ...(isSeveral ? [note(strings.countedApart)] : []),
   );
 
-  /** Of both ways; the closed card shows them side by side. */
+  /** Of each way; the closed card shows them side by side. */
   const texts = new Map<TravelMode, string>();
-  const ways: readonly (readonly [TravelMode, boolean, CriterionSettings, number])[] = [
-    ['transit', transit.enabled, transit, config.transit.maxMinutes],
-    ['car', usesCar, car, config.car.maxMinutes],
-  ];
-  for (const [by, isUsed, settings, max] of ways) {
-    if (!isUsed) continue;
-    const criterion = by === 'car' ? `${id}-car` : id;
-    const label = by === 'car' ? strings.carTo(name) : strings.transitTo(name);
-    const onChange = (change: Partial<CriterionSettings>) =>
-      by === 'car' ? handlers.onCar(id, change) : handlers.onTransit(id, change);
+  const change = { transit: handlers.onTransit, bike: handlers.onBike, car: handlers.onCar };
+  for (const by of used) {
+    const settings = settingsBy[by];
+    const max = config[by].maxMinutes;
+    const criterion = by === 'transit' ? id : `${id}-${by}`;
+    const label = by === 'transit' ? strings.transitTo(name) : strings.vehicleTo[by](name);
+    const onChange = (next: Partial<CriterionSettings>) => change[by](id, next);
     let weight = settings.weight;
     let limits = '';
     const show = () => {
-      texts.set(by, isBoth ? strings.travelLimits[by](limits, weight) : limits);
-      card.showLimits([...texts.values()].join(isBoth ? ' · ' : ''));
+      texts.set(by, isSeveral ? strings.travelLimits[by](limits, weight) : limits);
+      card.showLimits([...texts.values()].join(isSeveral ? ' · ' : ''));
     };
     const fields = createLimits(
       { id: criterion, name: label, settings, unit: strings.minutesUnit, step: 1, max, onChange },
@@ -573,9 +608,11 @@ function destinationCard(
       onChange(change);
     });
     const part = element('div', 'travel-way', fields);
-    if (isBoth) part.prepend(element('div', 'card-line', strings.travelBy[by], slider));
+    if (isSeveral) part.prepend(element('div', 'card-line', strings.travelBy[by], slider));
     else card.line.append(slider);
-    if (by === 'car') part.append(allowances(id, car, (change) => handlers.onCar(id, change)));
+    if (by === 'bike') part.append(note(strings.hillsNote));
+    if (by === 'car')
+      part.append(allowances(id, settingsBy.car, (next) => handlers.onCar(id, next)));
     card.body.append(part);
   }
   if (texts.size === 0) card.showLimits('');
@@ -583,8 +620,69 @@ function destinationCard(
   const remove = button(strings.remove, () => handlers.onRemove(id));
   remove.setAttribute('aria-label', strings.removeDestination(name));
   card.body.append(element('div', '', remove));
-  card.line.after(status.transit, status.car);
+  card.line.after(status.transit, status.bike, status.car);
   return card;
+}
+
+const vehicleNames = () => vehicles.map((by) => strings.travelBy[by]).join(', ');
+
+/** A switch for each way of getting there. */
+function waysChoice<Way extends NearbyWay | TravelMode>(
+  id: string,
+  name: string,
+  ways: readonly Way[],
+  isUsed: (way: Way) => boolean,
+  isLocked: (way: Way) => boolean,
+  onChoice: (used: readonly Way[]) => void,
+): HTMLElement {
+  const switches = ways.map((way) => {
+    const { input, label } = checkbox(isUsed(way), strings.travelBy[way]);
+    input.dataset.key = `by-${way}-${id}`;
+    input.disabled = isLocked(way);
+    input.addEventListener('input', () =>
+      onChoice(switches.flatMap((each) => (each.input.checked ? [each.way] : []))),
+    );
+    return { way, input, label };
+  });
+  const own = element(
+    'div',
+    'ways',
+    element('span', '', strings.travelByLabel),
+    ...switches.map(({ label }) => label),
+  );
+  own.setAttribute('role', 'group');
+  own.setAttribute('aria-label', name);
+  return own;
+}
+
+/** Of which the quickest counts. The last one in use cannot be switched off. */
+function nearbyWaysChoice(
+  amenity: Amenity,
+  used: readonly NearbyWay[],
+  hasRides: boolean,
+  onChoice: (by: NearbyCriterion['by']) => void,
+): HTMLElement {
+  const choice = waysChoice(
+    amenity,
+    strings.travelTo(strings.briefAmenities[amenity]),
+    waysTo(amenity),
+    (way) => used.includes(way),
+    (way) => (way !== 'walk' && !hasRides) || (used.length === 1 && used[0] === way),
+    (chosen) =>
+      onChoice({
+        walk: chosen.includes('walk'),
+        bike: chosen.includes('bike'),
+        car: chosen.includes('car'),
+      }),
+  );
+  return element(
+    'div',
+    'score-list',
+    choice,
+    ...(hasRides ? [] : [note(strings.needsWays)]),
+    ...(used.length > 1 ? [note(strings.quickestCounts)] : []),
+    ...(used.includes('bike') ? [note(strings.hillsNote)] : []),
+  );
 }
 
 /** Lists the criteria that can be added, by kind. Hidden when there are none left. */
@@ -621,11 +719,11 @@ function estimateSwitch(
 function statusText(by: TravelMode, status: RequestStatus): string | null {
   switch (status) {
     case 'loading':
-      return by === 'car' ? strings.carLoading : strings.coverageLoading;
+      return by === 'transit' ? strings.coverageLoading : strings.streetsLoading[by];
     case 'failed':
-      return by === 'car' ? strings.carFailed : strings.coverageFailed;
+      return by === 'transit' ? strings.coverageFailed : strings.streetsFailed;
     case 'unreachable':
-      return strings.carUnreachable;
+      return by === 'transit' ? null : strings.unreachableBy[by];
     default:
       return null;
   }
@@ -634,8 +732,8 @@ function statusText(by: TravelMode, status: RequestStatus): string | null {
 /** Numbers out of range are marked and not used. */
 function allowances(
   id: string,
-  { trafficPercent, parkingMinutes }: CarSettings,
-  onChange: (change: Partial<CarSettings>) => void,
+  { trafficPercent, parkingMinutes }: Allowances,
+  onChange: (change: Partial<Allowances>) => void,
 ): HTMLElement {
   const traffic = numberInput(trafficPercent, 5, config.maxTrafficPercent);
   const parking = numberInput(parkingMinutes, 1, config.maxParkingMinutes);

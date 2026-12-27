@@ -153,12 +153,12 @@ trips to Keskustori arriving by 08:00 on 12 January 2027, with `fromPlace` and `
 - Walks to the first stop are at most 15 minutes unless `maxPreTransitTime` (seconds) says more.
   When no trip suits, one from much earlier can come back, even from the day before.
 - The hosted service counts `plan` towards its 720 requests a day. It was not tried.
-- Used by `MotisCarProvider` too, for one route by car: `directModes=CAR`, an empty `transitModes`, `maxDirectTime`
+- Used by `MotisStreetProvider` too, for one route by car or bike: `directModes=CAR` or `BIKE`, an empty `transitModes`, `maxDirectTime`
   in seconds and `maxMatchingDistance=250`. The route is under `direct`, about 80 kB, in 20 ms. Tried on
   2026-12-26 from 200 hexagons to Keskustori: durations equal those of `one-to-many` without `arriveBy`, and
   differ by up to 90 s with it.
 
-### MOTIS `one-to-many` (car times)
+### MOTIS `one-to-many` (car and bike times)
 
 `https://api.transitous.org/api/v1/one-to-many`, read from the same documentation on
 2026-12-25 and tried with one request. Street routing between one place and many, with
@@ -175,6 +175,11 @@ trips to Keskustori arriving by 08:00 on 12 January 2027, with `fromPlace` and `
   `routing-engine/config.yml` sets 20,000 for the local one.
 - Local engine: 8,582 hexagons to one place in about 0.4 s. An empty object can mean over
   the limit, no road nearby, or a road cut off from the rest; they look the same.
+
+- `max` is compared with a cost, not with the duration: with 5,400 a drive of 553 s was found, with 1,800 it was not. Of 90,611 drives
+  within 20 minutes, 409 were missing with 3,000 and 90 with 4,000; of 11,194 rides, 1 and none (tried 2026-12-27).
+- Bike (`mode=BIKE`): 4.2 m/s, the same both ways, so hills do not count. About 0.1 s to look 90 minutes around, by car 0.4 s, however few
+  the places. Five pairs gave the same time as `plan` with `directModes=BIKE` (tried 2026-12-27).
 
 Walks (`mode=WALK`), tried on the local engine on 2026-12-26, and used by `MotisWalkProvider`:
 

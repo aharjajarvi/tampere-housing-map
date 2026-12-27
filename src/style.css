@@ -872,18 +872,11 @@ body {
   outline: 2px solid #a33000;
 }
 
-.travel {
+.ways {
   display: flex;
-  gap: 8px;
-}
-
-.travel label {
-  display: grid;
-  min-width: 0;
-}
-
-.travel label:first-child {
-  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
 }
 
 .mode {

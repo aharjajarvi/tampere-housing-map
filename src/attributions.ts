@@ -27,7 +27,7 @@ const finnish: readonly (readonly [string, string])[] = [
   ['Routing: own', 'Reititys: oma'],
   ['Routing', 'Reititys'],
   [' server with timetables from', '-palvelin, aikataulut:'],
-  ['Car times', 'Ajoajat'],
+  ['Car and bike times', 'Auto- ja pyöräajat'],
   [' and ', ' ja '],
   ['streets', 'kadut'],
   [' contributors', '-kartoittajat'],

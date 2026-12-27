@@ -35,7 +35,7 @@ the same map.
 
 **Out of scope**
 
-- Bicycle travel times. Car travel times are used only in the area score (FR-7.3).
+- Times by bike and car outside the area score (FR-7.3, FR-7.5): the map of reachable area is for public transport.
 - Live or historical traffic.
 - Automated scraping of listing sites.
 - Multi-user features, accounts, public hosting.
@@ -138,10 +138,10 @@ Priority: **M** must, **S** should, **C** could.
 | ID | Pri | Requirement |
 |---|---|---|
 | FR-7.1 | M | Colour every residential hexagon by a score from 0 to 100 that combines the criteria in use. |
-| FR-7.2 | M | Up to four destinations, set by address or on the map (FR-9.5) and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
-| FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
+| FR-7.2 | M | Up to four destinations, set by address or on the map (FR-9.5) and named by the user. Each counts by any combination of public transport, bike and car, each with weight and limits of its own; public transport also has an arrival time. Each has criteria of its own, so one can weigh more than another. |
+| FR-7.3 | S | Travel time to a destination by bike, and by car with an adjustable allowance for traffic and parking. |
 | FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
-| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop, comprehensive school, daycare, health centre or hospital, and pharmacy; and beach, swimming hall, winter swimming place, outdoor gym, jogging track and ski track, all unused at first. |
+| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop, comprehensive school, daycare, health centre or hospital, and pharmacy; and beach, swimming hall, winter swimming place, outdoor gym, jogging track and ski track, all unused at first. Each counts by any combination of walking, bike and car, of which the quickest counts at each place; nature by walking and bike only. Walking alone at first. |
 | FR-7.14 | S | Availability criterion: how many homes of the chosen type are sold or rented in the area. It can rule out areas with few. |
 | FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
 | FR-7.20 | S | Only the criteria in use are listed. Others are added from a dropdown, grouped by kind, and any can be removed; one that is added again has its former weight and limits. |
@@ -153,7 +153,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.13 | S | "About" (FR-1.7) tells where each kind of data comes from, and whether it is on this computer or online. The panel tells when travel times come from the internet, and when a routing engine does not answer. |
 | FR-7.16 | S | Destinations and criteria can be saved as named profiles and switched in the results. Profiles can be exported to a file and imported. |
 | FR-7.17 | S | Each of the best places tells whether it stays one when any one weight is moved a step, or which criteria it depends on. |
-| FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport and by car, and lists their legs; resting the pointer on one previews them. |
+| FR-7.18 | S | With an engine of one's own, selecting a place or home draws its trips by public transport, bike and car, and lists their legs; resting the pointer on one previews them. |
 | FR-7.19 | S | The hover box tells the number of transfers to each destination and, with an engine of one's own, the lines used. |
 
 ### 4.8 Services (FR-8, Phase 11)
@@ -301,8 +301,8 @@ estimates as shorter can be longer along the streets.
 (`MotisWalkProvider`, `one-to-many`). `createWalkProvider` returns null for the hosted service, like
 for trips; what the walks are used for is in 6.3.
 
-**Single drives.** `CarRoutingProvider.route` asks the car engine's `plan` for one route by car. Without
-`arriveBy` its time equals the one from `carTimes` exactly, for all of 200 hexagons tried.
+**By bike and car.** `StreetProvider`, one for each vehicle: `times` from many places to one, and `route` for a single way,
+asked from the engine's `plan`. Without `arriveBy` its time equals the one from `times` exactly, for all of 200 hexagons tried by car.
 
 ### 6.3 Coverage computation
 
@@ -660,6 +660,7 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 |---|---|---|---|
 | Public transport to a destination | Minutes of the best trip that arrives in the hour before the set time on the chosen day, without the wait after it | `computeTravelTimes` with `arriveBy`, 21 routing requests per destination, 7 on the hosted service | Never: over 90 minutes gives no points |
 | Car to a destination | Minutes, times the traffic allowance, plus parking | Self-hosted MOTIS `one-to-many` | The engine finds no road nearby |
+| Bike to a destination | Minutes | The same | The same |
 | Green | Metres to the nearest green area of at least 2 ha | Corine: parks, forest, sparse woodland, meadow, heath, rock, open bog; not fields, golf courses, holiday homes, clear-cuts, power lines, reed beds or peat works | Never |
 | Forest | Metres to the nearest connected forest of at least 20 ha | Corine classes 311x, 312x and 313x | Never |
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
@@ -693,6 +694,28 @@ needs guesses.
   next door; where no way is found; and beyond the engine's limit of 90 minutes, about 6.5 km. What is
   further away than that in a straight line is not asked for.
 - "What matters" says which of the two is in use.
+
+**By bike and car to what is nearby** (`pipeline/engine/rides.ts`, `src/score/nearby.ts`, Phase 16).
+
+- For each criterion one chooses among walking, bike and car, and the quickest of the chosen counts at each place, with its
+  name. The place reached can differ between them. At least one is always on.
+- With walking alone the value and the limits are metres, as before. With anything else they are minutes, with limits of
+  their own, so going back to walking brings the metres back. A walk counts at the engine's 1.2 m/s. By car the
+  criterion has its own allowances for traffic and parking. Over 90 minutes there are no points.
+- Nature has no car: a drive to the nearest forest says nothing about a home.
+- The engine cycles at 15 km/h, uphill too: times are the same both ways. By car or bike a place counts from the nearest street
+  within 250 m, so a beach further than that from a road is not found by car.
+- Without `rides` in `score/walks.json`, from before Phase 16 or without an engine, only walking is offered, and other choices
+  count as walking until there is an engine again.
+- All times are worked out beforehand, so choices send nothing. Services are few, so each is asked about once for all hexagons.
+  For tracks and nature each hexagon asks for the points around it, and again further away while something there could be
+  quicker, going by the speed that nobody exceeds in a straight line. All points are tried: one every 200 m made
+  drives up to 8 minutes too long.
+- The engine compares `max` with a cost of its own, not with the time. A 9-minute drive over a restricted road was not found with
+  a limit of 30 minutes. So the full 90 minutes are always asked for, but for the first look for tracks by car (50 minutes).
+  A request then takes about as long whatever is asked in it, and the whole takes half an hour. It is done only when the engine's
+  data, the services or the hexagons have changed.
+- Five of the 8,582 hexagons have no way out by car within 250 m. They count as over 90 minutes from everything by car.
 
 For rents the archived postal-code table is used, not the current one: the current
 table has one figure for each of three large parts of Tampere and none elsewhere, so
@@ -755,6 +778,7 @@ The score is (210 + 150 + 60) / 7 = 60.
 | Criterion | Ideal | Unacceptable | Weight |
 |---|---|---|---|
 | Public transport | 15 min | 45 min | 3 |
+| Bike | 15 min | 40 min | 3 |
 | Car | 10 min | 30 min | 3 |
 | Green | 100 m | 500 m | 1 |
 | Forest | 300 m | 1,500 m | 2 |
@@ -771,6 +795,19 @@ The score is (210 + 150 + 60) / 7 = 60.
 | Price | 10th percentile of areas | 90th percentile | 3 |
 | Availability, sales a year | 20 | 3 | 1 |
 | Availability, tenancies | 100 | 20 | 1 |
+
+Of what is nearby, in minutes when bike or car counts:
+
+| Criterion | Ideal | Unacceptable |
+|---|---|---|
+| Green | 2 | 8 |
+| Forest, grocery, daycare | 3 | 15 |
+| Lake, jogging track, ski track | 3 | 20 |
+| School, pharmacy, outdoor gym | 5 | 20 |
+| Beach | 5 | 25 |
+| Health, swimming hall, winter swimming | 10 | 30 |
+
+They are guesses that suit cycling. By car nearly everything is close, so they tell places apart less.
 
 **Services.** The four besides grocery shops start unused, also in profiles saved before there were any, so
 no score changes until one is added. OpenStreetMap lacks many daycares outside Tampere: half of the
@@ -819,20 +856,20 @@ of the week.
 public transport can stay on the hosted service and works when no local engine runs:
 
 ```ts
-interface CarQuery {
+interface StreetTimesQuery {
   destination: LonLat;
   origins: readonly LonLat[]; // hexagon centres
   maxMinutes: number;
 }
 
-interface CarRoutingProvider {
+interface StreetProvider {
   readonly attribution: string;
   /** Seconds per origin, in order; null when no route was found within the limit. */
-  carTimes(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+  times(query: StreetTimesQuery, signal?: AbortSignal): Promise<(number | null)[]>;
 }
 ```
 
-`MotisCarProvider` implements it with `one-to-many` on the engine in `routing-engine/`.
+`MotisStreetProvider` implements it, for bike or car, with `one-to-many` on the engine in `routing-engine/`.
 The hosted service answers car queries too, but MOTIS accepts 128 places per request by
 default, so thousands of hexagons would take dozens of requests, which goes against the
 rule on bulk use. Car times are therefore offered only when `VITE_CAR_ROUTING_BASE_URL`
@@ -856,8 +893,8 @@ is to see the map change. Section 6.10 describes it. A few rules of what it hold
 
 - A line at the end of "What matters" tells when travel times are asked online or an engine does not answer; otherwise it is hidden.
   Every source, with where it is and its date (`src/score/sources.ts`), is listed in "About" (6.6).
-- A destination travels by public transport, car, both, or is not counted. Only the weight, limits and allowances of that choice show, and
-  the arrival time only for public transport. A new one starts with public transport on and the car off.
+- A destination counts by any combination of public transport, bike and car; with none it is not counted. Only the weight, limits and
+  allowances of those chosen show, and the arrival time only for public transport. A new one starts with public transport only.
 - To buy or rent, and the dwelling type, are set for both price and availability; a change sets that choice's own starting limits.
 - "Reset to starting values" keeps the destinations.
 
@@ -892,7 +929,7 @@ little. Every weight in use is moved one step down and one up, one at a time, wi
 limits, switches and values stay. A best area is "steady" when it is among the ten
 every time. Otherwise its details name the criteria that move it out. One criterion
 alone gives no verdict, as its weight changes nothing. Points are known already, so nothing
-is assessed anew: 28 tries over all hexagons, with four destinations by both ways of travel, take about
+is assessed anew: 28 tries over all hexagons, with four destinations by public transport and car, take about
 0.1 s, and start only when settings have rested for 0.15 s. A change of 20 %, tried first, made
 nearly everything look steady. Estimated prices get no try of their own although they can be further off
 (above): few of the best 3 % of places have one, 4 to 9 % when tried, and those are marked
@@ -902,7 +939,7 @@ with "≈".
 transport, on an engine of one's own (`src/score/trips.ts`). The arrival asked for is the set time less
 the wait, so that the trip is the one that was scored. For a home the trip starts at the home, while
 its score is that of its hexagon. Lines have the colour of their mode, and walks are dashed. Drives to
-destinations that count by car are orange and drawn a little to the side, so that both show on a shared street.
+destinations that count by car are orange and rides by bike teal, each drawn a little to its own side, so that all show on a shared street.
 Previews start when the pointer has rested for 0.2 s, and are not kept waiting: leaving
 the place cancels them. Trips are kept for the visit.
 
@@ -1072,16 +1109,16 @@ answered the first question.
 
 A click on a hexagon opens its details also when it is not among the ten best; then there is no position, and no previous or next.
 
-**What matters.** Three groups: "Where you go often", "Nearby, on foot" and "Home". One card for each criterion in use, with its name, its limit in a few words, and
+**What matters.** Three groups: "Where you go often", "Nearby" and "Home". One card for each criterion in use, with its name, its limit in a few words, and
 the weight as a slider from 1 to 5 with its number, all on one line. Opening the name shows the rest, one card at a time:
 
 | Group | In the opened card |
 |---|---|
 | Where you go often | Name, "Travel by", arrival time; for each way in use the two values and "Leave out"; for the car traffic and parking |
-| Nearby, on foot | The two values, "Leave out", and the notes on daycares and schools |
+| Nearby | "Travel by"; the two values, in metres or minutes; for the car traffic and parking; "Leave out", and the notes on daycares and schools |
 | Home | To buy or rent and the dwelling type; the two values, "Leave out", and estimates for the price; availability as a card of its own |
 
-A destination that counts by both ways has a slider for each, in the opened card; its closed card shows them as text. The day of the timetable is one for all destinations, below them.
+A destination that counts by several ways has a slider for each, in the opened card; its closed card shows them as text. The day of the timetable is one for all destinations, below them.
 "Ideal" is called "Full points up to" and "Unacceptable" "No points from", since a place beyond the latter is not left out unless asked. For availability, where more is better, they are
 "Full points from" and "No points up to". "Rule out" is called "Leave out places over 45 min".
 
@@ -1149,7 +1186,7 @@ Every text is in English and Finnish.
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
 | `sports/places.geojson` | One feature per sports facility, a point or the lines of a track: `id`, `type` (`beach`, `swimmingHall`, `winterSwimming`, `outdoorGym`, `jogging` or `skiing`), `name`, `address`, `url`, `lengthKm` and `litKm` (each null when not known), and `facilities`, those known to be there. 0.5 MB |
 | `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none), and `services`: `metres` and `name` (or null) of the nearest `grocery`, `school`, `daycare`, `health`, `pharmacy` and each type of `sports/places.geojson`. 6.8 MB |
-| `score/walks.json` | Only with an engine of one's own, written by `npm run engine`: walks along streets from the hexagons in `cells`. `metres` to each of `green`, `forest`, `lake` and the services, null where the estimate of `score/cells.json` stays; `services`, the nearest of each as index in `names`; and `madeFrom`, a checksum of the data used. 1.2 MB |
+| `score/walks.json` | Only with an engine of one's own, written by `npm run engine`: walks along streets from the hexagons in `cells`. `metres` to each of `green`, `forest`, `lake` and the services, null where the estimate of `score/cells.json` stays; `services`, the nearest of each as index in `names`; `rides`, with `seconds` and the nearest (`names`, as index in `allNames`) by `bike` and `car`; and `madeFrom`, a checksum of the data used. 3.0 MB |
 | `green/shares.json` | Green share by H3 cell, in whole per cent: 62,443 hexagons, 1.3 MB. Loaded when its layer is switched on |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 

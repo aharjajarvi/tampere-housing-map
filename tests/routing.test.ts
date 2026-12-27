@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoutingProvider } from '../src/routing/create';
 import { FixtureProvider } from '../src/routing/FixtureProvider';
-import { MotisCarProvider } from '../src/routing/MotisCarProvider';
+import { MotisStreetProvider } from '../src/routing/MotisStreetProvider';
 import { MotisProvider } from '../src/routing/MotisProvider';
 import { QueuedProvider } from '../src/routing/QueuedProvider';
 import type { ReachedStop, ReachQuery, RoutingProvider } from '../src/routing/types';
@@ -13,7 +13,10 @@ const query: ReachQuery = {
 };
 
 describe('MotisProvider', () => {
-  const provider = new MotisProvider({ baseUrl: 'https://motis.test/', attribution: 'x' });
+  const provider = new MotisProvider({
+    baseUrl: 'https://motis.test/',
+    attribution: 'x',
+  });
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
@@ -89,8 +92,12 @@ describe('FixtureProvider', () => {
   });
 });
 
-describe('MotisCarProvider', () => {
-  const provider = new MotisCarProvider({ baseUrl: 'http://motis.test:8080/', attribution: 'x' });
+describe('MotisStreetProvider', () => {
+  const provider = new MotisStreetProvider({
+    baseUrl: 'http://motis.test:8080/',
+    vehicle: 'car',
+    attribution: 'x',
+  });
   const fetchMock = vi.fn<typeof fetch>();
   const query = {
     destination: [23.761, 61.4981] as [number, number],
@@ -109,7 +116,7 @@ describe('MotisCarProvider', () => {
 
   it('asks for drives to the destination, latitude first', async () => {
     fetchMock.mockResolvedValue(Response.json([{ duration: 781 }, {}]));
-    expect(await provider.carTimes(query)).toEqual([781, null]);
+    expect(await provider.times(query)).toEqual([781, null]);
     const [address, init] = fetchMock.mock.calls[0] ?? [];
     expect(address).toBe('http://motis.test:8080/api/v1/one-to-many');
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -124,9 +131,9 @@ describe('MotisCarProvider', () => {
 
   it('fails on error statuses and answers of the wrong length', async () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 422 }));
-    await expect(provider.carTimes(query)).rejects.toThrow('422');
+    await expect(provider.times(query)).rejects.toThrow('422');
     fetchMock.mockResolvedValueOnce(Response.json([{ duration: 781 }]));
-    await expect(provider.carTimes(query)).rejects.toThrow(/Unexpected response/);
+    await expect(provider.times(query)).rejects.toThrow(/Unexpected response/);
   });
 });
 

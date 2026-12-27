@@ -38,8 +38,8 @@ To change the code or use newer data, see [For developers](#for-developers).
 "Find places" gives every residential area a score from 0 to 100. Tell where you go
 often, by address or on the map, and choose how much each thing counts and which places to leave out:
 
-- travel time to each destination, by public transport, car or both
-- the walk to a green area, a forest, a lake and a grocery shop, and if you like to a school, a daycare, a
+- travel time to each destination, by public transport, bike, car or several of them
+- how close it is, on foot, by bike or by car, to a green area, a forest, a lake and a grocery shop, and if you like to a school, a daycare, a
   health centre, a pharmacy, a beach, a swimming hall, an outdoor gym, or a jogging or ski track
 - price or rent, estimated where none is published
 - availability: how many homes are sold or rented in the area
@@ -159,8 +159,8 @@ From source, some things need [a routing engine of your own](#your-own-routing-e
 | | Without your own engine | With it, or in a package |
 |---|---|---|
 | Public transport times | From the hosted Transitous service | Yes, faster and for the whole timetable |
-| Car times | No | Yes |
-| Routes of trips in "Find places", by public transport and car | No | Yes |
+| Times by car and bike, to destinations and to what is nearby | No | Yes |
+| Routes of trips in "Find places", by public transport, bike and car | No | Yes |
 | Homes from ads | Set each on the map by hand | Addresses are found for you |
 | Destinations | Click them on the map | Also by searching for an address or place |
 | Walks to and from stops, and to shops, services and nature | Estimated from straight lines | Along streets |
@@ -169,7 +169,7 @@ From source, some things need [a routing engine of your own](#your-own-routing-e
 
 ### Your own routing engine
 
-The packages have this built in. When you run from source, car times in "Find places" need it, and so does finding addresses. Public transport can use it too: it is faster, does
+The packages have this built in. When you run from source, times by car and bike in "Find places" need it, and so does finding addresses. Public transport can use it too: it is faster, does
 not load the community service, and covers the whole timetable, which the hosted service
 did not (checked 25 December 2026: nothing after mid-March). The engine is [MOTIS](https://github.com/motis-project/motis), run in Docker from
 `routing-engine/`. It needs about 2 GB of disk, and about 0.5 GB of memory when running, but up to 3 GB
@@ -179,7 +179,7 @@ while importing.
    https://download.geofabrik.de/europe/finland-latest.osm.pbf and save it as
    `motis-data/input/finland.osm.pbf`.
 2. With Docker running, download the timetables, import everything, start the engine and work out walks from
-   every stop and home (about five minutes). Run `npm run data` first, as walks to shops, services and nature need it:
+   every stop, and ways on foot, by bike and by car from every home (about 35 minutes). Run `npm run data` first, as ways to shops, services and nature need it:
 
    ```
    npm run engine

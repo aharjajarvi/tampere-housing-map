@@ -21,7 +21,13 @@ import { colorOf, type ColorScale } from '../quantiles';
 import type { Readout } from '../readout';
 import type { RoutingServer } from '../routing/create';
 import type { PlaceSearch } from '../routing/placeSearch';
-import type { CarRoutingProvider, RoutingProvider, TripProvider } from '../routing/types';
+import {
+  vehicles,
+  type RoutingProvider,
+  type StreetProvider,
+  type TripProvider,
+  type Vehicle,
+} from '../routing/types';
 import { isNarrow, watchSheets, type SheetHeight } from '../sheet';
 import { Shelf } from '../shelf';
 import { strings } from '../strings';
@@ -37,7 +43,8 @@ import {
 import type { TransitMeta } from '../transit/types';
 import { createUndo, type Undo } from '../undo';
 import { bestAreas } from './best';
-import { carMinutes, DestinationCarTimes } from './carTimes';
+import { nearbyCriterion } from './nearby';
+import { carMinutes, DestinationStreetTimes } from './streetTimes';
 import { DestinationTimes } from './destinations';
 import { LINES } from '../transit/overlays';
 import { describeShare, scoreCard } from './card';
@@ -55,9 +62,7 @@ import {
   newDestination,
   parseSettings,
   startingTravel,
-  type Amenity,
   type CriterionId,
-  type Nature,
   type Destination,
   type PriceKind,
   type ScoreSettings,
@@ -97,9 +102,12 @@ const HIDDEN_WHILE_OPEN = ['prices', 'coverage', 'green-share'];
 const STABILITY_DELAY_MS = 150;
 
 /** With `hasWalks`, walks follow streets where `npm run engine` has worked them out. */
-export async function loadScoreCells(
-  hasWalks: boolean,
-): Promise<{ readonly cells: readonly ScoreCell[]; readonly isAlongStreets: boolean }> {
+export async function loadScoreCells(hasWalks: boolean): Promise<{
+  readonly cells: readonly ScoreCell[];
+  readonly isAlongStreets: boolean;
+  /** Whether ways by bike and car are known too. */
+  readonly hasRides: boolean;
+}> {
   const walks = hasWalks
     ? loadProcessed<NearbyWalks>('score/walks.json').catch((error: unknown) => {
         console.warn(error);
@@ -112,7 +120,11 @@ export async function loadScoreCells(
   if (!first || scoredServices.some((type) => !(type in (first.services ?? {}))))
     throw new Error('score/cells.json is from an earlier version');
   const known = await walks;
-  return { cells: known ? withWalks(cells, known) : cells, isAlongStreets: known !== null };
+  return {
+    cells: known ? withWalks(cells, known) : cells,
+    isAlongStreets: known !== null,
+    hasRides: known?.rides !== undefined,
+  };
 }
 
 export interface AreaScore {
@@ -175,8 +187,8 @@ interface Options {
   readonly provider: RoutingProvider;
   /** Null when walks have to be estimated. */
   readonly walks: StreetWalks | null;
-  /** Null when there is no engine for car times. */
-  readonly carProvider: CarRoutingProvider | null;
+  /** Null when there is no engine for times by bike and car. */
+  readonly streetProviders: Readonly<Record<Vehicle, StreetProvider>> | null;
   /** Null when there is no engine for single trips. */
   readonly tripProvider: TripProvider | null;
   /** Null when addresses would have to be sent to someone else. */
@@ -195,13 +207,15 @@ interface Options {
   readonly cells: readonly ScoreCell[];
   /** Whether their walks follow streets, and are not estimates. */
   readonly isAlongStreets: boolean;
+  /** Whether ways by bike and car to what is nearby are known too. */
+  readonly hasRides: boolean;
   /** The panel opened or closed. */
   readonly onToggle: () => void;
 }
 
 /** Scores residential hexagons by the user's own criteria. The map's style must have loaded. */
 export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Options): AreaScore {
-  const { container, toggle, readout, provider, carProvider, tripProvider, menu } = options;
+  const { container, toggle, readout, provider, streetProviders, tripProvider, menu } = options;
   const { feed, prices, cells } = options;
   const today = finnishDate();
   const dates = selectableDates(feed, today);
@@ -281,19 +295,23 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     options.walks,
   );
 
-  const carTimes =
-    carProvider &&
-    new DestinationCarTimes(
-      carProvider,
+  const streetTimesBy = (vehicle: Vehicle, from: StreetProvider) =>
+    new DestinationStreetTimes(
+      vehicle,
+      from,
       places.map(({ cell }) => cell),
       () => {
         if (isOpen) refresh();
       },
     );
+  const streetTimes = streetProviders && {
+    bike: streetTimesBy('bike', streetProviders.bike),
+    car: streetTimesBy('car', streetProviders.car),
+  };
 
   const knownTrips: TripCache = new Map();
-  const ask = askEngines(tripProvider, carProvider);
-  const hasTrips = tripProvider !== null || carProvider !== null;
+  const ask = askEngines(tripProvider, streetProviders);
+  const hasTrips = tripProvider !== null || streetProviders !== null;
   const selectedTrips = hasTrips ? new TripLoader(ask, knownTrips, showTrips) : null;
   const previewedTrips = hasTrips ? new TripLoader(ask, knownTrips, drawTrips) : null;
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
@@ -365,6 +383,10 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
         const destination = settings.destinations.find((candidate) => candidate.id === id);
         if (destination) changeDestination(id, { transit: { ...destination.transit, ...next } });
       },
+      onBike(id, next) {
+        const destination = settings.destinations.find((candidate) => candidate.id === id);
+        if (destination) changeDestination(id, { bike: { ...destination.bike, ...next } });
+      },
       onCar(id, next) {
         const destination = settings.destinations.find((candidate) => candidate.id === id);
         if (destination) changeDestination(id, { car: { ...destination.car, ...next } });
@@ -372,6 +394,8 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       onNearby(amenity, next) {
         const { nearby } = settings;
         change({ ...settings, nearby: { ...nearby, [amenity]: { ...nearby[amenity], ...next } } });
+        // Other ways can have other limits.
+        if (next.by) showSettings();
       },
       onSwitch(id, enabled) {
         switchCriterion(id, enabled);
@@ -388,11 +412,12 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       onAvailability: (next) =>
         change({ ...settings, availability: { ...settings.availability, ...next } }),
       onPrice: (next) => change({ ...settings, price: { ...settings.price, ...next } }),
-      onTravel: (id, { transit, car }) => {
+      onTravel: (id, { transit, bike, car }) => {
         const destination = settings.destinations.find((candidate) => candidate.id === id);
         if (!destination) return;
         changeDestination(id, {
           transit: { ...destination.transit, enabled: transit },
+          bike: { ...destination.bike, enabled: bike },
           car: { ...destination.car, enabled: car },
         });
         showSettings();
@@ -404,14 +429,16 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       onRetryAll() {
         for (const { id } of settings.destinations) {
           if (times.status(id) === 'failed') times.retry(id);
-          if (carTimes?.status(id) === 'failed') carTimes.retry(id);
+          for (const each of Object.values(streetTimes ?? {}))
+            if (each.status(id) === 'failed') each.retry(id);
         }
       },
       onSheet: bringSelectedIntoView,
     },
     {
       dates,
-      hasCarTimes: carTimes !== null,
+      hasStreetTimes: streetTimes !== null,
+      hasRides: options.hasRides,
       isAlongStreets: options.isAlongStreets,
       search: options.search,
       homes,
@@ -433,7 +460,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       attributions.statFin,
       provider.attribution,
     ]
-      .concat(carProvider?.attribution ?? [])
+      .concat(streetProviders?.car.attribution ?? [])
       .join(' | '),
     beforeId: baseMap.waterLayerId,
     initiallyVisible: false,
@@ -524,19 +551,20 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   function tripsFrom(origin: LonLat, cell: string): TripRequest[] {
     return settings.destinations.flatMap((destination) => [
       ...transitTripFrom(origin, cell, destination),
-      ...driveFrom(origin, cell, destination),
+      ...vehicles.flatMap((vehicle) => streetTripFrom(origin, cell, destination, vehicle)),
     ]);
   }
 
-  function driveFrom(
+  function streetTripFrom(
     origin: LonLat,
     cell: string,
-    { id, name, position, car }: Destination,
+    { id, name, position, ...ways }: Destination,
+    by: Vehicle,
   ): TripRequest[] {
-    const seconds = (car.enabled ? carTimes?.times(id)?.get(cell) : null) ?? null;
+    const seconds = (ways[by].enabled ? streetTimes?.[by].times(id)?.get(cell) : null) ?? null;
     if (seconds === null || seconds === Infinity) return [];
-    const query = { origin, destination: position, maxMinutes: config.car.maxMinutes };
-    return [{ by: 'car', id: carCriterionId(id), name, query }];
+    const query = { origin, destination: position, maxMinutes: config[by].maxMinutes };
+    return [{ by, id: streetCriterionId(id, by), name, query }];
   }
 
   function transitTripFrom(
@@ -661,7 +689,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
 
   function showSettings(): void {
     panel.showSettings(settings, arrivalDay(), typesFor);
-    panel.showSummary(summarize(settings, carTimes !== null));
+    panel.showSummary(summarize(settings, streetTimes !== null));
     showStatuses();
   }
 
@@ -669,24 +697,21 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     for (const { id } of settings.destinations) {
       const status = times.status(id);
       panel.showStatus(id, 'transit', status);
-      if (carTimes) panel.showStatus(id, 'car', carTimes.status(id));
+      if (streetTimes)
+        for (const by of vehicles) panel.showStatus(id, by, streetTimes[by].status(id));
     }
-    const has = (by: 'transit' | 'car', status: string) =>
-      settings.destinations.some(({ id }) =>
-        by === 'transit' ? times.status(id) === status : carTimes?.status(id) === status,
-      );
+    const isFailing = settings.destinations.some(({ id }) => times.status(id) === 'failed');
+    const areStreetsFailing = settings.destinations.some(({ id }) =>
+      vehicles.some((by) => streetTimes?.[by].status(id) === 'failed'),
+    );
     panel.showProblem(
-      has('transit', 'failed')
-        ? strings.coverageFailed
-        : has('car', 'failed')
-          ? strings.carFailed
-          : null,
+      isFailing ? strings.coverageFailed : areStreetsFailing ? strings.streetsFailed : null,
     );
     const sources = listSources({
       server: options.server,
       carServer: options.carServer,
-      isFailing: has('transit', 'failed'),
-      isCarFailing: has('car', 'failed'),
+      isFailing,
+      isCarFailing: areStreetsFailing,
       feed,
       fetched: options.fetched,
       priceKind: settings.price.kind,
@@ -700,15 +725,19 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   function refresh(): void {
     previewFrom(null, null);
     times.update(settings.destinations, arrivalDay());
-    carTimes?.update(settings.destinations);
+    for (const each of Object.values(streetTimes ?? {})) each.update(settings.destinations);
     showMarkers();
     showStatuses();
     criteria = [
       ...settings.destinations.flatMap((destination) => [
         transitCriterion(destination, times),
-        ...(carTimes ? [carCriterion(destination, carTimes)] : []),
+        ...(streetTimes
+          ? vehicles.map((by) => streetCriterion(destination, by, streetTimes[by]))
+          : []),
       ]),
-      ...amenities.map((amenity) => nearbyCriterion(amenity, settings)),
+      ...amenities.map((amenity) =>
+        nearbyCriterion(amenity, settings.nearby[amenity], options.hasRides),
+      ),
       priceCriterion(
         settings,
         priceAt(settings.price),
@@ -721,8 +750,9 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
       ),
     ];
     isWaiting = settings.destinations.some(
-      ({ id, transit, car }) =>
-        (transit.enabled && !times.times(id)) || (carTimes && car.enabled && !carTimes.times(id)),
+      ({ id, transit, ...ways }) =>
+        (transit.enabled && !times.times(id)) ||
+        (streetTimes && vehicles.some((by) => ways[by].enabled && !streetTimes[by].times(id))),
     );
     // Without travel times every place would wrongly look incomplete.
     scored = isWaiting ? null : scorePlaces(places, criteria);
@@ -752,8 +782,10 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     const { nearby, price, destinations } = settings;
     panel.showQuestion(destinations.length === 0 && !settings.isWithoutDestination);
     const tellsApart =
-      destinations.some(({ transit, car }) => transit.enabled || (carTimes && car.enabled)) ||
-      amenities.some((amenity) => nearby[amenity].enabled);
+      destinations.some(
+        ({ transit, bike, car }) =>
+          transit.enabled || (streetTimes && (bike.enabled || car.enabled)),
+      ) || amenities.some((amenity) => nearby[amenity].enabled);
     panel.showAreas({
       rows: best.map(({ cell, score, ...place }) => ({
         cell,
@@ -788,7 +820,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
   function firstTrip({ place, result }: ScoredPlace, by: readonly Criterion[]): string | null {
     const [first] = settings.destinations;
     if (!first) return null;
-    const ids = [first.id, carCriterionId(first.id)];
+    const ids = [first.id, ...vehicles.map((by) => streetCriterionId(first.id, by))];
     const part = result.parts.find(({ id }) => ids.includes(id));
     const criterion = by.find(({ id }) => id === part?.id);
     return part && criterion
@@ -983,7 +1015,7 @@ export function addScore(map: MapLibreMap, registry: LayerRegistry, options: Opt
     }
     registry.setVisible(SCORE, open);
     if (hasTrips) {
-      const credits = [tripProvider?.attribution, carProvider?.attribution];
+      const credits = [tripProvider?.attribution, streetProviders?.car.attribution];
       // Only now, as what is registered last is drawn on top of all lines.
       if (!map.getSource(TRIPS))
         registry.register(tripOverlay(credits.filter((credit) => credit).join(' | ')));
@@ -1144,13 +1176,14 @@ function toPlaces(cells: readonly ScoreCell[], { areas }: PriceData): Place[] {
   const known = new Map(
     areas.features.map(({ properties }) => [properties.postalCode, properties]),
   );
-  return cells.map(({ cell, postalCode, greenM, forestM, lakeM, services }) => {
+  return cells.map(({ cell, postalCode, greenM, forestM, lakeM, services, rides }) => {
     const [lat, lon] = cellToLatLng(cell);
     const { name = '', municipality = '' } = known.get(postalCode) ?? {};
     const areaName = strings.postalArea(postalCode, name, municipality);
     const metres = { green: greenM, forest: forestM, lake: lakeM };
     const position: LonLat = [lon, lat];
-    return { cell, position, postalCode, municipality, areaName, metres, services };
+    const place = { cell, position, postalCode, municipality, areaName, metres, services };
+    return rides ? { ...place, rides } : place;
   });
 }
 
@@ -1187,53 +1220,34 @@ function transitCriterion(
   };
 }
 
-const carCriterionId = (destinationId: string) => `${destinationId}-car`;
+const streetCriterionId = (destinationId: string, by: Vehicle) => `${destinationId}-${by}`;
 
-function carCriterion({ id, name, car }: Destination, carTimes: DestinationCarTimes): Criterion {
-  const times = carTimes.times(id);
+function streetCriterion(
+  { id, name, bike, car }: Destination,
+  by: Vehicle,
+  streetTimes: DestinationStreetTimes,
+): Criterion {
+  const times = streetTimes.times(id);
   return {
-    id: carCriterionId(id),
-    brief: strings.briefCar(name),
-    settings: car,
+    id: streetCriterionId(id, by),
+    brief: strings.briefVehicle[by](name),
+    settings: by === 'car' ? car : bike,
     valueAt({ cell }) {
       const seconds = times?.get(cell) ?? null;
-      return seconds === null || seconds === Infinity ? seconds : carMinutes(seconds, car);
+      if (seconds === null || seconds === Infinity) return seconds;
+      return by === 'car' ? carMinutes(seconds, car) : Math.ceil(seconds / 60);
     },
     remark(value, { cell }) {
-      if (value === null) return strings.noCarRoute;
+      if (value === null) return strings.noStreet;
       const drive = Math.ceil((times?.get(cell) ?? 0) / 60);
       return value === Infinity || value === drive ? '' : strings.driveOnly(drive);
     },
     summarize(value) {
       if (value === null) return strings.unknown;
       return value === Infinity
-        ? strings.overMinutes(config.car.maxMinutes)
+        ? strings.overMinutes(config[by].maxMinutes)
         : strings.minutes(value);
     },
-  };
-}
-
-function nearbyCriterion(amenity: Amenity, { nearby }: ScoreSettings): Criterion {
-  const service = scoredServices.find((each) => each === amenity);
-  const nameOf = ({ services }: Place) =>
-    service ? (services[service].name ?? strings.unnamedService) : null;
-  return {
-    id: amenity,
-    brief: strings.briefAmenities[amenity],
-    settings: nearby[amenity],
-    // Without any in the whole study area, it is too far away.
-    valueAt: ({ metres, services }) =>
-      (service ? services[service].metres : metres[amenity as Nature]) ?? Infinity,
-    // Within the ideal distance, a nearer one would change nothing.
-    remark: (value, place) =>
-      amenity === 'daycare' &&
-      place.municipality !== config.city &&
-      (value ?? Infinity) > nearby.daycare.ideal
-        ? strings.nearerDaycare
-        : '',
-    summarize: (value) =>
-      value === null || value === Infinity ? strings.noneNearby : strings.walkMetres(value),
-    ...(service ? { footnote: (place: Place) => nameOf(place) ?? '' } : {}),
   };
 }
 
@@ -1305,14 +1319,18 @@ function tripNote(request: TripRequest, state: TripState): (readonly [string, st
 }
 
 /** What counts, in a few words each. */
-function summarize(settings: ScoreSettings, hasCarTimes: boolean): SummaryPart[] {
+function summarize(settings: ScoreSettings, hasStreetTimes: boolean): SummaryPart[] {
   const { destinations, nearby, price, availability } = settings;
   const limit = (name: string, { ruleOut, unacceptable }: CriterionSettings) =>
     strings.limitOf(name, unacceptable, ruleOut);
   return [
-    ...destinations.flatMap(({ id, name, transit, car }) => [
+    ...destinations.flatMap(({ id, name, transit, ...ways }) => [
       ...(transit.enabled ? [{ id, text: limit(name, transit) }] : []),
-      ...(car.enabled && hasCarTimes ? [{ id, text: limit(strings.byCar(name), car) }] : []),
+      ...vehicles.flatMap((by) =>
+        ways[by].enabled && hasStreetTimes
+          ? [{ id, text: limit(strings.byVehicle[by](name), ways[by]) }]
+          : [],
+      ),
     ]),
     ...amenities.flatMap((id) =>
       nearby[id].enabled ? [{ id, text: strings.briefAmenities[id] }] : [],

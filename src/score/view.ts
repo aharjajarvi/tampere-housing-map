@@ -19,6 +19,8 @@ export interface Place {
   readonly metres: Readonly<Record<Nature, number | null>>;
   /** The nearest service of each kind. */
   readonly services: ScoreCell['services'];
+  /** Ways there by bike and car, where they are known. */
+  readonly rides?: ScoreCell['rides'];
   /** For example "33720 Hervanta, Tampere". */
   readonly areaName: string;
 }

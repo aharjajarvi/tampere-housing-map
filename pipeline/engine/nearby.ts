@@ -2,7 +2,7 @@ import { walking } from '../../src/config';
 import { distanceMetres, type LonLat } from '../../src/geo';
 import type { WalkProvider } from '../../src/routing/types';
 import { scoredServices, type ScoreCell, type ScoredService } from '../../src/score/types';
-import type { NearbyWalks, WalkTarget } from '../../src/score/walks';
+import type { NearbyTarget, NearbyWalks } from '../../src/score/walks';
 import type { Target } from '../score/convert';
 import type { Patches } from '../score/nearby';
 import { centreOf, inParallel } from './walks';
@@ -31,13 +31,13 @@ export interface NearbyTargets {
   readonly services: Readonly<Record<ScoredService, readonly Target[]>>;
 }
 
-interface Candidate {
+export interface Candidate {
   readonly position: LonLat;
   readonly name: string | null;
 }
 
 interface Search {
-  readonly target: WalkTarget;
+  readonly target: NearbyTarget;
   /** Metres in a straight line within which candidates are taken. */
   radius: number;
   best: { readonly metres: number; readonly name: string | null } | null;
@@ -52,8 +52,8 @@ export async function buildNearbyWalks(
   provider: WalkProvider,
   cells: readonly ScoreCell[],
   targets: NearbyTargets,
-): Promise<Omit<NearbyWalks, 'madeFrom'>> {
-  const order: readonly WalkTarget[] = ['green', 'forest', 'lake', ...scoredServices];
+): Promise<Omit<NearbyWalks, 'madeFrom' | 'rides'>> {
+  const order: readonly NearbyTarget[] = ['green', 'forest', 'lake', ...scoredServices];
   const rows: (readonly Search[])[] = [];
 
   await inParallel([...cells.entries()], AT_ONCE, async ([index, cell]) => {
@@ -105,14 +105,8 @@ export async function buildNearbyWalks(
     }
   });
 
-  const names = new Map<string, number>();
-  const indexOf = (name: string | null) => {
-    if (name === null) return null;
-    const index = names.get(name) ?? names.size;
-    names.set(name, index);
-    return index;
-  };
-  const column = <T>(target: WalkTarget, read: (best: Search['best']) => T) =>
+  const names = nameIndex();
+  const column = <T>(target: NearbyTarget, read: (best: Search['best']) => T) =>
     rows.map((searches) => read(searches[order.indexOf(target)]?.best ?? null));
   return {
     cells: cells.map(({ cell }) => cell),
@@ -124,13 +118,30 @@ export async function buildNearbyWalks(
       ]),
     ) as unknown as NearbyWalks['metres'],
     services: Object.fromEntries(
-      scoredServices.map((type) => [type, column(type, (best) => indexOf(best?.name ?? null))]),
+      scoredServices.map((type) => [
+        type,
+        column(type, (best) => names.indexOf(best?.name ?? null)),
+      ]),
     ) as unknown as NearbyWalks['services'],
-    names: [...names.keys()],
+    names: names.all(),
   };
 }
 
-function estimateOf(cell: ScoreCell, target: WalkTarget): number | null {
+/** Numbers names, so that the files need to have each only once. */
+export function nameIndex() {
+  const names = new Map<string, number>();
+  return {
+    indexOf(name: string | null): number | null {
+      if (name === null) return null;
+      const index = names.get(name) ?? names.size;
+      names.set(name, index);
+      return index;
+    },
+    all: () => [...names.keys()],
+  };
+}
+
+function estimateOf(cell: ScoreCell, target: NearbyTarget): number | null {
   switch (target) {
     case 'green':
       return cell.greenM;
@@ -143,9 +154,10 @@ function estimateOf(cell: ScoreCell, target: WalkTarget): number | null {
   }
 }
 
-function candidates(
+/** Where there is such a target within `radius` metres in a straight line. */
+export function candidates(
   { nature, services }: NearbyTargets,
-  target: WalkTarget,
+  target: NearbyTarget,
   origin: LonLat,
   radius: number,
 ): Candidate[] {

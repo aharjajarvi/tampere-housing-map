@@ -5,8 +5,8 @@ import bus from '../src/routing/fixtures/plan-bus.json';
 import walk from '../src/routing/fixtures/plan-walk.json';
 import { MotisTripProvider, parseTrip } from '../src/routing/MotisTripProvider';
 import { decodePolyline } from '../src/routing/polyline';
-import { MotisCarProvider, parseCarRoute } from '../src/routing/MotisCarProvider';
-import type { CarRoute, Trip, TripProvider } from '../src/routing/types';
+import { MotisStreetProvider, parseStreetRoute } from '../src/routing/MotisStreetProvider';
+import type { StreetRoute, Trip, TripProvider } from '../src/routing/types';
 import {
   askEngines,
   describeTrip,
@@ -24,7 +24,7 @@ const query = {
 };
 const work = { id: 'work', name: 'Work' };
 const request = { ...work, by: 'transit', query, scoredSeconds: 32 * 60 } as const;
-const drive: CarRoute = { seconds: 746, metres: 9185, path: [query.origin, query.destination] };
+const drive: StreetRoute = { seconds: 746, metres: 9185, path: [query.origin, query.destination] };
 const carRequest: TripRequest = { ...work, id: 'work-car', by: 'car', query };
 
 describe('decodePolyline', () => {
@@ -124,6 +124,13 @@ describe('describeTrip', () => {
     expect(describeTrip(request, { status: 'failed' }).legs).toEqual([]);
   });
 
+  it('tells how far it is by bike', () => {
+    const byBike = { ...carRequest, by: 'bike' } as const;
+    const { title, legs } = describeTrip(byBike, { status: 'ready', trip: drive });
+    expect(title).toBe('To Work by bike');
+    expect(legs[0]?.text).toBe('Ride 13 min, 9.2 km');
+  });
+
   it('tells how far it is by car', () => {
     const { title, legs } = describeTrip(carRequest, { status: 'ready', trip: drive });
     expect(title).toBe('To Work by car');
@@ -178,14 +185,17 @@ describe('TripLoader', () => {
 
   it('asks for drives too, and keeps them apart from trips', async () => {
     const route = vi.fn(() => Promise.resolve(drive));
-    const car = { attribution: '', carTimes: () => Promise.resolve([]), route };
+    const car = { attribution: '', times: () => Promise.resolve([]), route };
+    const ride: StreetRoute = { ...drive, seconds: 1800 };
+    const bike = { ...car, route: vi.fn(() => Promise.resolve(ride)) };
     const transit = { attribution: '', trip: () => Promise.resolve(trip) };
-    const trips = new TripLoader(askEngines(transit, car), new Map(), () => undefined);
-    trips.show([request, carRequest]);
+    const trips = new TripLoader(askEngines(transit, { car, bike }), new Map(), () => undefined);
+    trips.show([request, carRequest, { ...carRequest, id: 'work-bike', by: 'bike' }]);
     await vi.waitFor(() =>
       expect(trips.trips.map(({ state }) => state)).toEqual([
         { status: 'ready', trip },
         { status: 'ready', trip: drive },
+        { status: 'ready', trip: ride },
       ]),
     );
     expect(route).toHaveBeenCalledTimes(1);
@@ -243,7 +253,11 @@ describe('car routes', () => {
   it('asks for a drive only', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json(answer));
     vi.stubGlobal('fetch', fetchMock);
-    const provider = new MotisCarProvider({ baseUrl: 'http://motis.test/', attribution: '' });
+    const provider = new MotisStreetProvider({
+      baseUrl: 'http://motis.test/',
+      attribution: '',
+      vehicle: 'car',
+    });
     expect(await provider.route({ ...query, maxMinutes: 90 })).toEqual({
       seconds: 746,
       metres: 9185,
@@ -263,8 +277,8 @@ describe('car routes', () => {
   });
 
   it('tells no route from an unexpected answer', () => {
-    expect(parseCarRoute({ direct: [] })).toBeNull();
-    expect(() => parseCarRoute(null)).toThrow();
-    expect(() => parseCarRoute({ direct: [{ legs: [{ mode: 'WALK' }] }] })).toThrow();
+    expect(parseStreetRoute({ direct: [] }, 'CAR')).toBeNull();
+    expect(() => parseStreetRoute(null, 'CAR')).toThrow();
+    expect(() => parseStreetRoute({ direct: [{ legs: [{ mode: 'WALK' }] }] }, 'CAR')).toThrow();
   });
 });

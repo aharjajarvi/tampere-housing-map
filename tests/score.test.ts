@@ -1,3 +1,4 @@
+import type { Place } from '../src/score/view';
 import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildScoreCells, type Target } from '../pipeline/score/convert';
@@ -10,8 +11,8 @@ import { score as config } from '../src/config';
 import type { PriceData } from '../src/prices';
 import type { PostalAreaCollection, PriceTable } from '../src/prices/types';
 import type {
-  CarQuery,
-  CarRoutingProvider,
+  StreetTimesQuery,
+  StreetProvider,
   ReachedStop,
   RoutingProvider,
 } from '../src/routing/types';
@@ -19,20 +20,24 @@ import type { PlaceSearch } from '../src/routing/placeSearch';
 import { describeServer } from '../src/routing/create';
 import { bestAreas } from '../src/score/best';
 import { scoreCard } from '../src/score/card';
-import { carMinutes, DestinationCarTimes, requestCarTimes } from '../src/score/carTimes';
+import { carMinutes, DestinationStreetTimes, requestStreetTimes } from '../src/score/streetTimes';
 import { arrivalOffsets, bestTrips, DestinationTimes } from '../src/score/destinations';
+import { nearbyCriterion } from '../src/score/nearby';
 import { createScorePanel } from '../src/score/panel';
 import { averagePrice, priceLookup, startingLimits, typesFor } from '../src/score/price';
 import { listSources } from '../src/score/sources';
 import { pointsFor, scorePlace, type CriterionSettings } from '../src/score/scoring';
 import {
   defaultAvailability,
+  defaultBike,
   defaultCar,
   defaultNearby,
   defaultPrice,
   defaultTransit,
   newDestination,
   parseSettings,
+  type NearbyCriterion,
+  type NearbyWay,
   type Amenity,
   type ScoreSettings,
 } from '../src/score/settings';
@@ -217,6 +222,7 @@ describe('score settings', () => {
         position: [23.7, 61.5],
         time: '08:00',
         transit: defaultTransit(),
+        bike: defaultBike(),
         car: { ...defaultCar(), enabled: true },
       },
     ],
@@ -241,7 +247,11 @@ describe('score settings', () => {
     const lake = criterion(100, 900, 5);
     const saved = { ...settings, nearby: { lake, green: { ...lake, weight: 99 } } };
     const loaded = reload(saved);
-    expect(loaded.nearby).toEqual({ ...defaultNearby(), lake });
+    expect(loaded.nearby).toEqual({
+      ...defaultNearby(),
+      // Saved before there were other ways than walking.
+      lake: { ...defaultNearby().lake, ...lake },
+    });
     // Services that came later must not change the scores of saved settings.
     expect(loaded.nearby?.school.enabled).toBe(false);
   });
@@ -256,9 +266,9 @@ describe('score settings', () => {
     expect(load(2, { forest: defaultNearby().forest })?.green.weight).toBe(2);
   });
 
-  it('gain car settings when saved before there were any', () => {
+  it('gain car and bike settings when saved before there were any', () => {
     const [work] = settings.destinations;
-    const old = { ...settings, destinations: [{ ...work, car: undefined }] };
+    const old = { ...settings, destinations: [{ ...work, bike: undefined, car: undefined }] };
     const loaded = reload(old);
     expect(loaded.destinations).toEqual([{ ...work, car: defaultCar() }]);
   });
@@ -375,6 +385,7 @@ describe('DestinationTimes', () => {
             position: [23.7, 61.5],
             time: '08:00',
             transit: defaultTransit(),
+            bike: defaultBike(),
             car: defaultCar(),
           },
         ],
@@ -407,6 +418,7 @@ describe('DestinationTimes', () => {
         position: [23.7, 61.5] as [number, number],
         time: '08:00',
         transit: defaultTransit(),
+        bike: defaultBike(),
         car: defaultCar(),
       };
       times.update([work], '2026-12-28');
@@ -457,14 +469,14 @@ describe('car times', () => {
   const middle = latLngToCell(61.5, 23.7, 9);
   const cells = gridDisk(middle, 4);
   const asCell = ([lon, lat]: readonly [number, number]) => latLngToCell(lat, lon, 9);
-  const engine = (time: (query: CarQuery, index: number) => number | null) => {
-    const carTimes = vi.fn<CarRoutingProvider['carTimes']>((query) =>
+  const engine = (time: (query: StreetTimesQuery, index: number) => number | null) => {
+    const carTimes = vi.fn<StreetProvider['times']>((query) =>
       Promise.resolve(query.origins.map((_, index) => time(query, index))),
     );
-    return { attribution: '', carTimes, route: () => Promise.resolve(null) };
+    return { attribution: '', times: carTimes, route: () => Promise.resolve(null) };
   };
-  const request = (provider: CarRoutingProvider) =>
-    requestCarTimes(provider, cells, [23.7, 61.5], new AbortController().signal);
+  const request = (provider: StreetProvider) =>
+    requestStreetTimes(provider, cells, [23.7, 61.5], new AbortController().signal);
 
   it('adds traffic to the drive and parking to the end, in whole minutes', () => {
     const allowances = { trafficPercent: 20, parkingMinutes: 3 };
@@ -482,8 +494,8 @@ describe('car times', () => {
       return cell === middle ? null : 600;
     });
     const times = await request(provider);
-    expect(provider.carTimes).toHaveBeenCalledTimes(2);
-    expect(provider.carTimes.mock.calls[1]?.[0].origins).toHaveLength(7);
+    expect(provider.times).toHaveBeenCalledTimes(2);
+    expect(provider.times.mock.calls[1]?.[0].origins).toHaveLength(7);
     // The middle one of 400, 500 and 600.
     expect(times?.get(middle)).toBe(500);
   });
@@ -500,7 +512,7 @@ describe('car times', () => {
       (origins[index] && asCell(origins[index])) === middle ? null : 5350,
     );
     expect((await request(far))?.get(middle)).toBe(Infinity);
-    expect(far.carTimes).toHaveBeenCalledTimes(1);
+    expect(far.times).toHaveBeenCalledTimes(1);
   });
 
   it('has no times when the destination is off the roads', async () => {
@@ -510,44 +522,45 @@ describe('car times', () => {
   it('sends requests only for new places, and again after a failure', async () => {
     const provider = engine(() => 600);
     const update = () => times.update([work]);
-    const times = new DestinationCarTimes(provider, cells, () => update());
+    const times = new DestinationStreetTimes('car', provider, cells, () => update());
     let work = {
       id: '1',
       name: 'Work',
       position: [23.7, 61.5] as [number, number],
       time: '08:00',
       transit: defaultTransit(),
+      bike: defaultBike(),
       car: defaultCar(),
     };
     update();
-    expect(provider.carTimes).not.toHaveBeenCalled();
+    expect(provider.times).not.toHaveBeenCalled();
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    provider.carTimes.mockRejectedValueOnce(new Error('off'));
+    provider.times.mockRejectedValueOnce(new Error('off'));
     work = { ...work, car: { ...work.car, enabled: true } };
     update();
     expect(times.status('1')).toBe('loading');
     await vi.waitFor(() => expect(times.status('1')).toBe('failed'));
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
-    expect(provider.carTimes).toHaveBeenCalledTimes(1);
+    expect(provider.times).toHaveBeenCalledTimes(1);
 
     times.retry('1');
     await vi.waitFor(() => expect(times.status('1')).toBe('ready'));
     work = { ...work, time: '09:00', car: { ...work.car, trafficPercent: 50 } };
     update();
-    expect(provider.carTimes).toHaveBeenCalledTimes(2);
+    expect(provider.times).toHaveBeenCalledTimes(2);
 
     work = { ...work, position: [23.71, 61.5] };
     update();
     expect(times.times('1')).toBeNull();
     await vi.waitFor(() => expect(times.status('1')).toBe('ready'));
-    expect(provider.carTimes).toHaveBeenCalledTimes(3);
+    expect(provider.times).toHaveBeenCalledTimes(3);
   });
 });
 
 describe('createScorePanel', () => {
-  function open(settings: ScoreSettings, hasCarTimes = true, search: PlaceSearch | null = null) {
+  function open(settings: ScoreSettings, hasStreetTimes = true, search: PlaceSearch | null = null) {
     const container = document.createElement('div');
     const dates = { min: '2026-12-25', max: '2027-04-11' };
     const handlers = {
@@ -562,6 +575,7 @@ describe('createScorePanel', () => {
       onDestination: vi.fn(),
       onTravel: vi.fn(),
       onTransit: vi.fn(),
+      onBike: vi.fn(),
       onCar: vi.fn(),
       onNearby: vi.fn(),
       onSwitch: vi.fn(),
@@ -576,7 +590,8 @@ describe('createScorePanel', () => {
     };
     const panel = createScorePanel(container, handlers, {
       dates,
-      hasCarTimes,
+      hasStreetTimes,
+      hasRides: hasStreetTimes,
       isAlongStreets: false,
       search,
     });
@@ -779,6 +794,7 @@ describe('createScorePanel', () => {
       position: [23.7, 61.5] as [number, number],
       time: '08:00',
       transit: defaultTransit(),
+      bike: defaultBike(),
       car: defaultCar(),
     }));
     const { container } = open({ ...settings, destinations });
@@ -795,6 +811,7 @@ describe('createScorePanel', () => {
     position: [23.7, 61.5] as [number, number],
     time: '08:00',
     transit: defaultTransit(),
+    bike: defaultBike(),
     car: { ...defaultCar(), enabled: true },
   };
 
@@ -815,43 +832,144 @@ describe('createScorePanel', () => {
     /** How many ways have settings, and whether there is a time and a slider beside the name. */
     const shown = () => [
       card()?.querySelectorAll('.travel-way').length,
-      !card()?.querySelector<HTMLElement>('.travel label:nth-child(2)')?.hidden,
+      !card()?.querySelector<HTMLElement>('.arrive-by')?.hidden,
       card()?.querySelector(':scope > .card-line .weight') !== null,
     ];
-    const travel = () => card()?.querySelector<HTMLSelectElement>('.travel select');
-    expect(travel()?.value).toBe('both');
+    expect(chosen(card())).toEqual(['Public transport', 'Car']);
     expect(shown()).toEqual([2, true, false]);
-    const choose = (value: string) => {
-      type(travel() ?? undefined, value);
-      const { transit, car } = handlers.onTravel.mock.lastCall?.[1] as Record<string, boolean>;
-      const next = {
-        ...work,
-        transit: { ...work.transit, enabled: transit ?? false },
-        car: { ...work.car, enabled: car ?? false },
+    let now = work;
+    handlers.onTravel.mockImplementation((_, by: Record<'transit' | 'bike' | 'car', boolean>) => {
+      now = {
+        ...now,
+        transit: { ...now.transit, enabled: by.transit },
+        bike: { ...now.bike, enabled: by.bike },
+        car: { ...now.car, enabled: by.car },
       };
-      panel.showSettings({ ...settings, destinations: [next] }, '2026-12-28', typesFor);
-    };
-    choose('car');
-    expect(handlers.onTravel).toHaveBeenLastCalledWith('1', { transit: false, car: true });
+      panel.showSettings({ ...settings, destinations: [now] }, '2026-12-28', typesFor);
+    });
+    toggleWay(card(), 'Bike');
+    expect(handlers.onTravel).toHaveBeenLastCalledWith('1', {
+      transit: true,
+      bike: true,
+      car: true,
+    });
+    expect(shown()).toEqual([3, true, false]);
+    toggleWay(card(), 'Public transport');
+    toggleWay(card(), 'Car');
+    expect(chosen(card())).toEqual(['Bike']);
     expect(shown()).toEqual([1, false, true]);
-    choose('transit');
-    expect(shown()).toEqual([1, true, true]);
-    choose('none');
-    expect(handlers.onTravel).toHaveBeenLastCalledWith('1', { transit: false, car: false });
+    type(card()?.querySelector('.limits input') ?? undefined, '20');
+    expect(handlers.onBike).toHaveBeenCalledWith('1', { ideal: 20, unacceptable: 40 });
+    toggleWay(card(), 'Bike');
     expect(shown()).toEqual([0, false, false]);
   });
 
-  it('does not offer the car without an engine, also when it was in use', () => {
+  it('does not offer bike and car without an engine, also when they were in use', () => {
     const { container } = open({ ...settings, destinations: [work] }, false);
-    const travel = container.querySelector<HTMLSelectElement>('.travel select');
-    expect(travel?.value).toBe('transit');
-    expect([...(travel?.options ?? [])].map(({ disabled }) => disabled)).toEqual([
+    const card = container.querySelector('[data-id="1"]');
+    expect(chosen(card)).toEqual(['Public transport']);
+    expect([...ways(card)].map(({ disabled }) => disabled)).toEqual([false, true, true]);
+    expect(card?.textContent).toContain('Bike, Car needs your own routing engine');
+    const lake = container.querySelector('[data-id="lake"]');
+    expect([...ways(lake)].map(({ disabled }) => disabled)).toEqual([true, true]);
+  });
+
+  it('scores by minutes once other ways than walking count, and keeps the metres', () => {
+    const { container, handlers, panel } = open(settings);
+    const card = (id: string) => container.querySelector(`[data-id="${id}"]`);
+    let { nearby } = settings;
+    handlers.onNearby.mockImplementation((id: Amenity, next: Partial<NearbyCriterion>) => {
+      nearby = { ...nearby, [id]: { ...nearby[id], ...next } };
+      panel.showSettings({ ...settings, nearby }, '2026-12-28', typesFor);
+    });
+    expect([...ways(card('lake'))]).toHaveLength(2);
+    // The last one in use stays.
+    expect([...ways(card('grocery'))].map(({ disabled }) => disabled)).toEqual([
+      true,
       false,
-      true,
-      true,
       false,
     ]);
-    expect(travel?.options[1]?.textContent).toBe('Car (needs your own engine)');
+    expect(card('grocery')?.querySelector('.limits')?.textContent).toContain('m');
+    toggleWay(card('grocery'), 'Car');
+    expect(card('grocery')?.textContent).toContain('the quickest one counts');
+    expect(card('grocery')?.querySelectorAll('.allowances input')).toHaveLength(2);
+    const [, most] = card('grocery')?.querySelectorAll('.limits input') ?? [];
+    type(most, '91');
+    expect(nearby.grocery.minutes).toEqual(settings.nearby.grocery.minutes);
+    type(most, '12');
+    expect(nearby.grocery.minutes.unacceptable).toBe(12);
+    expect(nearby.grocery.unacceptable).toBe(settings.nearby.grocery.unacceptable);
+    toggleWay(card('grocery'), 'On foot');
+    expect(nearby.grocery.by).toEqual({ walk: false, bike: false, car: true });
+  });
+
+  const ways = (card: Element | null | undefined) =>
+    card?.querySelectorAll<HTMLInputElement>('.ways input') ?? [];
+  const wayName = (input: HTMLInputElement) => input.closest('label')?.textContent;
+  const chosen = (card: Element | null | undefined) =>
+    [...ways(card)].filter(({ checked }) => checked).map(wayName);
+  function toggleWay(card: Element | null | undefined, name: string): void {
+    const input = [...ways(card)].find((each) => wayName(each) === name);
+    if (!input) throw new Error(`no ${name}`);
+    input.checked = !input.checked;
+    input.dispatchEvent(new Event('input'));
+  }
+});
+
+describe('ways to what is nearby', () => {
+  const place: Place = {
+    cell: 'x',
+    position: [23.7, 61.5],
+    postalCode: '33720',
+    municipality: 'Tampere',
+    areaName: '33720 Hervanta, Tampere',
+    metres: { green: 100, forest: 1440, lake: null },
+    services: { ...servicesAt400(), grocery: { metres: 1440, name: 'On foot' } },
+    rides: {
+      bike: { grocery: { seconds: 400, name: 'By bike' }, forest: { seconds: 301, name: null } },
+      car: {
+        grocery: { seconds: 100, name: 'By car' },
+        swimmingHall: { seconds: null, name: null },
+      },
+    },
+  };
+  const by = (...ways: NearbyWay[]) => ({
+    walk: ways.includes('walk'),
+    bike: ways.includes('bike'),
+    car: ways.includes('car'),
+  });
+  const at = (amenity: Amenity, hasRides: boolean, ...ways: NearbyWay[]) => {
+    const settings = { ...defaultNearby()[amenity], by: by(...ways) };
+    const criterion = nearbyCriterion(amenity, settings, hasRides);
+    const value = criterion.valueAt(place);
+    return [value, criterion.summarize(value, place), criterion.footnote?.(place)];
+  };
+
+  it('counts the quickest of those chosen, with parking and traffic, and names what it leads to', () => {
+    expect(at('grocery', true, 'walk')).toEqual([1440, '1,440 m', 'On foot']);
+    // 1,440 m at 1.2 m/s.
+    expect(at('grocery', true, 'walk', 'bike')).toEqual([7, '7 min by bike', 'By bike']);
+    // 100 s with a fifth more for traffic is 2 minutes, and parking takes 3.
+    expect(at('grocery', true, 'walk', 'bike', 'car')).toEqual([5, '5 min by car', 'By car']);
+    expect(at('grocery', true, 'car')).toEqual([5, '5 min', 'By car']);
+    expect(at('forest', true, 'walk', 'bike')).toEqual([6, '6 min by bike', undefined]);
+  });
+
+  it('falls back to walking without times by bike and car', () => {
+    expect(at('grocery', false, 'car')).toEqual([1440, '1,440 m', 'On foot']);
+  });
+
+  it('gives no points for what is out of reach', () => {
+    expect(at('swimmingHall', true, 'car')).toEqual([Infinity, 'over 90 min', '']);
+  });
+
+  it('survive storage, and start afresh when damaged', () => {
+    const load = (beach: unknown) => parseSettings({ nearby: { beach } })?.nearby?.beach;
+    const start = defaultNearby().beach;
+    const saved = { ...start, weight: 4, by: by('bike', 'car'), parkingMinutes: 8 };
+    expect(load(saved)).toEqual(saved);
+    expect(load({ ...saved, by: by() })).toEqual({ ...start, weight: 4 });
+    expect(load({ ...saved, minutes: { ideal: 9, unacceptable: 3 } })?.weight).toBe(4);
   });
 });
 

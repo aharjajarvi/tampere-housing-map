@@ -31,36 +31,40 @@ export interface RoutingProvider {
   reachableStops(query: ReachQuery, signal?: AbortSignal): Promise<ReachedStop[]>;
 }
 
-export interface CarQuery {
+/** By a vehicle of one's own. */
+export const vehicles = ['bike', 'car'] as const;
+export type Vehicle = (typeof vehicles)[number];
+
+export interface StreetTimesQuery {
   readonly destination: LonLat;
   readonly origins: readonly LonLat[];
   readonly maxMinutes: number;
 }
 
-export interface CarRouteQuery {
+export interface StreetRouteQuery {
   readonly origin: LonLat;
   readonly destination: LonLat;
   readonly maxMinutes: number;
 }
 
-/** One drive, without traffic. */
-export interface CarRoute {
+/** One ride or drive, without traffic. */
+export interface StreetRoute {
   readonly seconds: number;
   readonly metres: number;
   readonly path: readonly LonLat[];
 }
 
-/** Car times, which need an engine of one's own (spec section 6.7). */
-export interface CarRoutingProvider {
+/** Times by bike or by car, whichever the provider is for. They need an engine of one's own (spec section 6.7). */
+export interface StreetProvider {
   /** HTML, shown on the map while results from this provider are visible. */
   readonly attribution: string;
   /**
-   * Seconds of driving to the destination from each origin, in order, without traffic.
+   * Seconds to the destination from each origin, in order, without traffic.
    * Null when there is no route within the limit, or no road nearby.
    */
-  carTimes(query: CarQuery, signal?: AbortSignal): Promise<(number | null)[]>;
-  /** The drive behind one of those times. Null when there is none. */
-  route(query: CarRouteQuery, signal?: AbortSignal): Promise<CarRoute | null>;
+  times(query: StreetTimesQuery, signal?: AbortSignal): Promise<(number | null)[]>;
+  /** The way behind one of those times. Null when there is none. */
+  route(query: StreetRouteQuery, signal?: AbortSignal): Promise<StreetRoute | null>;
 }
 
 export interface TripQuery {

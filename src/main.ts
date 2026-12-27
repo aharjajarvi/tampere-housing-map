@@ -27,7 +27,8 @@ import {
   describeServer,
 } from './routing/create';
 import { MotisPlaceSearch } from './routing/placeSearch';
-import { MotisCarProvider } from './routing/MotisCarProvider';
+import { MotisStreetProvider } from './routing/MotisStreetProvider';
+import type { Vehicle } from './routing/types';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import type { Fetched } from './score/sources';
 import { addServices } from './services';
@@ -180,13 +181,13 @@ if (transit && prices && cells) {
     readout,
     provider,
     walks,
-    carProvider:
+    streetProviders:
       carRoutingBaseUrl === null
         ? null
-        : new MotisCarProvider({
-            baseUrl: carRoutingBaseUrl,
-            attribution: attributions.openStreetMapRoads,
-          }),
+        : {
+            bike: streetProvider(carRoutingBaseUrl, 'bike'),
+            car: streetProvider(carRoutingBaseUrl, 'car'),
+          },
     tripProvider: createTripProvider(routingBaseUrl),
     search: ownEngine ? new MotisPlaceSearch(ownEngine) : null,
     menu: element('panel'),
@@ -198,6 +199,7 @@ if (transit && prices && cells) {
     prices,
     cells: cells.cells,
     isAlongStreets: cells.isAlongStreets,
+    hasRides: cells.hasRides,
     onToggle() {
       origins.setAdding(false);
       renderLayerPanel(element('layer-panel'), registry);
@@ -205,6 +207,13 @@ if (transit && prices && cells) {
   });
 }
 if (parks) registry.register(parksOverlay(map, parks));
+function streetProvider(baseUrl: string, vehicle: Vehicle): MotisStreetProvider {
+  return new MotisStreetProvider({
+    baseUrl,
+    vehicle,
+    attribution: attributions.openStreetMapRoads,
+  });
+}
 /** On top of all else, so call this last. */
 function showServices(): void {
   if (sports) addSports(map, registry, sports, (position) => origins.first.set(position));

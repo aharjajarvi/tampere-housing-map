@@ -1,3 +1,4 @@
+import type { Vehicle } from '../routing/types';
 import { sportTypes } from '../sports/types';
 
 export const everydayServices = ['grocery', 'school', 'daycare', 'health', 'pharmacy'] as const;
@@ -11,6 +12,16 @@ export interface NearestService {
   /** Null when the source has no name for it. */
   readonly name: string | null;
 }
+
+export interface NearestRide {
+  /** Without traffic or parking. Null when it takes longer than the engine looks for. */
+  readonly seconds: number | null;
+  /** Null for nature, and when the source has no name for it. */
+  readonly name: string | null;
+}
+
+/** By what they lead to: a kind of nature or a service. */
+export type Rides = Readonly<Record<Vehicle, Readonly<Partial<Record<string, NearestRide>>>>>;
 
 /** One entry of data/processed/score/cells.json, shared with the pipeline. */
 export interface ScoreCell {
@@ -27,4 +38,6 @@ export interface ScoreCell {
   readonly forestM: number | null;
   readonly lakeM: number | null;
   readonly services: Readonly<Record<ScoredService, NearestService>>;
+  /** Quickest ways to the same things. Only with an engine of one's own; `withWalks` adds them. */
+  readonly rides?: Rides;
 }

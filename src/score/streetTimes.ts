@@ -1,16 +1,16 @@
 import { cellToChildren, cellToLatLng, gridDisk } from 'h3-js';
 import { coverage, score } from '../config';
 import type { LonLat } from '../geo';
-import type { CarRoutingProvider } from '../routing/types';
-import type { CarSettings, Destination } from './settings';
+import type { StreetProvider, Vehicle } from '../routing/types';
+import type { Allowances, Destination } from './settings';
 
 /**
- * Seconds of driving per hexagon, without traffic. Infinity when it takes longer
+ * Seconds by bike or car per hexagon, without traffic. Infinity when it takes longer
  * than was asked for, null when no road was found although there are some around.
  */
-export type CarSeconds = ReadonlyMap<string, number | null>;
+export type StreetSeconds = ReadonlyMap<string, number | null>;
 
-export type CarStatus = 'idle' | 'loading' | 'failed' | 'unreachable' | 'ready';
+export type StreetStatus = 'idle' | 'loading' | 'failed' | 'unreachable' | 'ready';
 
 /** Neighbours faster than the limit by this much mean that a missing time is not a long one. */
 const LIMIT_MARGIN_SEC = 5 * 60;
@@ -18,21 +18,21 @@ const LIMIT_MARGIN_SEC = 5 * 60;
 /** Whole minutes from door to door, rounded up. */
 export function carMinutes(
   seconds: number,
-  { trafficPercent, parkingMinutes }: Pick<CarSettings, 'trafficPercent' | 'parkingMinutes'>,
+  { trafficPercent, parkingMinutes }: Allowances,
 ): number {
   return Math.ceil((seconds * (100 + trafficPercent)) / 6000) + parkingMinutes;
 }
 
 /** Null when no hexagon is within reach: the destination is far away or off the roads. */
-export async function requestCarTimes(
-  provider: CarRoutingProvider,
+export async function requestStreetTimes(
+  provider: StreetProvider,
   cells: readonly string[],
   destination: LonLat,
   signal: AbortSignal,
-): Promise<CarSeconds | null> {
+): Promise<StreetSeconds | null> {
   const { maxMinutes } = score.car;
   const ask = (points: readonly string[]) =>
-    provider.carTimes({ destination, origins: points.map(centre), maxMinutes }, signal);
+    provider.times({ destination, origins: points.map(centre), maxMinutes }, signal);
 
   const found = new Map<string, number>();
   for (const [index, seconds] of (await ask(cells)).entries()) {
@@ -74,40 +74,47 @@ function centre(cell: string): LonLat {
   return [lon, lat];
 }
 
-/** Car times to every destination, each requested only when its place changes. */
-export class DestinationCarTimes {
-  readonly #provider: CarRoutingProvider;
+/** Times by one vehicle to every destination, each requested only when its place changes. */
+export class DestinationStreetTimes {
+  readonly #vehicle: Vehicle;
+  readonly #provider: StreetProvider;
   readonly #cells: readonly string[];
   readonly #onChange: () => void;
   readonly #entries = new Map<
     string,
-    { key: string; pending: AbortController; status: CarStatus; times: CarSeconds | null }
+    { key: string; pending: AbortController; status: StreetStatus; times: StreetSeconds | null }
   >();
 
-  constructor(provider: CarRoutingProvider, cells: readonly string[], onChange: () => void) {
+  constructor(
+    vehicle: Vehicle,
+    provider: StreetProvider,
+    cells: readonly string[],
+    onChange: () => void,
+  ) {
+    this.#vehicle = vehicle;
     this.#provider = provider;
     this.#cells = cells;
     this.#onChange = onChange;
   }
 
-  /** Requests what is new. Times stay known while a destination's car switch is off. */
+  /** Requests what is new. Times stay known while the vehicle is switched off for a destination. */
   update(destinations: readonly Destination[]): void {
     const ids = new Set(destinations.map(({ id }) => id));
     for (const id of this.#entries.keys()) if (!ids.has(id)) this.#forget(id);
-    for (const { id, position, car } of destinations) {
+    for (const { id, position, ...ways } of destinations) {
       const key = position.join();
       const entry = this.#entries.get(id);
       if (entry && entry.key !== key) this.#forget(id);
-      if (car.enabled && !this.#entries.has(id)) void this.#load(id, position, key);
+      if (ways[this.#vehicle].enabled && !this.#entries.has(id)) void this.#load(id, position, key);
     }
   }
 
-  status(id: string): CarStatus {
+  status(id: string): StreetStatus {
     return this.#entries.get(id)?.status ?? 'idle';
   }
 
   /** Null until the times are there. */
-  times(id: string): CarSeconds | null {
+  times(id: string): StreetSeconds | null {
     return this.#entries.get(id)?.times ?? null;
   }
 
@@ -124,11 +131,11 @@ export class DestinationCarTimes {
 
   async #load(id: string, position: LonLat, key: string): Promise<void> {
     const pending = new AbortController();
-    const show = (status: CarStatus, times: CarSeconds | null = null) =>
+    const show = (status: StreetStatus, times: StreetSeconds | null = null) =>
       this.#entries.set(id, { key, pending, status, times });
     show('loading');
     try {
-      const times = await requestCarTimes(this.#provider, this.#cells, position, pending.signal);
+      const times = await requestStreetTimes(this.#provider, this.#cells, position, pending.signal);
       if (pending.signal.aborted) return;
       show(times ? 'ready' : 'unreachable', times);
     } catch (error) {

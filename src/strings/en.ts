@@ -288,7 +288,10 @@ export const en = {
   stopKind: 'stop',
   limitOf: (name: string, minutes: number, isLimit: boolean) =>
     `${name} ${isLimit ? '≤' : '~'} ${minutes} min`,
-  byCar: (name: string) => `${name} by car`,
+  byVehicle: {
+    bike: (name: string) => `${name} by bike`,
+    car: (name: string) => `${name} by car`,
+  },
   timeTo: (time: string, name: string) => `${time} to ${name}`,
   previousPlace: 'Previous',
   nextPlace: 'Next',
@@ -307,7 +310,7 @@ export const en = {
   criteriaNote: 'The map changes as you choose.',
   little: 'Little',
   much: 'A lot',
-  nearby: 'Nearby, on foot',
+  nearby: 'Nearby',
   home: 'Home',
   addNearby: 'Add something nearby…',
   limitNames: (isHigherBetter: boolean) =>
@@ -323,6 +326,7 @@ export const en = {
   transitBy: (time: string) => `Public transport, by ${time}.`,
   travelLimits: {
     transit: (limits: string, weight: number) => `Transit: ${limits}, weight ${weight}`,
+    bike: (limits: string, weight: number) => `Bike: ${limits}, weight ${weight}`,
     car: (limits: string, weight: number) => `Car: ${limits}, weight ${weight}`,
   },
   sheetHeight: (height: string) => `Height of the panel: ${height}. Tap or drag to change.`,
@@ -398,36 +402,49 @@ export const en = {
   travelByLabel: 'Travel by',
   travelBy: {
     transit: 'Public transport',
+    walk: 'On foot',
+    bike: 'Bike',
     car: 'Car',
-    both: 'Public transport and car',
-    none: 'Do not count',
+    none: 'Not counted',
   },
-  needsEngine: (choice: string) => `${choice} (needs your own engine)`,
+  countedApart: 'Each one you choose counts by itself, with its own weight.',
+  quickestCounts: 'When you choose several, the quickest one counts at each place, in minutes.',
+  hillsNote: 'Cycling is at 15 km/h. Hills are not taken into account.',
+  needsEngineFor: (ways: string) => `${ways} needs your own routing engine: see README.md.`,
+  needsWays:
+    'Bike and car need your own routing engine. Run "npm run engine", then reload the page.',
   arriveAt: 'Arrive by',
-  carTo: (name: string) => `Car to ${name}`,
-  carUnavailable: 'Not set up. Car times need a routing engine of your own: see README.md.',
-  carLoading: 'Loading car times…',
-  carFailed:
-    'The routing engine for car times does not answer. Start it, or travel by something else.',
-  carUnreachable: 'No homes are within reach by car, or there is no road near the marker.',
-  noCarRoute: 'no road found nearby',
+  vehicleTo: {
+    bike: (name: string) => `Bike to ${name}`,
+    car: (name: string) => `Car to ${name}`,
+  },
+  carUnavailable:
+    'Not set up. Times by car and bike need a routing engine of your own: see README.md.',
+  streetsLoading: { bike: 'Loading bike times…', car: 'Loading car times…' },
+  streetsFailed:
+    'The routing engine for times by car and bike does not answer. Start it, or travel by something else.',
+  unreachableBy: {
+    bike: 'No homes are within reach by bike, or there is no street near the marker.',
+    car: 'No homes are within reach by car, or there is no road near the marker.',
+  },
+  noStreet: 'no road found nearby',
   trafficPercent: 'Traffic, extra %',
   parkingMinutes: 'Parking, min',
   amenities: {
-    green: 'Walk to a park or other green area',
-    forest: 'Walk to a forest (20 ha or more)',
-    lake: 'Walk to a lake',
-    grocery: 'Walk to a grocery shop',
-    school: 'Walk to a comprehensive school',
-    daycare: 'Walk to a daycare',
-    health: 'Walk to a health centre or hospital',
-    pharmacy: 'Walk to a pharmacy',
-    beach: 'Walk to a public beach',
-    swimmingHall: 'Walk to a swimming hall',
-    winterSwimming: 'Walk to a winter swimming place',
-    outdoorGym: 'Walk to an outdoor gym',
-    jogging: 'Walk to a jogging track',
-    skiing: 'Walk to a ski track',
+    green: 'Park or other green area',
+    forest: 'Forest (20 ha or more)',
+    lake: 'Lake',
+    grocery: 'Grocery shop',
+    school: 'Comprehensive school',
+    daycare: 'Daycare',
+    health: 'Health centre or hospital',
+    pharmacy: 'Pharmacy',
+    beach: 'Public beach',
+    swimmingHall: 'Swimming hall',
+    winterSwimming: 'Winter swimming place',
+    outdoorGym: 'Outdoor gym',
+    jogging: 'Jogging track',
+    skiing: 'Ski track',
   },
   amenityNotes: {
     school: "The nearest one, whatever its grades. It is not always the child's own.",
@@ -442,11 +459,16 @@ export const en = {
   removeCriterion: (criterion: string) => `Remove: ${criterion}`,
   criterionGroups: { nature: 'Nature', services: 'Services', sports: 'Sports', housing: 'Homes' },
   streetWalkNote:
-    'Walks follow streets and paths, from the middle of each hexagon. The shortest ones, and those with no known way, are estimated from straight lines.',
+    'Ways follow streets and paths, from the middle of each hexagon. The shortest walks, and those with no known way, are estimated from straight lines.',
   walkNote:
     'Walks are estimated from straight lines. Around roads, railways and water they can be longer.',
   metresUnit: 'm',
   walkMetres: (metres: number) => `${metres.toLocaleString('en-GB')} m`,
+  minutesBy: {
+    walk: (minutes: number) => `${minutes} min on foot`,
+    bike: (minutes: number) => `${minutes} min by bike`,
+    car: (minutes: number) => `${minutes} min by car`,
+  },
   noneNearby: 'none in the region',
   unnamedService: 'no name in the data',
   toGet: { sale: 'To buy', rent: 'To rent' },
@@ -484,10 +506,20 @@ export const en = {
   allOnFoot: 'on foot',
   transfersAndRides: (transfers: string, rides: readonly string[]) =>
     `${transfers}: ${rides.join(', ')}`,
-  driveTo: (name: string) => `To ${name} by car`,
-  drive: (minutes: number, kilometres: number) =>
-    `Drive ${minutes} min without traffic, ${kilometres.toLocaleString('en-GB', { maximumFractionDigits: 1 })} km`,
-  noDrive: 'No route by car was found from here.',
+  byVehicleTo: {
+    bike: (name: string) => `To ${name} by bike`,
+    car: (name: string) => `To ${name} by car`,
+  },
+  routeBy: {
+    bike: (minutes: number, kilometres: number) =>
+      `Ride ${minutes} min, ${kilometres.toLocaleString('en-GB', { maximumFractionDigits: 1 })} km`,
+    car: (minutes: number, kilometres: number) =>
+      `Drive ${minutes} min without traffic, ${kilometres.toLocaleString('en-GB', { maximumFractionDigits: 1 })} km`,
+  },
+  noRouteBy: {
+    bike: 'No route by bike was found from here.',
+    car: 'No route by car was found from here.',
+  },
   tripModes: { tram: 'Tram', bus: 'Bus', train: 'Train', other: 'Ride' },
   resetScore: 'Reset to starting values',
   steady: 'Steady: stays among the best areas when any one weight is moved a step.',
@@ -503,7 +535,10 @@ export const en = {
       ? `Top ${percent} % of places`
       : `Bottom ${Math.max(1, 101 - percent)} % of places`,
   briefTransit: (name: string) => `Transit · ${name}`,
-  briefCar: (name: string) => `Car · ${name}`,
+  briefVehicle: {
+    bike: (name: string) => `Bike · ${name}`,
+    car: (name: string) => `Car · ${name}`,
+  },
   briefAmenities: {
     green: 'Green area',
     forest: 'Forest',
@@ -550,7 +585,7 @@ export const en = {
   sourcePlaces: { local: 'This computer', online: 'Online', none: 'Not in use' },
   sourceFailing: 'Not answering',
   sourceTransit: 'Public transport times',
-  sourceCar: 'Car times',
+  sourceCar: 'Times by car and bike',
   sourceOwnEngine: (host: string) =>
     `Your own routing engine at ${host}, with the timetables it last imported`,
   sourceOwnCarEngine: (host: string) => `Your own routing engine at ${host}`,

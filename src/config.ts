@@ -143,7 +143,7 @@ export const attributions = {
   ownRouting:
     'Routing: own <a href="https://github.com/motis-project/motis">MOTIS</a> server with timetables from <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-joukkoliikenteen-aikataulut-ja-reitit-gtfs">Nysse</a> and <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), streets © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   openStreetMapRoads:
-    'Car times: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    'Car and bike times: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 } as const;
 
 /** Parts of the day in a stop's timetable, by hour. Together they make up the whole day. */
@@ -267,9 +267,11 @@ export const score = {
     weight: 3,
     trafficPercent: 20,
     parkingMinutes: 3,
-    /** Longest drive asked for, before allowances. The engine's config.yml must allow it. */
+    /** Longest drive or ride asked for, before allowances. The engine's config.yml must allow it. */
     maxMinutes: 90,
   },
+  /** Minutes. The engine cycles at 15 km/h, uphill too. */
+  bike: { ideal: 15, unacceptable: 40, weight: 3, maxMinutes: 90 },
   maxTrafficPercent: 200,
   maxParkingMinutes: 30,
   /** Metres of walking. Green is near almost everywhere, so its limits are the tightest. */
@@ -288,6 +290,28 @@ export const score = {
   outdoorGym: { ideal: 400, unacceptable: 2000, weight: 1 },
   jogging: { ideal: 300, unacceptable: 2000, weight: 1 },
   skiing: { ideal: 300, unacceptable: 2000, weight: 1 },
+  /**
+   * The same in minutes, once cycling or driving there counts too. They fit cycling: by car nearly
+   * everything is close.
+   */
+  nearbyMinutes: {
+    green: { ideal: 2, unacceptable: 8 },
+    forest: { ideal: 3, unacceptable: 15 },
+    lake: { ideal: 3, unacceptable: 20 },
+    grocery: { ideal: 3, unacceptable: 15 },
+    school: { ideal: 5, unacceptable: 20 },
+    daycare: { ideal: 3, unacceptable: 15 },
+    health: { ideal: 10, unacceptable: 30 },
+    pharmacy: { ideal: 5, unacceptable: 20 },
+    beach: { ideal: 5, unacceptable: 25 },
+    swimmingHall: { ideal: 10, unacceptable: 30 },
+    winterSwimming: { ideal: 10, unacceptable: 30 },
+    outdoorGym: { ideal: 5, unacceptable: 20 },
+    jogging: { ideal: 3, unacceptable: 20 },
+    skiing: { ideal: 3, unacceptable: 20 },
+  },
+  /** Longest way to something nearby, in minutes with allowances. Beyond it there are no points. */
+  maxNearbyMinutes: 90,
   /** Where the list of areas can be limited to. OpenStreetMap lacks many daycares elsewhere. */
   city: 'Tampere',
   /**
@@ -328,6 +352,7 @@ export const score = {
   walkColor: '#333',
   /** Apart from those of buses, trams and trains, and from the score's. */
   carColor: '#f08c00',
+  bikeColor: '#0a8f8f',
   /** What the timetable's lines keep of their opacity while places are compared. */
   comparedLines: 0.75,
   /** What they keep while a trip is drawn. It adds up where many run. */

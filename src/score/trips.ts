@@ -3,15 +3,17 @@ import type { ExpressionSpecification, FilterSpecification } from 'maplibre-gl';
 import { score as config, transitStyle } from '../config';
 import type { Overlay } from '../layers/types';
 import type {
-  CarRoute,
-  CarRouteQuery,
-  CarRoutingProvider,
+  StreetRoute,
+  StreetRouteQuery,
+  StreetProvider,
   Trip,
   TripLeg,
   TripMode,
   TripProvider,
   TripQuery,
+  Vehicle,
 } from '../routing/types';
+import { vehicles } from '../routing/types';
 import { strings } from '../strings';
 import { finnishClock } from '../time';
 
@@ -28,26 +30,29 @@ export type TripRequest = {
       /** From leaving to getting there, as scored. */
       readonly scoredSeconds: number;
     }
-  | { readonly by: 'car'; readonly query: CarRouteQuery }
+  | { readonly by: Vehicle; readonly query: StreetRouteQuery }
 );
 
 export type TripState =
   | { readonly status: 'loading' }
   | { readonly status: 'failed' }
-  | { readonly status: 'ready'; readonly trip: Trip | CarRoute | null };
+  | { readonly status: 'ready'; readonly trip: Trip | StreetRoute | null };
 
 /** Known trips, shared by all loaders for the visit. */
-export type TripCache = Map<string, Trip | CarRoute | null>;
+export type TripCache = Map<string, Trip | StreetRoute | null>;
 
-type Ask = (request: TripRequest, signal: AbortSignal) => Promise<Trip | CarRoute | null>;
+type Ask = (request: TripRequest, signal: AbortSignal) => Promise<Trip | StreetRoute | null>;
 
 /** Asks the engine for the way of travel. A request is made only for ways that have one. */
-export function askEngines(transit: TripProvider | null, car: CarRoutingProvider | null): Ask {
+export function askEngines(
+  transit: TripProvider | null,
+  streets: Readonly<Record<Vehicle, StreetProvider>> | null,
+): Ask {
   return (request, signal) => {
     const answer =
-      request.by === 'car'
-        ? car?.route(request.query, signal)
-        : transit?.trip(request.query, signal);
+      request.by === 'transit'
+        ? transit?.trip(request.query, signal)
+        : streets?.[request.by].route(request.query, signal);
     return answer ?? Promise.resolve(null);
   };
 }
@@ -117,7 +122,7 @@ export class TripLoader {
     this.#onChange();
   }
 
-  #remember(key: string, trip: Trip | CarRoute | null): void {
+  #remember(key: string, trip: Trip | StreetRoute | null): void {
     this.#known.set(key, trip);
     const [oldest] = this.#known.keys();
     if (this.#known.size > MAX_KNOWN && oldest !== undefined) this.#known.delete(oldest);
@@ -141,19 +146,22 @@ export interface TripText {
 
 export function describeTrip(request: TripRequest, state: TripState): TripText {
   const { name } = request;
-  const title = request.by === 'car' ? strings.driveTo(name) : strings.tripTo(name);
+  const title =
+    request.by === 'transit' ? strings.tripTo(name) : strings.byVehicleTo[request.by](name);
   if (state.status === 'loading')
     return { title, legs: [{ text: strings.tripLoading, color: null }], remark: null };
   if (state.status === 'failed') return { title, legs: [], remark: strings.tripFailed };
   const { trip } = state;
-  if (request.by === 'car') {
-    if (!trip || !isDrive(trip)) return { title, legs: [], remark: strings.noDrive };
-    const text = strings.drive(Math.ceil(trip.seconds / 60), trip.metres / 1000);
-    return { title, legs: [{ text, color: config.carColor }], remark: null };
+  if (request.by !== 'transit') {
+    const { by } = request;
+    if (!trip || !isStreetRoute(trip)) return { title, legs: [], remark: strings.noRouteBy[by] };
+    const text = strings.routeBy[by](Math.ceil(trip.seconds / 60), trip.metres / 1000);
+    return { title, legs: [{ text, color: vehicleColors[by] }], remark: null };
   }
   const { scoredSeconds } = request;
   const scoredMinutes = Math.ceil(scoredSeconds / 60);
-  if (!trip || isDrive(trip)) return { title, legs: [], remark: strings.noTrip(scoredMinutes) };
+  if (!trip || isStreetRoute(trip))
+    return { title, legs: [], remark: strings.noTrip(scoredMinutes) };
   // Scored times can also be a few minutes too long, by the step between arrivals (6.7).
   const seconds = (trip.end.getTime() - trip.start.getTime()) / 1000;
   const isLonger = seconds - scoredSeconds > config.tripToleranceMin * 60;
@@ -166,7 +174,12 @@ export function describeTrip(request: TripRequest, state: TripState): TripText {
   };
 }
 
-const isDrive = (trip: Trip | CarRoute): trip is CarRoute => 'path' in trip;
+const vehicleColors: Readonly<Record<Vehicle, string>> = {
+  bike: config.bikeColor,
+  car: config.carColor,
+};
+
+const isStreetRoute = (trip: Trip | StreetRoute): trip is StreetRoute => 'path' in trip;
 
 const ridesOf = ({ legs }: Trip) => legs.filter(({ mode }) => mode !== 'walk');
 
@@ -182,7 +195,7 @@ export function describeTransfers(transfers: number | null): string {
 
 /** For example "1 transfer: Bus 21, Tram 1". Null while the trip is not known. */
 export function summarizeTrip(state: TripState): string | null {
-  if (state.status !== 'ready' || !state.trip || isDrive(state.trip)) return null;
+  if (state.status !== 'ready' || !state.trip || isStreetRoute(state.trip)) return null;
   const rides = ridesOf(state.trip).map(({ mode, line }) =>
     strings.rideName(strings.tripModes[mode as Exclude<TripMode, 'walk'>], line),
   );
@@ -208,7 +221,7 @@ function minutesOf({ start, end }: Pick<Trip, 'start' | 'end'>): number {
 export type TripLines = FeatureCollection<
   LineString,
   {
-    readonly kind: 'walk' | 'ride' | 'car';
+    readonly kind: 'walk' | 'ride' | Vehicle;
     readonly color: string;
     /** Steps back while another place is previewed. */
     readonly isFaded: boolean;
@@ -221,11 +234,13 @@ export function toLines(
   preview: TripLoader['trips'] = [],
 ): TripLines {
   const lines = (trips: TripLoader['trips'], isFaded: boolean) =>
-    trips.flatMap(({ state }) => {
+    trips.flatMap(({ request, state }) => {
       const trip = state.status === 'ready' ? state.trip : null;
       if (!trip) return [];
-      const parts = isDrive(trip)
-        ? [{ kind: 'car' as const, color: config.carColor, path: trip.path }]
+      const parts = isStreetRoute(trip)
+        ? request.by === 'transit'
+          ? []
+          : [{ kind: request.by, color: vehicleColors[request.by], path: trip.path }]
         : trip.legs.map(({ mode, path }) => ({
             kind: mode === 'walk' ? ('walk' as const) : ('ride' as const),
             color: colorOf(mode),
@@ -259,7 +274,7 @@ export function tripOverlay(attribution: string): Overlay {
   const isKind = (kind: string): FilterSpecification => ['==', ['get', 'kind'], kind];
   const opacity: ExpressionSpecification = ['case', ['get', 'isFaded'], 0.35, 1];
   // Beside the ride, where both follow the same street.
-  const offset: ExpressionSpecification = ['match', ['get', 'kind'], 'car', 5, 0];
+  const offset: ExpressionSpecification = ['match', ['get', 'kind'], 'car', 5, 'bike', -5, 0];
   const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
   return {
     id: TRIPS,
@@ -276,16 +291,16 @@ export function tripOverlay(attribution: string): Overlay {
         layout,
         paint: {
           'line-color': '#fff',
-          'line-width': ['match', ['get', 'kind'], 'car', 8, 11],
+          'line-width': ['match', ['get', 'kind'], [...vehicles], 8, 11],
           'line-offset': offset,
           'line-opacity': opacity,
         },
       },
       {
-        id: `${TRIPS}-car`,
+        id: `${TRIPS}-streets`,
         type: 'line',
         source: TRIPS,
-        filter: isKind('car'),
+        filter: ['in', ['get', 'kind'], ['literal', [...vehicles]]],
         layout,
         paint: {
           'line-color': ['get', 'color'],

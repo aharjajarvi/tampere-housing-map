@@ -603,6 +603,27 @@ Checked 2026-12-27:
 - Release 1.1.0 has packages for Windows and Linux with it. Both gave the same walks as the engine in Docker, for all hexagons.
   The one for Linux was made and tried in a container, not on a desktop.
 
+## Phase 16: By bike and car
+
+Outcome: what is nearby counts by any combination of walking, bike and car, the quickest of them, and destinations by bike too.
+
+Status: built 2026-12-27. The design is in section 6.7 of the spec.
+
+- [x] P16-1 Quickest way by bike and car from every residential hexagon to each kind of service, and by bike to nature, in `npm run engine`. Tests.
+- [x] P16-2 "Travel by" for each nearby criterion, minutes in place of metres when more than walking counts, and allowances for the car.
+- [x] P16-3 Bike as a third way to destinations, with its route on the map. Switches in place of the list of choices.
+- [ ] P16-4 The same in released packages.
+
+Checked 2026-12-27 on the own engine, 8,582 hexagons:
+
+- The run took 30 min, of which walks are about 1. With nothing changed it takes 2 s. Walks are the same as before.
+- 100 hexagons compared with asking for every service and track point there is, 2,200 times: a slower search gave the same everywhere. The one
+  in use differs from that in 1 of 2,500, a jogging track by car, by a minute.
+- Tried and dropped: lower time limits, with which 34 to 41 of 2,500 were wrong, some by 15 minutes, and every fourth point of tracks, up to 8 minutes wrong.
+- Median times, bike and car: grocery 14 and 6 minutes, school 10 and 5, health 26 and 10, swimming hall 31 and 13.
+- In the browser: a profile saved before the phase, a destination by all three ways with its routes, combinations for a shop, a forest and a
+  swimming hall, and the app without the new times.
+
 ## Decisions needed from the user
 
 | When | Decision |

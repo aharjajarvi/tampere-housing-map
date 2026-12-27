@@ -17,7 +17,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `index.html` | Page the app is mounted in |
 | `vite.config.ts`, `tsconfig.json` | Build, test and TypeScript settings |
 | `eslint.config.js`, `.prettierrc.json`, `.prettierignore` | Linting and formatting |
-| `routing-engine/` | The local routing engine for car times and public transport: Docker Compose file and MOTIS settings. Commands in the README |
+| `routing-engine/` | The local routing engine for times by car and bike and public transport: Docker Compose file and MOTIS settings. Commands in the README |
 | `.claude/launch.json` | Dev server definition for Claude Code's browser preview |
 
 ## Application (`src/`)
@@ -50,7 +50,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | `src/urlState.ts` | Reading and writing the bookmarkable address |
 | `src/time.ts` | Finnish dates and times |
 | `src/origin.ts` | Chosen place and the optional second one: picking, markers, panel |
-| `src/routing/` | `RoutingProvider`, `CarRoutingProvider`, `WalkProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisCarProvider`, `MotisWalkProvider`, `MotisTripProvider`, `MotisPlaceSearch`, `FixtureProvider`, and recorded responses |
+| `src/routing/` | `RoutingProvider`, `StreetProvider` (bike or car), `WalkProvider` and `TripProvider` interfaces, `MotisProvider`, `QueuedProvider`, `MotisStreetProvider`, `MotisWalkProvider`, `MotisTripProvider`, `MotisPlaceSearch`, `FixtureProvider`, and recorded responses |
 | `src/transit/` | Lines and stops: loading, filtering, overlays, popups, stop timetables, controls |
 
 ## Pipeline and tests
@@ -58,7 +58,7 @@ Where things live. Update this file when you add a top-level file or directory.
 | Path | What it holds |
 |---|---|
 | `pipeline/index.ts` | `npm run data`: runs every dataset's fetch and build steps |
-| `pipeline/engine/` | `npm run engine`: renews the data of the local routing engine, and works out walks along streets, from stops and from homes to what is near them |
+| `pipeline/engine/` | `npm run engine`: renews the data of the local routing engine, and works out walks along streets from stops, and ways on foot, by bike and by car from homes to what is near them |
 | `pipeline/package/` | `npm run package`: makes the package for Windows or Linux, whichever it runs on. Their start files and instructions are in `windows/` and `linux/`, the licences in `common/`. `clip.ts` cuts the region out of the street map |
 | `pipeline/run.ts` | Fetching and building datasets, for both commands |
 | `pipeline/download.ts`, `csv.ts`, `output.ts` | Download that skips unchanged files, CSV columns by name, output writer |

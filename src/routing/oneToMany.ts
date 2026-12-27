@@ -4,8 +4,11 @@ const TIMEOUT_MS = 30_000;
 /** Metres from a place to the nearest street; the engine's own upper limit. */
 export const MAX_MATCHING_DISTANCE = 250;
 
+/** The engine's names for them. */
+export const vehicleModes = { bike: 'BIKE', car: 'CAR' } as const;
+
 export interface StreetQuery {
-  readonly mode: 'CAR' | 'WALK';
+  readonly mode: 'CAR' | 'BIKE' | 'WALK';
   readonly one: LonLat;
   readonly many: readonly LonLat[];
   readonly maxSeconds: number;

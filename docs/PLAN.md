@@ -569,7 +569,7 @@ Status: built 2026-12-27. The design is in section 6.7 of the spec.
 
 - [x] P14-1 Points along the edges of green areas, forests and lakes, and the shortest walk to each kind of target from every residential hexagon, in `npm run engine`. Tests.
 - [x] P14-2 The app puts them in place of the estimates, and says which it uses. Without the file nothing changes.
-- [x] P14-3 The same in the packages. Written, but no package has been made with it yet.
+- [x] P14-3 The same in the packages. In release 1.1.0.
 
 Checked 2026-12-27 on the own engine, 8,582 hexagons:
 
@@ -600,7 +600,8 @@ Checked 2026-12-27:
 - For a sample of 1,312 walks to green areas, forests, lakes, tracks, beaches and shops, trying every point that could be nearer
   gave none shorter by more than 10 m. `npm run engine` took 78 s in all with nothing to import.
 - In the browser: layer, switches, popups of one place and of seven tracks at one spot, and adding criteria.
-- No package has been made with it yet.
+- Release 1.1.0 has packages for Windows and Linux with it. Both gave the same walks as the engine in Docker, for all hexagons.
+  The one for Linux was made and tried in a container, not on a desktop.
 
 ## Decisions needed from the user
 

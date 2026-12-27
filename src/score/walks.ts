@@ -12,10 +12,13 @@ export interface NearbyWalks {
   /** Tells whether the file still matches the data it was made from. */
   readonly madeFrom: string;
   readonly cells: readonly string[];
-  /** In the order of `cells`. Null where the estimate has to do. */
-  readonly metres: Readonly<Record<WalkTarget, readonly (number | null)[]>>;
+  /**
+   * In the order of `cells`. Null where the estimate has to do. What the score has learnt to
+   * count since the file was made is missing.
+   */
+  readonly metres: Readonly<Partial<Record<WalkTarget, readonly (number | null)[]>>>;
   /** The nearest service along streets, as index in `names`. Null when it has no name. */
-  readonly services: Readonly<Record<ScoredService, readonly (number | null)[]>>;
+  readonly services: Readonly<Partial<Record<ScoredService, readonly (number | null)[]>>>;
   readonly names: readonly string[];
 }
 
@@ -26,11 +29,11 @@ export function withWalks(cells: readonly ScoreCell[], walks: NearbyWalks): Scor
     const index = indexes.get(cell.cell);
     // A hexagon that is new since the walks were worked out.
     if (index === undefined) return cell;
-    const metresTo = (target: WalkTarget) => walks.metres[target][index] ?? null;
+    const metresTo = (target: WalkTarget) => walks.metres[target]?.[index] ?? null;
     const service = (type: ScoredService): NearestService => {
       const metres = metresTo(type);
       if (metres === null) return cell.services[type];
-      return { metres, name: walks.names[walks.services[type][index] ?? -1] ?? null };
+      return { metres, name: walks.names[walks.services[type]?.[index] ?? -1] ?? null };
     };
     return {
       ...cell,

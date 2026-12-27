@@ -107,6 +107,8 @@ export const services = {
   statFinClassificationUrl:
     'https://api.stat.fi/classificationservice/open/api/classifications/v2/classifications',
   overpassUrl: 'https://overpass-api.de/api/interpreter',
+  /** The national register of sports facilities. */
+  lipasUrl: 'https://api.lipas.fi/v2',
   paavoWfsUrl: 'https://geo.stat.fi/geoserver/postialue/wfs',
 } as const;
 
@@ -130,6 +132,8 @@ export const attributions = {
     'Daycares and schools: City of Tampere, <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-paivakodit">daycares</a> and <a href="https://data.tampere.fi/data/en_GB/dataset/tampereen-koulut">schools</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   openStreetMapServices:
     'Services: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  lipas:
+    'Sports facilities: <a href="https://www.lipas.fi/">Lipas.fi</a>, University of Jyväskylä (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   statFin:
     'Housing prices and postal areas: <a href="https://stat.fi/en/statistics/ashi">Statistics Finland</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted)',
   tampereLandCover: 'Green cover: City of Tampere, land cover 2025',
@@ -278,6 +282,12 @@ export const score = {
   /** Few and seldom needed, so further away is fine. */
   health: { ideal: 1000, unacceptable: 5000, weight: 1 },
   pharmacy: { ideal: 500, unacceptable: 2500, weight: 1 },
+  beach: { ideal: 500, unacceptable: 3000, weight: 1 },
+  swimmingHall: { ideal: 1000, unacceptable: 4000, weight: 1 },
+  winterSwimming: { ideal: 1000, unacceptable: 4000, weight: 1 },
+  outdoorGym: { ideal: 400, unacceptable: 2000, weight: 1 },
+  jogging: { ideal: 300, unacceptable: 2000, weight: 1 },
+  skiing: { ideal: 300, unacceptable: 2000, weight: 1 },
   /** Where the list of areas can be limited to. OpenStreetMap lacks many daycares elsewhere. */
   city: 'Tampere',
   /**
@@ -355,6 +365,21 @@ export const serviceStyle = {
     college: '#455a64',
     health: '#b3261e',
     pharmacy: '#2e7d32',
+  },
+} as const;
+
+/** Beaches, swimming halls, outdoor gyms and tracks on the map. */
+export const sportStyle = {
+  minZoom: 12,
+  /** Long enough to be seen from further away. */
+  tracksMinZoom: 10,
+  colors: {
+    beach: '#00838f',
+    swimmingHall: '#1565c0',
+    winterSwimming: '#5c6bc0',
+    outdoorGym: '#6d4c41',
+    jogging: '#8a5a12',
+    skiing: '#0091b3',
   },
 } as const;
 

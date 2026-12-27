@@ -3,19 +3,23 @@ import { distanceMetres, type LonLat } from '../../src/geo';
 import type { WalkProvider } from '../../src/routing/types';
 import { scoredServices, type ScoreCell, type ScoredService } from '../../src/score/types';
 import type { NearbyWalks, WalkTarget } from '../../src/score/walks';
+import type { Target } from '../score/convert';
 import type { Patches } from '../score/nearby';
-import type { Service } from '../services/convert';
 import { centreOf, inParallel } from './walks';
 
 /** Requests sent at a time. The engine is on this computer. */
 const AT_ONCE = 8;
 /** The longest that `street_routing_max_direct_seconds` in `routing-engine/config.yml` allows. */
 const MAX_SECONDS = 5400;
+/** Nothing further away in a straight line can be walked to in that time. */
+const REACH_M = MAX_SECONDS * walking.engineMaxMetresPerSec;
 /**
  * Closer than this in a straight line, the estimate stays. The engine goes by the nearest street
  * even to what is next door, which would make the shortest walks the most wrong.
  */
 const NEXT_DOOR_M = 100;
+/** Places in a request; the engine takes no more than `onetomany_max_many`, 20,000. */
+const MAX_PLACES = 15_000;
 /** How far to look first, as a multiple of the straight line to the nearest, and at least. */
 const FIRST_LOOK = 2.5;
 const FIRST_LOOK_M = 500;
@@ -24,7 +28,7 @@ const SECOND_LOOK = 4;
 
 export interface NearbyTargets {
   readonly nature: Readonly<Record<'green' | 'forest' | 'lake', Patches>>;
-  readonly services: Readonly<Record<ScoredService, readonly Service[]>>;
+  readonly services: Readonly<Record<ScoredService, readonly Target[]>>;
 }
 
 interface Candidate {
@@ -59,9 +63,9 @@ export async function buildNearbyWalks(
       const straight = (estimate ?? 0) / walking.detourFactor;
       return {
         target,
-        radius: Math.max(FIRST_LOOK_M, straight * FIRST_LOOK),
+        radius: Math.min(REACH_M, Math.max(FIRST_LOOK_M, straight * FIRST_LOOK)),
         best: null,
-        isDone: estimate === null || straight <= NEXT_DOOR_M,
+        isDone: estimate === null || straight <= NEXT_DOOR_M || straight > REACH_M,
       };
     });
     rows[index] = searches;
@@ -72,11 +76,16 @@ export async function buildNearbyWalks(
       const open = searches.filter(({ isDone }) => !isDone);
       if (open.length === 0) break;
       const found = open.map(({ target, radius }) => candidates(targets, target, origin, radius));
-      const times = await provider.walkTimes({
-        origin,
-        places: found.flat().map(({ position }) => position),
-        maxSeconds: MAX_SECONDS,
-      });
+      const places = found.flat().map(({ position }) => position);
+      const times: (number | null)[] = [];
+      for (let from = 0; from < places.length; from += MAX_PLACES)
+        times.push(
+          ...(await provider.walkTimes({
+            origin,
+            places: places.slice(from, from + MAX_PLACES),
+            maxSeconds: MAX_SECONDS,
+          })),
+        );
       let at = 0;
       for (const [i, search] of open.entries()) {
         for (const { name } of found[i] ?? []) {
@@ -89,8 +98,8 @@ export async function buildNearbyWalks(
           search.isDone = search.best.metres <= search.radius;
           search.radius = search.best.metres;
         } else {
-          search.isDone = look > 1;
-          search.radius *= SECOND_LOOK;
+          search.isDone = look > 1 || search.radius >= REACH_M;
+          search.radius = Math.min(REACH_M, search.radius * SECOND_LOOK);
         }
       }
     }
@@ -148,6 +157,11 @@ function candidates(
         .edgesWithin(origin, radius)
         .map((position) => ({ position, name: null }));
     default:
-      return services[target].filter(({ position }) => distanceMetres(origin, position) <= radius);
+      return services[target].filter(
+        ({ position }) =>
+          // Quicker, and enough for most of the thousands of points along tracks.
+          Math.abs(position[1] - origin[1]) * 111_195 <= radius &&
+          distanceMetres(origin, position) <= radius,
+      );
   }
 }

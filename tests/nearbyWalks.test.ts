@@ -2,7 +2,7 @@ import { cellToLatLng } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildNearbyWalks, type NearbyTargets } from '../pipeline/engine/nearby';
 import type { Patches } from '../pipeline/score/nearby';
-import type { Service } from '../pipeline/services/convert';
+import type { Target } from '../pipeline/score/convert';
 import { cellAt } from '../src/coverage/grid';
 import type { LonLat } from '../src/geo';
 import type { WalkProvider } from '../src/routing/types';
@@ -15,15 +15,14 @@ const [lat, lon] = cellToLatLng(cell);
 /** So many metres north of the hexagon's centre. */
 const north = (metres: number): LonLat => [lon, lat + metres / 111_195];
 
-const shop = (name: string | null, metres: number): Service => ({
+const shop = (name: string | null, metres: number): Target => ({
   type: 'grocery',
   name,
-  address: null,
-  url: null,
-  grades: null,
-  hasEveningCare: false,
   position: north(metres),
 });
+const nothing = Object.fromEntries(
+  scoredServices.map((type) => [type, []]),
+) as unknown as NearbyTargets['services'];
 const none: Patches = { nearest: () => null, edgesWithin: () => [] };
 
 /** Everything but shops is next door or missing, so only shops are looked for. */
@@ -43,9 +42,9 @@ const home: ScoreCell = {
   },
 };
 
-const targets = (...groceries: Service[]): NearbyTargets => ({
+const targets = (...groceries: Target[]): NearbyTargets => ({
   nature: { green: none, forest: none, lake: none },
-  services: { grocery: groceries, school: [], daycare: [], health: [], pharmacy: [] },
+  services: { ...nothing, grocery: groceries },
 });
 
 /** Seconds to each place, by its distance to the north in metres. */
@@ -97,6 +96,18 @@ describe('buildNearbyWalks', () => {
     );
     const [found] = withWalks([home], { madeFrom: '', ...walks });
     expect(found?.services.grocery).toEqual({ metres: 360, name: null });
+  });
+
+  it('keeps the estimate for what was not scored when the file was made', async () => {
+    const { metres, ...rest } = await buildNearbyWalks(
+      { walkTimes: walker({ 300: 300 }) },
+      [home],
+      targets(shop('Shop', 300)),
+    );
+    const older = { ...metres, beach: undefined };
+    const [found] = withWalks([home], { madeFrom: '', ...rest, metres: older });
+    expect(found?.services.grocery.metres).toBe(360);
+    expect(found?.services.beach).toEqual(home.services.beach);
   });
 
   it('leaves a hexagon that the walks do not know as it was', async () => {

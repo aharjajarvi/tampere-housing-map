@@ -23,6 +23,7 @@ the same map.
 - Green space overlay.
 - Area-level sale price and rent overlay.
 - Everyday services: shops, daycares, schools, health centres and pharmacies (Phase 11).
+- Sports: beaches, swimming halls, winter swimming, outdoor gyms, jogging and ski tracks (Phase 15).
 - A package for Windows and one for Linux that run without installing anything (Phase 12).
 - Area score (Phase 7): one figure per place that weighs travel times by public
   transport and car, closeness to nature and shops, and price.
@@ -140,7 +141,7 @@ Priority: **M** must, **S** should, **C** could.
 | FR-7.2 | M | Up to four destinations, set by address or on the map (FR-9.5) and named by the user. Each counts by public transport, by car, or both, with its own arrival time. Each has criteria of its own, so one can weigh more than another. |
 | FR-7.3 | S | Car travel time to a destination, with an adjustable allowance for traffic and parking. |
 | FR-7.4 | M | Price criterion: sale price or rent per m² for a chosen dwelling type, averaged over three years. Where none is published, an estimate that is marked as one, which can be switched off. |
-| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop, comprehensive school, daycare, health centre or hospital, and pharmacy. |
+| FR-7.5 | S | Closeness criteria: nearest green area, nearest forest, nearest lake, nearest grocery shop, comprehensive school, daycare, health centre or hospital, and pharmacy; and beach, swimming hall, winter swimming place, outdoor gym, jogging track and ski track, all unused at first. |
 | FR-7.14 | S | Availability criterion: how many homes of the chosen type are sold or rented in the area. It can rule out areas with few. |
 | FR-7.6 | M | Each criterion has an "ideal" and an "unacceptable" value, a weight from 1 to 5, and a switch that rules out places beyond the unacceptable value. All of them are adjustable in the app, and can be reset to the starting values. |
 | FR-7.20 | S | Only the criteria in use are listed. Others are added from a dropdown, grouped by kind, and any can be removed; one that is added again has its former weight and limits. |
@@ -161,6 +162,7 @@ Priority: **M** must, **S** should, **C** could.
 |---|---|---|
 | FR-8.1 | S | A layer of grocery shops, daycares, comprehensive schools, upper secondary and other schools, health centres and hospitals, and pharmacies. Each type can be hidden. Off at first. |
 | FR-8.2 | S | Selecting a place shows its name, type, address and web page as far as known, a school's grades and a daycare's evening or shift care, and offers it as the chosen place. |
+| FR-8.3 | S | A layer of beaches, swimming halls, winter swimming places, outdoor gyms, jogging tracks and ski tracks. Each type can be hidden. |
 
 ### 4.9 Find places in one panel (FR-9, Phase 13)
 
@@ -540,6 +542,15 @@ and name within 200 m counts as the same. Links are kept only when they start wi
 appear from zoom level 12, overlap rather than disappear, and have an icon of their own as well as a colour. Which types are hidden is
 not saved. The nearest ones also count in the score (6.7).
 
+**Sports** (FR-8.3, `pipeline/sports/`). From Lipas, the national register of sports facilities: public beaches and smaller swimming
+places as one type, swimming halls, winter swimming places, outdoor gyms, jogging tracks and ski tracks. Only those in use count, not
+closed, planned or doubtful ones. Municipalities around the study area are fetched too, for the score. A download with pages
+missing is an error. In the app (`src/sports/`) tracks are drawn from zoom level 10, jogging and ski tracks side by side, as many share a
+route, and places from level 12. A click tells of every track at that spot. Off at first.
+
+**What Lipas has but the app does not use** (looked at 2026-12-27): fitness centres, which are seldom updated; ball and ice-skating
+fields, many of them kept for schools; neighbourhood parks, none of them in Tampere.
+
 Rules: coordinates leave the pipeline as WGS84; every output is listed in
 `data/processed/manifest.json` with its source URL, fetch time, and attribution.
 
@@ -654,6 +665,8 @@ Corine class 1111 (blocks of flats) or 1121 (small houses). That leaves 8,582 of
 | Lake | Metres to the nearest lake of at least 5 ha | Corine class 5121 | Never |
 | Grocery | Metres to the nearest grocery shop, shown with its name | OpenStreetMap, `shop=supermarket` or `convenience`, without duty-free shops and kiosks | Never |
 | School, daycare, health, pharmacy | Metres to the nearest one, shown with its name | The places of the services layer (6.5) and those beyond the study area's edge | Never, but the nearest daycare outside Tampere may be missing |
+| Beach, swimming hall, winter swimming, outdoor gym | Metres to the nearest one, shown with its name | Lipas (6.5), also beyond the study area's edge | Never |
+| Jogging track, ski track | Metres to the nearest point of a track, shown with its name | Lipas; points at most 50 m apart along each track | Never |
 | Price | Euros per m² | `sale.json` or `rent.json` for the hexagon's postal area, else an estimate | Only with estimates switched off, where none was published in the last three years of the table, 2023 to 2025 now |
 | Availability | Sales a year, averaged over the same three years, or tenancies in a typical quarter | The same tables | Never: no number counts as none |
 
@@ -669,14 +682,16 @@ needs guesses.
 **Walks along streets to what is nearby** (`pipeline/engine/nearby.ts`, Phase 14).
 
 - Services are where the source has them. For green areas, forests and lakes, which have no entrances in the data,
-  the points tried are along their edges: all directions, close together near the hexagon and sparser further away.
+  every 20 m pixel along their edges is tried, and for tracks a point every 50 m. Trying fewer of them made up to a third of
+  the walks too long, at worst by hundreds of metres.
 - Everything is tried that could be the nearest on foot, not only the nearest in a straight line: first
   within 2.5 times the straight line (at least 500 m), then within the length of the best walk found. So the shop shown
   can be another one than with estimates.
 - The metres are the engine's time at its 1.2 m/s. Its time includes the way between a place and the nearest
   street, up to 250 m; its own `distance` does not.
 - The estimate stays where the straight line is at most 100 m, as the engine goes by the nearest street even to what is
-  next door; where no way is found; and beyond the engine's limit of 90 minutes, about 6.5 km.
+  next door; where no way is found; and beyond the engine's limit of 90 minutes, about 6.5 km. What is
+  further away than that in a straight line is not asked for.
 - "What matters" says which of the two is in use.
 
 For rents the archived postal-code table is used, not the current one: the current
@@ -749,6 +764,10 @@ The score is (210 + 150 + 60) / 7 = 60.
 | Daycare (not used at first) | 400 m | 1,500 m | 2 |
 | Health centre or hospital (not used at first) | 1,000 m | 5,000 m | 1 |
 | Pharmacy (not used at first) | 500 m | 2,500 m | 1 |
+| Beach (not used at first) | 500 m | 3,000 m | 1 |
+| Swimming hall, winter swimming (not used at first) | 1,000 m | 4,000 m | 1 |
+| Outdoor gym (not used at first) | 400 m | 2,000 m | 1 |
+| Jogging track, ski track (not used at first) | 300 m | 2,000 m | 1 |
 | Price | 10th percentile of areas | 90th percentile | 3 |
 | Availability, sales a year | 20 | 3 | 1 |
 | Availability, tenancies | 100 | 20 | 1 |
@@ -1128,8 +1147,9 @@ Every text is in English and Finnish.
 | `prices/sale.json` | Price per m² and sale count by postal code, dwelling type and year. Suppressed prices are null, with the count kept when known |
 | `prices/municipal-sale.json` | The same by municipality name, for flats and terraced houses, to estimate missing prices |
 | `prices/rent.json` | Monthly rent per m² and number of tenancies by area, dwelling size and quarter, without subsidised rents: `current` for the three parts of Tampere, with `areaOf` listing their postal codes, and `archived` by postal code. Types in `src/prices/types.ts` |
-| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none), and `services`: `metres` and `name` (or null) of the nearest `grocery`, `school`, `daycare`, `health` and `pharmacy` |
-| `score/walks.json` | Only with an engine of one's own, written by `npm run engine`: walks along streets from the hexagons in `cells`. `metres` to each of `green`, `forest`, `lake` and the services, null where the estimate of `score/cells.json` stays; `services`, the nearest of each as index in `names`; and `madeFrom`, a checksum of the data used. 0.7 MB |
+| `sports/places.geojson` | One feature per sports facility, a point or the lines of a track: `id`, `type` (`beach`, `swimmingHall`, `winterSwimming`, `outdoorGym`, `jogging` or `skiing`), `name`, `address`, `url`, `lengthKm` and `litKm` (each null when not known), and `facilities`, those known to be there. 0.5 MB |
+| `score/cells.json` | One entry per residential hexagon: H3 `cell`, `postalCode`, `residentialShare`, walking distances `greenM`, `forestM`, `lakeM` (null when none), and `services`: `metres` and `name` (or null) of the nearest `grocery`, `school`, `daycare`, `health`, `pharmacy` and each type of `sports/places.geojson`. 6.8 MB |
+| `score/walks.json` | Only with an engine of one's own, written by `npm run engine`: walks along streets from the hexagons in `cells`. `metres` to each of `green`, `forest`, `lake` and the services, null where the estimate of `score/cells.json` stays; `services`, the nearest of each as index in `names`; and `madeFrom`, a checksum of the data used. 1.2 MB |
 | `green/shares.json` | Green share by H3 cell, in whole per cent: 62,443 hexagons, 1.3 MB. Loaded when its layer is switched on |
 | `green/parks.geojson` | One feature per park, joined from the source's maintenance parts and simplified to 1.5 m: `parkId`, `name` (or null), `useClass`, `areaM2` |
 

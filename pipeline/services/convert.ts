@@ -145,14 +145,14 @@ function readCityLayer({ features }: CityLayer, type: ServiceType): Service[] {
   });
 }
 
-const tidy = (text: string | null) => text?.replace(/\s+/g, ' ').trim() || null;
+export const tidy = (text: string | null) => text?.replace(/\s+/g, ' ').trim() || null;
 
 function readGrades(text: string | null | undefined): string | null {
   return text && /^\d-\d$/.test(text) ? text : null;
 }
 
 /** Links come from outside, and only these two kinds are safe to offer. */
-function webAddress(text: string | undefined): string | null {
+export function webAddress(text: string | undefined): string | null {
   return text && /^https?:\/\/[^\s]+$/i.test(text) ? text : null;
 }
 

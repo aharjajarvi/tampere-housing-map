@@ -12,7 +12,8 @@ import {
 } from '../../src/score/types';
 import type { Raster } from '../tiff';
 import { findPatches, type Patches } from './nearby';
-import type { Service } from '../services/convert';
+import type { ServiceType } from '../../src/services/types';
+import type { SportType } from '../../src/sports/types';
 
 /** Corine 2024 level 4: blocks of flats, and small houses. */
 const RESIDENTIAL = new Set([1111, 1121]);
@@ -38,6 +39,13 @@ export const GREEN: ReadonlySet<number> = new Set([
 const LAKE = new Set([5121]);
 const METRES_PER_DEGREE = 111_195;
 
+/** Something to walk to. */
+export interface Target {
+  readonly type: ServiceType | SportType;
+  readonly name: string | null;
+  readonly position: LonLat;
+}
+
 /** Green areas, forests and lakes that are large enough to count. */
 export function findNature(raster: Raster): Record<Nature, Patches> {
   return {
@@ -49,22 +57,22 @@ export function findNature(raster: Raster): Record<Nature, Patches> {
 }
 
 export function servicesByType(
-  services: readonly Service[],
-): Record<ScoredService, readonly Service[]> {
+  services: readonly Target[],
+): Record<ScoredService, readonly Target[]> {
   return Object.fromEntries(
     scoredServices.map((type) => {
       const places = services.filter((service) => service.type === type);
       if (places.length === 0) throw new Error(`No places of type "${type}" found`);
       return [type, places];
     }),
-  ) as unknown as Record<ScoredService, readonly Service[]>;
+  ) as unknown as Record<ScoredService, readonly Target[]>;
 }
 
 /** Hexagons of the travel-time grid with enough homes, and what is near them. */
 export function buildScoreCells(
   raster: Raster,
   areas: PostalAreaCollection,
-  services: readonly Service[],
+  services: readonly Target[],
 ): ScoreCell[] {
   const homesM2 = new Map<string, number>();
   for (let row = 0; row < raster.height; row++) {
@@ -108,10 +116,12 @@ export function buildScoreCells(
     .sort((a, b) => (a.cell < b.cell ? -1 : 1));
 }
 
-function nearest(places: readonly Service[], position: LonLat): NearestService {
+function nearest(places: readonly Target[], position: LonLat): NearestService {
   let name: string | null = null;
   let metres = Infinity;
   for (const place of places) {
+    // Tracks have thousands of points.
+    if (Math.abs(place.position[1] - position[1]) * METRES_PER_DEGREE > metres) continue;
     const distance = distanceMetres(position, place.position);
     if (distance < metres) [name, metres] = [place.name, distance];
   }

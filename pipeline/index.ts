@@ -11,9 +11,10 @@ import { rail } from './rail';
 import { buildDatasets, fetchDatasets } from './run';
 import { score } from './score';
 import { services } from './services';
+import { sports } from './sports';
 import { transit } from './transit';
 
-const datasets: readonly Dataset[] = [transit, rail, green, prices, services, score];
+const datasets: readonly Dataset[] = [transit, rail, green, prices, services, sports, score];
 
 for (const dataset of datasets) {
   await fetchDatasets([dataset]);

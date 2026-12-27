@@ -2,18 +2,25 @@ import type { Position } from 'geojson';
 
 const METRES_PER_DEGREE = 111_195;
 
-/**
- * Drops points of a closed ring that lie within `toleranceM` of the simplified
- * outline (Douglas-Peucker). A ring that would collapse is returned unchanged.
- */
+/** The same as `simplifyLine` for a closed ring. One that would collapse is returned unchanged. */
 export function simplifyRing(ring: Position[], toleranceM: number): Position[] {
-  const lonScale = Math.cos(((ring[0]?.[1] ?? 0) * Math.PI) / 180);
-  const points = ring.map(([lon = 0, lat = 0]): [number, number] => [
+  const simplified = simplifyLine(ring, toleranceM);
+  // A closed ring needs three corners and the repeated first point.
+  return simplified.length >= 4 ? simplified : ring;
+}
+
+/**
+ * Drops points of a line that lie within `toleranceM` of the simplified one
+ * (Douglas-Peucker).
+ */
+export function simplifyLine(line: Position[], toleranceM: number): Position[] {
+  const lonScale = Math.cos(((line[0]?.[1] ?? 0) * Math.PI) / 180);
+  const points = line.map(([lon = 0, lat = 0]): [number, number] => [
     lon * lonScale * METRES_PER_DEGREE,
     lat * METRES_PER_DEGREE,
   ]);
-  const keep = new Set([0, ring.length - 1]);
-  const spans: [number, number][] = [[0, ring.length - 1]];
+  const keep = new Set([0, line.length - 1]);
+  const spans: [number, number][] = [[0, line.length - 1]];
   for (let span = spans.pop(); span; span = spans.pop()) {
     const [start, end] = span;
     let farthest = -1;
@@ -29,9 +36,7 @@ export function simplifyRing(ring: Position[], toleranceM: number): Position[] {
     keep.add(farthest);
     spans.push([start, farthest], [farthest, end]);
   }
-  const simplified = ring.filter((_, index) => keep.has(index));
-  // A closed ring needs three corners and the repeated first point.
-  return simplified.length >= 4 ? simplified : ring;
+  return line.filter((_, index) => keep.has(index));
 }
 
 function distanceToSegment(

@@ -108,7 +108,8 @@ export async function loadScoreCells(
     : null;
   const cells = await loadProcessed<ScoreCell[]>('score/cells.json');
   // Data built by an earlier version would make every place look far from everything.
-  if (cells.some((cell) => !('services' in cell)))
+  const [first] = cells;
+  if (!first || scoredServices.some((type) => !(type in (first.services ?? {}))))
     throw new Error('score/cells.json is from an earlier version');
   const known = await walks;
   return { cells: known ? withWalks(cells, known) : cells, isAlongStreets: known !== null };

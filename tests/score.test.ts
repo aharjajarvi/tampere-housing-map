@@ -1,8 +1,9 @@
 import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { describe, expect, it, vi } from 'vitest';
-import { buildScoreCells } from '../pipeline/score/convert';
+import { buildScoreCells, type Target } from '../pipeline/score/convert';
+import { scoredServices } from '../src/score/types';
+import { sportTypes } from '../src/sports/types';
 import { findPatches } from '../pipeline/score/nearby';
-import type { Service } from '../pipeline/services/convert';
 import { parseGroceries } from '../pipeline/services/shops';
 import { readTiff, type Raster } from '../pipeline/tiff';
 import { score as config } from '../src/config';
@@ -616,6 +617,7 @@ describe('createScorePanel', () => {
     expect(offered(container)).toEqual([
       ['Nature', 'lake'],
       ['Services', 'school', 'daycare', 'health', 'pharmacy'],
+      ['Sports', ...sportTypes],
     ]);
   });
 
@@ -975,21 +977,15 @@ describe('buildScoreCells', () => {
       },
     ],
   };
-  const service = (type: Service['type'], name: string, north: number): Service => ({
+  const service = (type: Target['type'], name: string, north: number): Target => ({
     type,
     name,
     position: [lon, lat + north],
-    address: null,
-    url: null,
-    grades: null,
-    hasEveningCare: false,
   });
   const services = [
     service('grocery', 'Far', 0.02),
     service('grocery', 'Near', 0.01),
-    ...(['school', 'daycare', 'health', 'pharmacy'] as const).map((type) =>
-      service(type, type, 0.02),
-    ),
+    ...scoredServices.filter((type) => type !== 'grocery').map((type) => service(type, type, 0.02)),
     service('college', 'Not scored', 0),
   ];
   /** A square of about 22 m pixels around the hexagon, with homes in its first rows. */

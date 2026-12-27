@@ -46,6 +46,8 @@ Under Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/
 - Train timetables: Fintraffic / digitraffic.fi
   https://www.digitraffic.fi/en/railway-traffic/
 - Parks, daycares and schools: City of Tampere, https://data.tampere.fi/
+- Beaches, swimming halls, outdoor gyms and tracks: Lipas.fi, University of Jyväskylä
+  https://www.lipas.fi/
 - Housing prices, rents and postal areas: Statistics Finland, https://stat.fi/
 - Land cover: Syke, Corine Land Cover 2024
   https://www.avoindata.fi/data/en/dataset/syke-maanpeite-wms

@@ -16,6 +16,7 @@ import { readColumns } from '../csv';
 import { landCoverFile, readScoreSources } from '../score';
 import { findNature, servicesByType } from '../score/convert';
 import { sourceFiles } from '../services';
+import { sportFiles } from '../sports';
 import { buildNearbyWalks } from './nearby';
 import { inputs } from './state';
 import { buildStopWalks } from './walks';
@@ -88,7 +89,9 @@ export async function findNearbyWalks(baseUrl: string): Promise<NearbyWalks> {
 
 /** Whether `npm run data` has built and kept what those walks are worked out from. */
 export function hasNearbySources(): boolean {
-  return [scoreCellsFile, landCoverFile, ...sourceFiles].every((file) => existsSync(file));
+  return [scoreCellsFile, landCoverFile, ...sourceFiles, ...sportFiles()].every((file) =>
+    existsSync(file),
+  );
 }
 
 /** Whether the walks are missing, or older than the hexagons, services and nature they lead to. */
@@ -104,7 +107,8 @@ export async function areNearbyWalksOld(): Promise<boolean> {
 /** The land cover is not read: a change in it shows in the hexagons. */
 async function nearbyVersion(): Promise<string> {
   const hash = createHash('sha256');
-  for (const file of [scoreCellsFile, ...sourceFiles]) hash.update(await readFile(file));
+  for (const file of [scoreCellsFile, ...sourceFiles, ...sportFiles()])
+    hash.update(await readFile(file));
   return hash.digest('hex');
 }
 

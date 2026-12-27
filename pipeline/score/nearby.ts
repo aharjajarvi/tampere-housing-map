@@ -6,16 +6,9 @@ export type Nearest = (position: LonLat) => number | null;
 
 export interface Patches {
   readonly nearest: Nearest;
-  /**
-   * Points along the edges of patches, at most so many metres away in a straight line. They are
-   * close together near the position and sparser further away.
-   */
+  /** Every pixel along the edges of patches, at most so many metres away in a straight line. */
   edgesWithin(position: LonLat, metres: number): LonLat[];
 }
-
-/** Of points in the same direction and about as far away, only the nearest is kept. */
-const DIRECTIONS = 36;
-const RING_GROWTH = 1.2;
 
 /**
  * Finds connected patches of the given land-cover classes that are at least `minM2` large.
@@ -74,19 +67,14 @@ export function findPatches(raster: Raster, codes: ReadonlySet<number>, minM2: n
   const edgesWithin = (position: LonLat, metres: number): LonLat[] => {
     const { column, row } = pixelAt(position);
     const reach = Math.ceil(metres / pixelM) + 1;
-    const kept = new Map<number, { readonly at: LonLat; readonly distance: number }>();
+    const found: LonLat[] = [];
     for (let y = Math.max(0, row - reach); y <= Math.min(height - 1, row + reach); y++)
       for (let x = Math.max(0, column - reach); x <= Math.min(width - 1, column + reach); x++) {
         if (!isEdge(x, y)) continue;
         const at = centre(x, y);
-        const distance = distanceMetres(position, at);
-        if (distance > metres) continue;
-        const turn = Math.atan2(y - row, x - column) / (2 * Math.PI) + 0.5;
-        const ring = Math.floor(Math.log(Math.max(1, distance)) / Math.log(RING_GROWTH));
-        const sector = ring * DIRECTIONS + (Math.floor(turn * DIRECTIONS) % DIRECTIONS);
-        if (distance < (kept.get(sector)?.distance ?? Infinity)) kept.set(sector, { at, distance });
+        if (distanceMetres(position, at) <= metres) found.push(at);
       }
-    return [...kept.values()].map(({ at }) => at);
+    return found;
   };
 
   return { nearest, edgesWithin };

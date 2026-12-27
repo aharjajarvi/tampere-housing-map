@@ -2,7 +2,7 @@
 
 Status: draft 1, 25 December 2026. Phases 0 to 5 are done. Phase 7 is built; its travel times are checked, with open points under its acceptance.
 Phase 8 is built and checked. Phase 12 is built for Windows and Linux; a try on another computer is open.
-Phases 13 and 14 are built.
+Phases 13 to 15 are built.
 
 Phases are ordered so that each one ends with something usable on the map.
 Requirement IDs (FR-x.y) refer to [SPEC.md](SPEC.md). Tick tasks as they are
@@ -23,6 +23,7 @@ done and keep this file current.
 | 12 | A package that runs without installing anything | 5 |
 | 13 | Find places in one panel, with homes edited in the table | 6, 7, 8; address search also needs P5-1 |
 | 14 | Walks along streets to services and nature | 7; needs P5-1 |
+| 15 | Beaches, swimming halls, outdoor gyms and tracks | 7, 11 |
 
 Phases 3 and 4 are independent of 1 and 2 and of each other. Phase 7 does not need
 Phase 6, and can come before it.
@@ -573,14 +574,33 @@ Status: built 2026-12-27. The design is in section 6.7 of the spec.
 Checked 2026-12-27 on the own engine, 8,582 hexagons:
 
 - It took 99 s in all, and 2 s when run again with nothing changed.
-- For every 43rd hexagon, trying every edge or service within 6 km gave the same metres in all 551 walks compared.
-- Walks against estimates, median and 90th percentile: green and forest 13 % and 68 to 76 % longer, lakes 10 % and 63 %,
+- At first only some of the points along edges were tried, and the check of 551 walks used the same ones, so it did not notice
+  that 28 % of walks to lakes and 16 % of those to forests were too long, by a median of 40 m and at most 520. Corrected in Phase 15.
+- Walks against estimates (corrected), median and 90th percentile: green and forest 11 to 12 % and 68 to 73 % longer, lakes 9 % and 61 %,
   shops, schools and daycares 4 to 7 % and 43 to 47 %, health and pharmacies equal and 28 to 32 %.
-- With the starting limits, points for a criterion fall by 1 to 6 on average, and change by more than 20 in 226 to 970
+- With the starting limits, points for a criterion fall by 1 to 6 on average, and change by more than 20 in 226 to 899
   hexagons, most for lakes. Another shop is the nearest in 879.
 - The largest changes are across water: homes opposite Linnavuori have 5.2 km to its shop, not 1.5.
 - No way was found to a service estimated to be within 5 km in 45 to 113 hexagons by kind. Some are farther than the
   engine looks, so their estimates are too short.
+
+## Phase 15: Sports and swimming
+
+Outcome: beaches, swimming halls, winter swimming places, outdoor gyms, jogging tracks and ski tracks on the map and, if wanted, in the score.
+
+Status: built 2026-12-27. The design is in sections 6.5 and 6.7 of the spec.
+
+- [x] P15-1 Dataset `sports` from Lipas, with municipalities around the study area for the score. Tests.
+- [x] P15-2 Layer with a switch for each type, tracks as lines, and popups. In "About", the source with its date.
+- [x] P15-3 Six criteria, unused at first, also in profiles saved before. Walks along streets to them, to any point of a track.
+- [x] P15-4 Every point along edges and tracks is tried (see Phase 14), and nothing beyond the engine's reach is asked for.
+
+Checked 2026-12-27:
+
+- For a sample of 1,312 walks to green areas, forests, lakes, tracks, beaches and shops, trying every point that could be nearer
+  gave none shorter by more than 10 m. `npm run engine` took 78 s in all with nothing to import.
+- In the browser: layer, switches, popups of one place and of seven tracks at one spot, and adding criteria.
+- No package has been made with it yet.
 
 ## Decisions needed from the user
 

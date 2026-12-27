@@ -77,6 +77,11 @@ export function listSources(used: Used): SourceInfo[] {
       detail: strings.sourceShopsDetail(downloaded('services')),
     },
     {
+      what: strings.sourceSports,
+      place: 'local',
+      detail: strings.sourceSportsDetail(downloaded('sports')),
+    },
+    {
       what: strings.sourceBaseMap,
       place: 'online',
       detail: strings.sourceBaseMapDetail(new URL(baseMap.styleUrl).host),

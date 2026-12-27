@@ -20,7 +20,8 @@ import {
   type ScoreSettings,
 } from '../settings';
 import type { SourceInfo } from '../sources';
-import { scoredServices } from '../types';
+import { sportTypes } from '../../sports/types';
+import { everydayServices } from '../types';
 import type { DestinationSearch } from './search';
 
 /** Ways to reach a destination. */
@@ -52,6 +53,9 @@ interface Options {
   readonly search: DestinationSearch;
   readonly onDone: () => void;
 }
+
+/** For those that need one. */
+const amenityNotes: Readonly<Partial<Record<Amenity, string>>> = strings.amenityNotes;
 
 /** "What matters": a card for each criterion in use, of which one is open at a time. */
 export function createCriteria(
@@ -246,9 +250,7 @@ export function createCriteria(
             },
             [
               note(strings.amenities[amenity]),
-              ...(amenity === 'daycare' || amenity === 'school'
-                ? [note(strings.amenityNotes[amenity])]
-                : []),
+              ...(amenityNotes[amenity] === undefined ? [] : [note(amenityNotes[amenity])]),
             ],
           ),
         ),
@@ -283,7 +285,11 @@ export function createCriteria(
       const isOffered = (id: CriterionId) => !cards.has(id);
       fillChoice(more.nearby, strings.addNearby, isOffered, [
         [strings.criterionGroups.nature, nature.map((id) => [id, strings.amenities[id]])],
-        [strings.criterionGroups.services, scoredServices.map((id) => [id, strings.amenities[id]])],
+        [
+          strings.criterionGroups.services,
+          everydayServices.map((id) => [id, strings.amenities[id]]),
+        ],
+        [strings.criterionGroups.sports, sportTypes.map((id) => [id, strings.amenities[id]])],
       ]);
       fillChoice(more.home, strings.addCriterion, isOffered, [
         [

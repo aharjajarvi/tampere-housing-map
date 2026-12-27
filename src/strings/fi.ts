@@ -193,6 +193,32 @@ export const fi: Strings = {
   servicesFailed:
     'Palveluja ei voitu ladata. Suorita komento "npm run data" ja lataa sivu uudelleen.',
 
+  sports: 'Liikunta ja uinti (näkyvät lähennettäessä)',
+  sportTypes: {
+    beach: 'Uimarannat',
+    swimmingHall: 'Uimahallit',
+    winterSwimming: 'Talviuintipaikat',
+    outdoorGym: 'Ulkokuntosalit',
+    jogging: 'Kuntoradat',
+    skiing: 'Hiihtoladut',
+  },
+  sportType: {
+    beach: 'Yleinen uimaranta',
+    swimmingHall: 'Uimahalli',
+    winterSwimming: 'Talviuintipaikka',
+    outdoorGym: 'Ulkokuntosali',
+    jogging: 'Kuntorata',
+    skiing: 'Hiihtolatu',
+  },
+  facilities: { toilet: 'wc', changingRoom: 'pukuhuone', sauna: 'saunatilat' },
+  trackLength: (km) => `${number(km)} km`,
+  allLit: 'valaistu',
+  trackLit: (km) => `valaistu ${number(km)} km`,
+  sportsNote:
+    'Tiedot ovat valtakunnallisesta rekisteristä, jota kunnat ylläpitävät itse. Ladut näkyvät myös lumettomana aikana. Talviuinti voi olla vain jäsenille tai maksullista.',
+  sportsFailed:
+    'Liikuntapaikkoja ei voitu ladata. Suorita komento "npm run data" ja lataa sivu uudelleen.',
+
   prices: 'Asuntojen hinnat',
   priceMeasure: 'Näytettävä hinta',
   dwellingType: 'Asuntotyyppi',
@@ -400,16 +426,30 @@ export const fi: Strings = {
     daycare: 'Kävely päiväkotiin',
     health: 'Kävely terveysasemalle tai sairaalaan',
     pharmacy: 'Kävely apteekkiin',
+    beach: 'Kävely yleiselle uimarannalle',
+    swimmingHall: 'Kävely uimahalliin',
+    winterSwimming: 'Kävely talviuintipaikalle',
+    outdoorGym: 'Kävely ulkokuntosalille',
+    jogging: 'Kävely kuntoradalle',
+    skiing: 'Kävely hiihtoladulle',
   },
   amenityNotes: {
     school: 'Lähin koulu luokka-asteista riippumatta. Se ei aina ole lapsen oma lähikoulu.',
     daycare:
       'Tampereen ulkopuolelta tiedoista puuttuu monta päiväkotia, joten paikat siellä voivat saada liian vähän pisteitä.',
+    winterSwimming: 'Osa on vain jäsenille tai maksullisia.',
+    jogging: 'Radan lähimpään kohtaan.',
+    skiing: 'Ladun lähimpään kohtaan, oli lunta tai ei.',
   },
   nearerDaycare: 'lähempi voi puuttua tiedoista',
   addCriterion: 'Lisää kriteeri…',
   removeCriterion: (criterion) => `Poista: ${criterion}`,
-  criterionGroups: { nature: 'Luonto', services: 'Palvelut', housing: 'Asunnot' },
+  criterionGroups: {
+    nature: 'Luonto',
+    services: 'Palvelut',
+    sports: 'Liikunta',
+    housing: 'Asunnot',
+  },
   streetWalkNote:
     'Kävelymatkat kulkevat katuja ja polkuja pitkin kuusikulmion keskeltä. Lyhimmät ja ne, joille ei löydy reittiä, on arvioitu linnuntietä.',
   walkNote:
@@ -477,6 +517,12 @@ export const fi: Strings = {
     daycare: 'Päiväkoti',
     health: 'Terveysasema',
     pharmacy: 'Apteekki',
+    beach: 'Uimaranta',
+    swimmingHall: 'Uimahalli',
+    winterSwimming: 'Talviuinti',
+    outdoorGym: 'Ulkokuntosali',
+    jogging: 'Kuntorata',
+    skiing: 'Hiihtolatu',
   },
   briefAvailability: 'Tarjonta',
   briefPrice: { sale: 'Hinta', rent: 'Vuokra' },
@@ -523,6 +569,8 @@ export const fi: Strings = {
   sourceNatureDetail: (downloaded) => `Syke, Corine-maanpeite 2024${downloaded}`,
   sourceShops: 'Kaupat, koulut, päiväkodit, terveys',
   sourceShopsDetail: (downloaded) => `Tampereen kaupunki ja OpenStreetMap${downloaded}`,
+  sourceSports: 'Uimarannat, uimahallit, ladut, kuntoradat, ulkokuntosalit',
+  sourceSportsDetail: (downloaded) => `Lipas.fi, Jyväskylän yliopisto${downloaded}`,
   sourceLines: 'Kartan linjat ja pysäkit',
   sourceLinesDetail: (from, to, downloaded) =>
     `Nysse ja Fintraffic, aikataulu ${from} – ${to}${downloaded}`,

@@ -40,7 +40,7 @@ often, by address or on the map, and choose how much each thing counts and which
 
 - travel time to each destination, by public transport, car or both
 - the walk to a green area, a forest, a lake and a grocery shop, and if you like to a school, a daycare, a
-  health centre and a pharmacy
+  health centre, a pharmacy, a beach, a swimming hall, an outdoor gym, or a jogging or ski track
 - price or rent, estimated where none is published
 - availability: how many homes are sold or rented in the area
 
@@ -87,7 +87,8 @@ with parks, forests and farmland across the region, and how green each part of i
 
 The "Services" layer has grocery shops, daycares, schools, health centres, hospitals and pharmacies, each with an icon of its
 own. Click one for its address and web page, or to measure travel times from it. Outside Tampere some are missing,
-daycares above all.
+daycares above all. "Sports and swimming" has public beaches, swimming halls, winter swimming places, outdoor gyms, and
+jogging and ski tracks.
 
 Click a stop to open its timetable for any date: every departure of the day, how often each line
 runs, and a warning on days with an unusual number of departures.

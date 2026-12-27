@@ -31,6 +31,8 @@ import { MotisCarProvider } from './routing/MotisCarProvider';
 import { addScore, loadScoreCells, type AreaScore } from './score';
 import type { Fetched } from './score/sources';
 import { addServices } from './services';
+import { addSports } from './sports';
+import type { SportCollection } from './sports/types';
 import type { ServiceCollection } from './services/types';
 import { strings } from './strings';
 import { addTransit } from './transit';
@@ -101,6 +103,14 @@ const serviceData = loadProcessed<ServiceCollection>('services/places.geojson').
   },
 );
 
+const sportData = loadProcessed<SportCollection>('sports/places.geojson').catch(
+  (error: unknown) => {
+    console.error(error);
+    showStatus(strings.sportsFailed);
+    return null;
+  },
+);
+
 const priceData = loadPriceData().catch((error: unknown) => {
   console.error(error);
   showStatus(strings.pricesFailed);
@@ -142,12 +152,13 @@ if (fromUrl.origin) origins.first.set(fromUrl.origin);
 if (fromUrl.second) origins.second.set(fromUrl.second);
 
 // Overlays are drawn in this order, so areas come before lines and stops.
-const [transit, parks, prices, cells, services] = await Promise.all([
+const [transit, parks, prices, cells, services, sports] = await Promise.all([
   transitData,
   parkData,
   priceData,
   scoreCells,
   serviceData,
+  sportData,
 ]);
 const readout = new Readout(map, element('panel'));
 const provider = createRoutingProvider(routingBaseUrl);
@@ -196,6 +207,7 @@ if (transit && prices && cells) {
 if (parks) registry.register(parksOverlay(map, parks));
 /** On top of all else, so call this last. */
 function showServices(): void {
+  if (sports) addSports(map, registry, sports, (position) => origins.first.set(position));
   if (services) addServices(map, registry, services, (position) => origins.first.set(position));
   renderLayerPanel(element('layer-panel'), registry);
 }

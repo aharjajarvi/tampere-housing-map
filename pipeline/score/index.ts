@@ -6,7 +6,9 @@ import type { Dataset } from '../dataset';
 import { downloadIfChanged, readDownloadMeta } from '../download';
 import { writeProcessed } from '../output';
 import { readTiff } from '../tiff';
-import { buildScoreCells } from './convert';
+import { readSportSources } from '../sports';
+import { sportPoints } from '../sports/convert';
+import { buildScoreCells, type Target } from './convert';
 import { buildGreenShares } from './greenShare';
 import { collectServices } from '../services/convert';
 import { readSources } from '../services';
@@ -33,15 +35,21 @@ export async function readScoreSources() {
   const areas = JSON.parse(
     await readFile('data/processed/prices/postal-areas.geojson', 'utf8'),
   ) as PostalAreaCollection;
-  const places = collectServices(
-    await readSources(),
-    (position) => areaAt(areas, position)?.municipality ?? null,
-  );
+  const places: Target[] = [
+    ...collectServices(
+      await readSources(),
+      (position) => areaAt(areas, position)?.municipality ?? null,
+    ),
+    // Those further away are not the nearest to anywhere in the study area.
+    ...sportPoints(readSportSources()).filter(
+      ({ position: [lon, lat] }) => lon >= west && lon <= east && lat >= south && lat <= north,
+    ),
+  ];
   return { areas, services: places, raster: readTiff(await readFile(landCoverFile)) };
 }
 
 /**
- * Uses the postal areas that the `prices` dataset builds, and what `services` downloads, so it
+ * Uses the postal areas that the `prices` dataset builds, and what `services` and `sports` download, so it
  * runs after them.
  */
 export const score: Dataset = {
@@ -65,7 +73,7 @@ export const score: Dataset = {
       files: ['score/cells.json', 'green/shares.json'],
       sourceUrl: url,
       fetchedAt,
-      attribution: `${attributions.corineHomes} | ${attributions.tampereServices} | ${attributions.openStreetMapServices}`,
+      attribution: `${attributions.corineHomes} | ${attributions.tampereServices} | ${attributions.openStreetMapServices} | ${attributions.lipas}`,
     };
   },
 };

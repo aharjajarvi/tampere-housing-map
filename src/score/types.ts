@@ -1,5 +1,8 @@
-/** Services that the walk to can be scored; the names are those of the map layer. */
-export const scoredServices = ['grocery', 'school', 'daycare', 'health', 'pharmacy'] as const;
+import { sportTypes } from '../sports/types';
+
+export const everydayServices = ['grocery', 'school', 'daycare', 'health', 'pharmacy'] as const;
+/** What the walk to can be scored; the names are those of the map layers. */
+export const scoredServices = [...everydayServices, ...sportTypes] as const;
 export type ScoredService = (typeof scoredServices)[number];
 
 export interface NearestService {

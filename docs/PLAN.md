@@ -612,7 +612,7 @@ Status: built 2026-12-27. The design is in section 6.7 of the spec.
 - [x] P16-1 Quickest way by bike and car from every residential hexagon to each kind of service, and by bike to nature, in `npm run engine`. Tests.
 - [x] P16-2 "Travel by" for each nearby criterion, minutes in place of metres when more than walking counts, and allowances for the car.
 - [x] P16-3 Bike as a third way to destinations, with its route on the map. Switches in place of the list of choices.
-- [ ] P16-4 The same in released packages.
+- [x] P16-4 The same in released packages, from 1.2.0 on.
 
 Checked 2026-12-27 on the own engine, 8,582 hexagons:
 
@@ -623,6 +623,8 @@ Checked 2026-12-27 on the own engine, 8,582 hexagons:
 - Median times, bike and car: grocery 14 and 6 minutes, school 10 and 5, health 26 and 10, swimming hall 31 and 13.
 - In the browser: a profile saved before the phase, a destination by all three ways with its routes, combinations for a shop, a forest and a
   swimming hall, and the app without the new times.
+- Release 1.2.0: both packages gave the same times as the engine in Docker, for all hexagons. The one for Linux was made and tried in a
+  container, not on a desktop.
 
 ## Decisions needed from the user
 
